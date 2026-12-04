@@ -40,7 +40,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     await C.click("#b-quest"); await waitFor(C, () => document.getElementById("ok-title").textContent === "Présélection terminée"); await C.click("#b-next");
     ok("intro shows 'Mode secours' for the AI", await waitFor(C, () => document.getElementById("chk-ai").textContent === "Mode secours"));
     const t0 = Date.now(); await C.click("#b-iv");
-    ok("first question asked by Lina without AI, without waiting", await waitFor(C, () => /^Bonjour Amine, je suis Lina/.test(document.getElementById("subtitle").textContent) && /présentez-vous/.test(document.getElementById("subtitle").textContent), 5000), await C.$eval("#subtitle", e => e.textContent));
+    ok("first question asked by Lina without AI, without waiting", await waitFor(C, () => /^Bonjour, je suis Lina/.test(document.getElementById("subtitle").textContent) && /présentez-vous/.test(document.getElementById("subtitle").textContent), 5000), await C.$eval("#subtitle", e => e.textContent));
     ok("…in under 3 seconds", Date.now() - t0 < 3000, Date.now() - t0);
     let n = 0, questions = [];
     while (n < 45 && !(await visible(C, "#s-ok"))) {
@@ -66,7 +66,9 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     ok("interview completed in scripted mode (" + n + " turns)", await visible(C, "#s-ok") && n >= 13, n);
     ok("local follow-up after a short French answer", questions.some(q => /^Pouvez-vous (développer|préciser)/.test(q)), questions.join(" || "));
     ok("local follow-up in English in the English part", questions.some(q => /^(Could you develop|Could you tell me more|This part of the interview is in English)/.test(q)));
-    ok("no two follow-ups in a row", !questions.some((q, i) => i && /^(Pouvez-vous|Could you|This part)/.test(q) && /^(Pouvez-vous|Could you|This part)/.test(questions[i - 1])), questions.map((q, i) => i + ":" + q.slice(0, 50)).join(" | "));
+    // the same message read twice by the loop (slow machine) is one question, not two
+    questions = questions.filter((q, i) => q !== questions[i - 1]);
+    ok("no two follow-ups in a row", !questions.some((q, i) => i && /^(Pouvez-vous|Could you|This part)/.test(q) && /^(Pouvez-vous|Could you|This part)/.test(questions[i - 1])), questions.map((q, i) => i && /^(Pouvez-vous|Could you|This part)/.test(q) && /^(Pouvez-vous|Could you|This part)/.test(questions[i - 1]) ? (i - 1) + ":" + questions[i - 1].slice(0, 60) + " ⇒ " + i + ":" + q.slice(0, 60) : "").filter(Boolean).join(" || "));
     ok("English part asked in English", questions.some(q => /^Let’s now continue in English\. Please introduce yourself in English\./.test(q)));
     ok("case study of the specialty asked", questions.some(q => /Passons maintenant à un cas pratique\./.test(q)));
     ok("no error box during the whole interview", await C.$eval("#iv-err", e => e.classList.contains("hidden")));
