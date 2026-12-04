@@ -76,6 +76,8 @@ const recv = http.createServer((req, res) => { let b = ""; req.on("data", c => b
     await waitFor(C, () => { const b = [...document.querySelectorAll("#idc-iv button")].find(x => x.textContent.includes("Prendre")); return b && !b.disabled; });
     await clickText(C, "#idc-iv button", "📷 Prendre la photo");
     ok("id: photo taken, start enabled", await waitFor(C, () => /Photo enregistrée/.test(document.getElementById("idc-iv").textContent) && !document.getElementById("b-iv").disabled));
+    const ph = await C.evaluate(async () => { const a = (await (await fetch("/api/assets")).json()).assets.at(-1); const bm = await createImageBitmap(await (await fetch("/_blob/" + a.id)).blob()); return { w: bm.width, kb: Math.round(a.size / 1024) }; });
+    ok("id: photo reduced to 360 px wide, light", ph.w === 360 && ph.kb < 40, JSON.stringify(ph));
     await C.click("#b-iv");
     await waitFor(C, () => document.getElementById("subtitle").textContent.startsWith("Q:") && document.getElementById("b-answer").offsetParent !== null, 20000);
     let n = 0;

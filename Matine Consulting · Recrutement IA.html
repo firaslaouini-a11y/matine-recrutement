@@ -2222,9 +2222,11 @@ function setupIdCheck(boxId, etape, btn){
     if (!stream) return;
     take.disabled = true; st.textContent = "Enregistrement de la photo…";
     try {
-      const c = document.createElement("canvas"); c.width = v.videoWidth || 640; c.height = v.videoHeight || 480;
-      c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
-      const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
+      // 360 px wide is enough to recognise the person at the manager interview, and about 4 times lighter (~15 KB)
+      const vw = v.videoWidth || 640, vh = v.videoHeight || 480, k = Math.min(1, 360 / vw);
+      const c = document.createElement("canvas"); c.width = Math.round(vw * k); c.height = Math.round(vh * k);
+      const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(v, 0, 0, c.width, c.height);
+      const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.72));
       if (!blob) throw new Error("capture");
       const up = await assets.upload(blob);
       await saveC({ identite: { ...(J.C.identite || {}), photos: [...(J.C.identite?.photos || []), { id: up.id, etape, at: nowIso() }] } });
