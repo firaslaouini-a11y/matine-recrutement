@@ -308,7 +308,10 @@
         const p = new Promise(r => stopWaiters.push(r));
         if (state === "listening") emit("finishing");
         try { rec ? rec.stop() : finish("stopped"); } catch { finish("stopped"); }
-        setTimeout(() => { if (state !== "idle") { try { rec?.abort(); } catch {} finish("stopped"); } }, 2500); // safety net
+        // safety net if the engine never ends: it may only close THIS session. (It used to close whatever was running
+        // 2.5 s later, i.e. the NEXT answer when the candidate started it quickly: words lost, « rien entendu ».)
+        const mine = rec;
+        setTimeout(() => { if (rec === mine && (state === "finishing" || state === "starting")) { try { mine?.abort(); } catch {} finish("stopped"); } }, 2500);
         return p;
       },
       active: () => state !== "idle",
