@@ -24,7 +24,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
     await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden"));
     await A.click('.side a[data-tab="camps"]'); await sleep(300); await A.click("#b-newcamp");
-    ok("campaign form: review of the transcript off by default, default stages", await waitFor(A, () => document.getElementById("ce-relecture")?.checked === false && /Dossier en cours d’étude\nEntretien manager/.test(document.getElementById("ce-etapes")?.value || "")));
+    ok("campaign form: review of the transcript off by default, default stages", await waitFor(A, () => document.getElementById("ce-relecture")?.checked === false && /Dossier en cours d’étude\nEntretien manager\nEntretien partner\nEntretien RH/.test(document.getElementById("ce-etapes")?.value || "")));
     await A.evaluate(() => [...document.querySelectorAll("#camp-edit button")].find(b => b.textContent === "Annuler").click());
     const campId = await A.evaluate(async () => (await (await claude.use("db")).collection("campagnes").add({ titre: "Stage oral direct", specialites: ["strategie"], active: true, visibilite: "publique", modeEntretien: "auto",
       etapesRecrutement: ["Dossier en cours d’étude", "Entretien manager", "Proposition d’embauche", "Embauché"], nbQuestionsTest: 4, createdAt: new Date().toISOString() })).id);
@@ -104,6 +104,17 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     ok("recruiter: « Ne pas retenir » → decision « Non retenu »", await waitFor(A, () => document.getElementById("dec-sel")?.value === "Non retenu" && /Candidature non retenue/.test(document.getElementById("etape-card").textContent), 8000));
     await C.reload();
     ok("candidate is told, kindly", await waitFor(C, () => /n’a pas été retenue pour ce poste/.test(document.getElementById("esp-list").textContent), 8000));
+    /* ---------- real portrait of Lina instead of the drawn avatar */
+    const JPG = fs.readFileSync(path.join(HERE, "fixtures", "portrait.jpg")).toString("base64");
+    const st = await A.evaluate(async (b64) => { const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); const bad = await fetch("/api/admin/avatar", { method: "POST", headers: { "content-type": "image/jpeg", "x-mc": "1" }, body: new TextEncoder().encode("pas une image") }); const good = await fetch("/api/admin/avatar", { method: "POST", headers: { "content-type": "image/jpeg", "x-mc": "1" }, body: bytes }); return [bad.status, good.status]; }, JPG);
+    ok("portrait: a non-image refused, a real JPEG accepted (recruiter only)", st[0] === 400 && st[1] === 200, JSON.stringify(st));
+    const anon = await fetch(BASE + "api/admin/avatar", { method: "POST", headers: { "content-type": "image/jpeg", "x-mc": "1" }, body: Buffer.from(JPG, "base64") });
+    ok("portrait: candidates cannot set it", anon.status === 401, anon.status);
+    const pub = await (await fetch(BASE + "avatar")).headers.get("content-type");
+    ok("portrait served publicly as an image", pub === "image/jpeg", pub);
+    const C2 = await newPage(await browser.createBrowserContext());
+    await C2.goto(BASE + "#c-" + campId);
+    ok("candidate page shows the real portrait instead of the drawing", await waitFor(C2, () => [...document.querySelectorAll("img.avatar")].every(i => /\/avatar\?v=/.test(i.src)), 6000));
     ok("no JS errors", errors.length === 0, errors.join(" | "));
   } catch (e) { results.push("CRASH " + (e.stack || e)); }
   console.log(results.join("\n")); console.log("\n" + results.filter(r => r.startsWith("PASS")).length + "/" + results.length + " passed");
