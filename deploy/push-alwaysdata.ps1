@@ -82,7 +82,9 @@ cd ~
 mkdir -p recrutement
 if [ -f recrutement/data/recrutement.sqlite ]; then
   mkdir -p backups && node recrutement/deploy/snapshot.cjs recrutement/data/recrutement.sqlite "backups/avant-deploiement-$(date +%F-%H%M).sqlite" || true
-  ls -1t backups/*.sqlite 2>/dev/null | tail -n +15 | xargs -r rm -f
+  # compressed, and only the 5 most recent: the daily backups (backups/quotidien) cover the rest
+  for f in backups/avant-deploiement-*.sqlite; do [ -f "$f" ] && gzip -f "$f"; done
+  ls -1t backups/avant-deploiement-*.sqlite.gz 2>/dev/null | tail -n +6 | xargs -r rm -f
 fi
 # migrations of the NEW code are tried first on a copy of the server database: on failure nothing is installed
 if [ -f recrutement/data/recrutement.sqlite ]; then
