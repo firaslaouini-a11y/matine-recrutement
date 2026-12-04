@@ -291,6 +291,8 @@ function freezeAnswers(log, prevAns) {
 function guardInterview(p, prev, data) {
   const m = DOSSIER_RE.exec(p); if (!m) return;
   if (prev?.ivServeur) data.ivServeur = { ...prev.ivServeur }; else delete data.ivServeur; // server-owned field
+  // the recruitment stage is moved by the recruiter only: a candidate's write can never change it
+  if (prev?.etape) data.etape = prev.etape; else delete data.etape;
   if (!data.ivServeur && (data.entretienAt || data.iv || ivLog(data).length)) data.ivServeur = ivStamp(m[2]);
   const S = data.ivServeur;
   if (!S || nowMs() <= S.fin + IV_GRACE_MS) return;
@@ -428,7 +430,7 @@ function candidateView(key, opts = {}) {
     experience: d.experience || "", current_position: d.poste || "", notice_period: d.preavis || "",
     first_name: d.prenom || "", last_name: d.nom || "", email: d.email || "", phone: d.tel || "",
     school: d.ecole || "", degree_level: d.niveau || "", specialty: d.specialite || "", subjects: Array.isArray(d.sujets) ? d.sujets : [], source: d.source || "",
-    status: d.statut || null, created_at: d.createdAt || null, applied_at: d.candidatureAt || null, completed_at: d.termineAt || null,
+    status: d.statut || null, recruitment_stage: d.etape ? { index: d.etape.index, label: d.etape.label, since: d.etape.at } : null, created_at: d.createdAt || null, applied_at: d.candidatureAt || null, completed_at: d.termineAt || null,
     score: { global: sc.score, complete: sc.complete, missing: sc.missing, components: sc.components },
     recommendation: { code: sc.reco, label: RECO[sc.reco] },
     decision: { status: ev.decision?.statut || "En attente", comment: ev.decision?.commentaire || "", updated_at: ev.decision?.at || null },
