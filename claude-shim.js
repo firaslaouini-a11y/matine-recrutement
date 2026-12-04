@@ -163,12 +163,14 @@
     const hs = []; let state = "idle", current = null, gen = 0;
     const emit = (s, reason) => { state = s; hs.forEach(h => { try { h(reason ? { state: s, reason } : { state: s }); } catch {} }); };
     let voices = S.getVoices(); S.addEventListener?.("voiceschanged", () => { voices = S.getVoices(); });
-    const GOOD = /natural|neural|online|premium|enhanced|google/i;
+    // voices that run on the device first: "online" voices send the text to the browser vendor's servers
+    const GOOD = /natural|neural|premium|enhanced/i;
     function pickVoice(lang) {
       const pre = (lang || "fr").slice(0, 2).toLowerCase();
       const L = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith(pre));
       const exact = L.filter(v => v.lang.toLowerCase() === (lang || "").toLowerCase());
-      return [...exact, ...L].sort((a, b) => GOOD.test(b.name) - GOOD.test(a.name))[0] || null;
+      const rank = (v) => (v.localService === false ? 0 : 2) + (GOOD.test(v.name) ? 1 : 0);
+      return [...exact, ...L].sort((a, b) => rank(b) - rank(a))[0] || null;
     }
     // speech is split into sentences: some engines cut long utterances short
     const chunks = (t) => (t.match(/[^.!?…]+[.!?…]*\s*/g) || [t]).map(x => x.trim()).filter(Boolean);
@@ -219,9 +221,21 @@
     };
   }
 
-  /* --------------------------------------- dictation: browser speech recognition */
+  /* --------------------------------------- dictation: browser speech recognition, ON THE DEVICE ONLY
+     The candidate's voice never leaves the computer: only browsers that can recognise speech locally
+     (SpeechRecognition.available / processLocally, recent Chrome and Edge) get dictation. Elsewhere, and for a
+     language whose local model is missing, dictation is reported unavailable and the interview is written. */
   function makeDictation() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
+    if (typeof SR.available !== "function" || !("processLocally" in SR.prototype)) return null; // cloud-only engine: never used
+    const L2 = (l) => LANG(l) || "fr-FR";
+    // "available" | "downloadable" | "downloading" | "unavailable" for every language asked
+    async function onDevice(langs) {
+      try { return await SR.available({ langs: langs.map(L2), processLocally: true }); } catch { return "unavailable"; }
+    }
+    async function installLocal(langs) {
+      try { return !!(await SR.install?.({ langs: langs.map(L2), processLocally: true })); } catch { return false; }
+    }
     const H = { p: [], f: [], s: [] };
     let state = "idle", rec = null, want = false, lang = null, endReason = null, restarts = [], startWaiters = null, stopWaiters = [];
     const emit = (s, reason) => { state = s; H.s.forEach(h => { try { h(reason ? { state: s, reason } : { state: s }); } catch {} }); };
@@ -236,6 +250,7 @@
     }
     function open() {
       const r = new SR(); rec = r;
+      r.processLocally = true; // on-device recognition only: the engine fails instead of sending audio to a server
       r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
       r.lang = LANG(lang) || navigator.language || "fr-FR";
       r.onstart = () => { if (rec !== r) return; if (state !== "listening") emit("listening"); if (startWaiters) { const w = startWaiters; startWaiters = null; w.resolve(); } };
@@ -286,6 +301,7 @@
         return p;
       },
       active: () => state !== "idle",
+      onDevice, installLocal, local: true,
       onPartial(h) { H.p.push(h); return () => {}; },
       onFinal(h) { H.f.push(h); return () => {}; },
       onState(h) { H.s.push(h); if (state !== "idle") h({ state }); return () => {}; },
