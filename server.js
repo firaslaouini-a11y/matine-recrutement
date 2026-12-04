@@ -302,6 +302,76 @@ function guardInterview(p, prev, data) {
   if (refused > 0) { S.reponsesRefusees = (S.reponsesRefusees || 0) + refused; S.dernierRefusAt = nowMs(); }
 }
 
+/* ------------------------------------------------------------ settings editable in the recruiter space
+   Stored in the "settings" table; each has a default and bounds. Read by the server only. */
+const SETTINGS = {
+  oral_interviews_max_per_day:              { def: 20, min: 0, max: 1000 },  // oral interviews STARTED per day, all campaigns (0 = no oral interview)
+  oral_interviews_max_per_campaign_per_day: { def: 0,  min: 0, max: 1000 },  // optional cap per campaign (0 = none)
+  oral_cap_behavior:                        { def: "ecrit", values: ["ecrit", "report"] }, // when the cap is reached: written interview, or come back tomorrow
+  monthly_budget_cap:                       { def: 0,  min: 0, max: 100000 }, // euros per month for paid providers (0 = no paid call at all)
+};
+const TZ_REF = process.env.TZ_REF || "Africa/Tunis"; // the day of the quotas starts at midnight in this time zone
+function setting(k) {
+  const d = SETTINGS[k], raw = q.setGet.get("cfg:" + k)?.v;
+  if (raw === undefined) return d.def;
+  if (d.values) return d.values.includes(raw) ? raw : d.def;
+  const n = Number(raw); return Number.isFinite(n) ? Math.min(d.max, Math.max(d.min, Math.round(n))) : d.def;
+}
+const allSettings = () => Object.fromEntries(Object.keys(SETTINGS).map(k => [k, setting(k)]));
+const dayOf = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ_REF, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+
+/* ------------------------------------------------------------ daily cap of oral interviews (lot C)
+   A place is reserved when an oral interview starts, inside one SQLite transaction (BEGIN IMMEDIATE), so two
+   simultaneous starts cannot exceed the cap. Resuming the same interview reuses its place. A session abandoned in its
+   first 2 minutes (no answer given) gives its place back. */
+const ORAL_FREE_MS = 2 * 60000;
+const qo = {
+  get: db.prepare("SELECT key, day, started, released FROM oral_sessions WHERE key = ?"),
+  put: db.prepare("INSERT INTO oral_sessions(key, day, camp, uid, started) VALUES(?, ?, ?, ?, ?)"),
+  reuse: db.prepare("UPDATE oral_sessions SET day = ?, started = ?, released = NULL WHERE key = ?"),
+  release: db.prepare("UPDATE oral_sessions SET released = ? WHERE key = ? AND released IS NULL"),
+  countDay: db.prepare("SELECT COUNT(*) AS n FROM oral_sessions WHERE day = ? AND released IS NULL"),
+  countCamp: db.prepare("SELECT COUNT(*) AS n FROM oral_sessions WHERE day = ? AND camp = ? AND released IS NULL"),
+  young: db.prepare("SELECT key, uid, camp, started FROM oral_sessions WHERE day = ? AND released IS NULL AND started > ?"),
+  byCamp: db.prepare("SELECT camp, COUNT(*) AS n FROM oral_sessions WHERE day = ? AND released IS NULL GROUP BY camp"),
+};
+const hasAnswer = (uid, camp) => ivLog(docData(`dossiers/${uid}/c/${camp}`)).some(m => m?.who === "cand");
+// sessions started 2 to 10 minutes ago with no answer: abandoned at the start, their place is freed
+function sweepOral(now) {
+  for (const s of qo.young.all(dayOf(now), now - 10 * 60000)) if (now - s.started > ORAL_FREE_MS && !hasAnswer(s.uid, s.camp)) qo.release.run(now, s.key);
+}
+function reserveOral(uid, camp) {
+  const now = nowMs(), day = dayOf(now), key = uid + "__" + camp;
+  sweepOral(now);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const cur = qo.get.get(key);
+    if (cur && cur.released == null) { db.exec("COMMIT"); return { ok: true, resumed: true }; }
+    const max = setting("oral_interviews_max_per_day"), maxCamp = setting("oral_interviews_max_per_campaign_per_day");
+    const used = qo.countDay.get(day).n, usedCamp = qo.countCamp.get(day, camp).n;
+    if (used >= max || (maxCamp > 0 && usedCamp >= maxCamp)) { db.exec("COMMIT"); return { ok: false, behavior: setting("oral_cap_behavior"), used, max }; }
+    if (cur) qo.reuse.run(day, now, key); else qo.put.run(key, day, camp, uid, now);
+    db.exec("COMMIT");
+    return { ok: true, used: used + 1, max };
+  } catch (e) { db.exec("ROLLBACK"); throw e; }
+}
+function releaseOral(uid, camp) {
+  const key = uid + "__" + camp, s = qo.get.get(key);
+  if (!s || s.released != null || nowMs() - s.started > ORAL_FREE_MS || hasAnswer(uid, camp)) return false;
+  qo.release.run(nowMs(), key); return true;
+}
+/* paid providers (none today): any future paid call must ask paidAllowed() first and record its cost */
+const qp = {
+  month: db.prepare("SELECT provider, cost_cents, units FROM provider_usage WHERE month = ?"),
+  add: db.prepare("INSERT INTO provider_usage(month, provider, cost_cents, units) VALUES(?, ?, ?, ?) ON CONFLICT(month, provider) DO UPDATE SET cost_cents = cost_cents + excluded.cost_cents, units = units + excluded.units"),
+};
+const monthOf = (ms) => dayOf(ms).slice(0, 7);
+function paidAllowed(estCents) {
+  const cap = setting("monthly_budget_cap") * 100, spent = qp.month.all(monthOf(nowMs())).reduce((s, r) => s + r.cost_cents, 0);
+  return cap > 0 && spent + estCents <= cap;
+}
+function recordPaid(provider, cents, units = 1) { qp.add.run(monthOf(nowMs()), provider, Math.round(cents), units); }
+
 /* ------------------------------------------------------------ candidate view (API + webhooks) */
 function identityStatus(d) {
   if (d.consentement?.photo === undefined) return { status: "not_applicable" };
@@ -577,6 +647,22 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith("/api/admin/")) {
       if (!who.admin) return fail(res, 401, "not_granted");
       if (p === "/api/admin/keys" && req.method === "GET") return json(res, 200, { keys: q.keyList.all() });
+      /* settings (caps, behaviours, budget) and today's usage */
+      if (p === "/api/admin/settings" && req.method === "GET") return json(res, 200, { settings: allSettings(), timezone: TZ_REF });
+      if (p === "/api/admin/settings" && req.method === "PUT") {
+        const b = await readJson(req, 8192);
+        for (const [k, v] of Object.entries(b || {})) {
+          const d = SETTINGS[k]; if (!d) return fail(res, 400, "invalid_argument");
+          if (d.values ? !d.values.includes(v) : !(Number.isFinite(Number(v)) && Number(v) >= d.min && Number(v) <= d.max)) return fail(res, 400, "invalid_argument");
+        }
+        for (const [k, v] of Object.entries(b)) q.setPut.run("cfg:" + k, String(v));
+        return json(res, 200, { settings: allSettings() });
+      }
+      if (p === "/api/admin/usage" && req.method === "GET") {
+        const now = nowMs(), day = dayOf(now); sweepOral(now);
+        return json(res, 200, { day, timezone: TZ_REF, oral: { used: qo.countDay.get(day).n, max: setting("oral_interviews_max_per_day"), maxPerCampaign: setting("oral_interviews_max_per_campaign_per_day"), byCampaign: qo.byCamp.all(day) },
+          month: monthOf(now), budgetCapEuros: setting("monthly_budget_cap"), providers: qp.month.all(monthOf(now)) });
+      }
       if (p === "/api/admin/keys" && req.method === "POST") {
         const { name } = await readJson(req, 4096);
         const label = String(name || "").trim().slice(0, 60);
@@ -633,6 +719,13 @@ const server = http.createServer(async (req, res) => {
       const d = JSON.parse(cur.data);
       if (!d.ivServeur) { d.ivServeur = ivStamp(String(b.camp)); q.put.run(dp, dp.split("/").slice(0, -1).join("/"), JSON.stringify(d), Date.now()); bump(); }
       return json(res, 200, { ...d.ivServeur, now: nowMs(), graceMs: IV_GRACE_MS });
+    }
+    /* ---- oral interview: reserve today's place (or reuse it), give it back if abandoned at the very start */
+    if ((p === "/api/oral/reserve" || p === "/api/oral/release") && req.method === "POST") {
+      const b = await readJson(req, 4096), camp = String(b.camp || "");
+      if (!who.id || !checkPath(`dossiers/${who.id}/c/${camp}`, true) || !q.get.get(`dossiers/${who.id}/c/${camp}`)) return fail(res, 400, "invalid_argument");
+      if (limited("oral:" + who.id, 30, 3600000)) return fail(res, 429, "rate_limited");
+      return json(res, 200, p.endsWith("reserve") ? reserveOral(who.id, camp) : { released: releaseOral(who.id, camp) });
     }
     if (TEST_CLOCK && p === "/api/test/clock" && req.method === "POST") {
       const b = await readJson(req, 1024); clockOffset = Number(b.offsetMs) || 0; return json(res, 200, { now: nowMs() });

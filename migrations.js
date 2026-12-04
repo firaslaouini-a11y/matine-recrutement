@@ -44,6 +44,17 @@ export const MIGRATIONS = [
       }
     },
   },
+  {
+    id: "003-oral-quota",
+    // lot C: oral interviews started per day (reserved atomically), and the spending of paid providers per month
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS oral_sessions (key TEXT PRIMARY KEY, day TEXT NOT NULL, camp TEXT NOT NULL, uid TEXT NOT NULL, started INTEGER NOT NULL, released INTEGER);
+        CREATE INDEX IF NOT EXISTS oral_sessions_day ON oral_sessions(day);
+        CREATE TABLE IF NOT EXISTS provider_usage (month TEXT NOT NULL, provider TEXT NOT NULL, cost_cents INTEGER NOT NULL DEFAULT 0, units INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (month, provider));
+      `);
+    },
+  },
 ];
 
 export function migrate(db, { log = () => {}, list = MIGRATIONS } = {}) {
