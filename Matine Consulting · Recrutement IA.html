@@ -1358,7 +1358,7 @@ async function renderEspace(){
   const me = await candApi("/api/cand/me").catch(() => ({}));
   const ix = UID ? await db.doc("dossiers/" + UID).get().catch(() => null) : null;
   const camps = Object.keys(ix?.exists ? (ix.data().etats || {}) : {});
-  const dossiers = (await Promise.all(camps.map(cid => db.doc(DPATH(UID, cid)).get().then(s => s.exists ? { cid, ...s.data() } : null).catch(() => null)))).filter(Boolean);
+  const dossiers = (await Promise.all(camps.map(cid => db.doc(DPATH(UID, cid)).get().then(async s => s.exists ? { cid, ...s.data(), camp: await db.doc("campagnes/" + cid).get().then(x => x.exists ? x.data() : null).catch(() => null) } : null).catch(() => null)))).filter(Boolean);
   list.innerHTML = "";
   dossiers.forEach(d => {
     const card = el("section","card"); card.style.marginBottom = "16px";
@@ -1368,6 +1368,18 @@ async function renderEspace(){
     const st = el("div","stepper"); st.style.margin = "14px 0";
     ESP_STEPS.forEach((l, i) => { const s = el("div", i <= rank ? "done" : i === rank + 1 ? "now" : ""); s.append(el("i"), el("span",null,(i + 1) + ". " + l)); st.append(s); });
     card.append(st, el("p",null,ESP_TEXT[d.statut] || "Candidature en cours."));
+    // after the online journey: the recruitment stages, moved by the recruiter
+    if (d.statut === "termine") {
+      const L = etapesOf(d.camp), cur = d.etape?.index ?? 0;
+      const box = el("div"); box.className = "esp-etapes"; box.append(el("h4",null,"Suite du recrutement"));
+      if (cur === NON_RETENU) box.append(el("p",null,"Votre candidature n’a pas été retenue pour ce poste. Merci pour le temps que vous nous avez consacré ; nous vous souhaitons pleine réussite."));
+      else {
+        const s2 = el("div","stepper"); s2.style.margin = "10px 0";
+        L.forEach((l, i) => { const s = el("div", i < cur ? "done" : i === cur ? "now" : ""); s.append(el("i"), el("span",null,l)); s2.append(s); });
+        box.append(s2, el("p",null,"Étape en cours : " + L[cur] + (d.etape?.at ? " (depuis le " + fmtDate(d.etape.at) + ")" : "") + ". L’équipe Matine vous fera passer à l’étape suivante."));
+      }
+      card.append(box);
+    }
     const r = d.rdv;
     if (r?.statut === "propose") card.append(el("p",null,"Bonne nouvelle : l’équipe Matine vous propose un entretien manager. Choisissez un créneau."));
     if (r?.statut === "confirme") card.append(el("p",null,"Entretien manager confirmé le " + fmtDate(r.choisi) + "."));
@@ -2160,7 +2172,7 @@ async function ivIntro(){
   const env = $("iv-env"); const notes = [];
   if (W) notes.push((pr.raison && pr.raison !== "campagne" ? "Entretien écrit, car " + MODE_RAISON[pr.raison] + ". " : "Entretien écrit. ") + "Chaque question s’affiche à l’écran et vous répondez par écrit, avec vos propres mots. Prenez le temps de rédiger des réponses complètes et concrètes. Les textes collés dans les réponses et les sorties de la page sont comptés.");
   else {
-    notes.push("Entretien oral : Lina pose les questions à voix haute, vous répondez à l’oral, puis vous relisez et corrigez si besoin la transcription avant de l’envoyer. La reconnaissance vocale fonctionne sur votre ordinateur : votre voix n’est ni envoyée ni enregistrée, seule la transcription que vous validez est conservée.");
+    notes.push("Entretien oral : Lina pose les questions à voix haute ; appuyez sur « Répondre », parlez, puis « J’ai terminé » : votre réponse est transcrite et enregistrée" + (J.camp?.relectureTranscription ? " après votre relecture (vous pouvez corriger la transcription avant de l’envoyer)." : ".") + " La reconnaissance vocale fonctionne sur votre ordinateur : votre voix n’est ni envoyée ni enregistrée, seule la transcription est conservée.");
     if (pr.install) notes.push("Au démarrage, le navigateur téléchargera une seule fois son module de reconnaissance vocale.");
     if (!tts) notes.push("La voix de Lina n’est pas disponible ici : les questions s’afficheront à l’écran.");
     if (dict) notes.push("Conseil : testez le son et le micro avant de commencer (casque recommandé, dans un endroit calme). Si l’oral n’est pas possible au démarrage, l’entretien passe automatiquement à l’écrit.");
@@ -2645,8 +2657,9 @@ async function stopAndSend(){
     return;
   }
   IV.silenceRow = 0;
-  if (!window.__SELF_HOSTED) { await sendAnswer(text, false, dur || (Date.now() - IV.ansStart)); return; } // claude.ai version: sent as before
-  // review: the candidate reads the transcript, corrects it if needed, then sends it (or continues dictating)
+  // default: the dictated answer is collected as soon as the candidate says « J’ai terminé »
+  if (!window.__SELF_HOSTED || !J.camp?.relectureTranscription) { await sendAnswer(text, false, dur || (Date.now() - IV.ansStart), { dicte:true }); return; }
+  // campaign option « relecture » : the candidate reads the transcript, corrects it if needed, then sends it (or continues dictating)
   IV.reviewing = true; IV.reviewOrig = IV.reviewOrig && IV.reviewEdited ? IV.reviewOrig : text; IV.reviewDur = dur || (Date.now() - IV.ansStart);
   finals = ""; partial = ""; $("typed").value = text; J.typedPrev = text.length; J.pasteNow = 0; J.insertNow = 0;
   IV.busy = false; ctrls(); setAv("idle"); $("typed").focus();
@@ -3177,7 +3190,7 @@ function renderTable(){
     const det = el("td"); const mb = el("div","minibars"); mb.title = COMPS.map(k => k.label + " : " + (comps(c)[k.k] ?? "—")).join("\n");
     COMPS.forEach(k => { const v = comps(c)[k.k]; const b = el("i"); b.style.height = Math.max(3, (v ?? 0) / 100 * 26) + "px"; if (v == null) b.style.background = "var(--sunk)"; mb.append(b); }); det.append(mb);
     const rc = el("td"); rc.append(x.g.complete ? pill(x.reco) : el("span","small muted",STATUT_FR[c.statut] || "—"));
-    tr.append(tdS, el("td",null,x.rank ? String(x.rank) : "—"), who, el("td","small",TYPE(x.camp).label), el("td","small",(c.sujets?.length ? c.sujets.map(id => pfeById(id)?.ref || id).join(" › ") + " · " : "") + (SPECS[c.specialite]?.label || "—")), g, det, rc, el("td","small",(c.decision?.statut || "En attente") + (c.rdv?.statut === "confirme" ? " · RDV le " + fmtDate(c.rdv.choisi) : c.rdv?.statut === "propose" ? " · créneaux envoyés" : "")), el("td","small",fmtDate(c.termineAt || c.candidatureAt || c.createdAt)));
+    tr.append(tdS, el("td",null,x.rank ? String(x.rank) : "—"), who, el("td","small",TYPE(x.camp).label), el("td","small",(c.sujets?.length ? c.sujets.map(id => pfeById(id)?.ref || id).join(" › ") + " · " : "") + (SPECS[c.specialite]?.label || "—")), g, det, rc, el("td","small",(c.decision?.statut || "En attente") + (c.etape ? " · étape : " + c.etape.label : "") + (c.rdv?.statut === "confirme" ? " · RDV le " + fmtDate(c.rdv.choisi) : c.rdv?.statut === "propose" ? " · créneaux envoyés" : "")), el("td","small",fmtDate(c.termineAt || c.candidatureAt || c.createdAt)));
     tr.onclick = () => openSheet(c.id);
     tb.append(tr);
   });
@@ -3264,6 +3277,7 @@ function renderSheet(id, silent){
   sel.onchange = async () => { try { await saveDecision(c, { ...(c.decision || {}), statut:sel.value, at:nowIso() }); } catch { sel.value = c.decision?.statut || "En attente"; } };
   right.append(lab, sel, el("div","small muted",c.decision?.at ? "Mise à jour le " + fmtDate(c.decision.at) : "Aucune décision enregistrée"));
   hero.append(mid, right); box.append(hero);
+  if (c.key && !c.legacy) box.append(etapeCard(c, camp));
 
   // recommendation
   const rb = el("div","reco-box " + (RECO[reco].cls === "na" ? "np" : RECO[reco].cls));
@@ -3428,6 +3442,40 @@ function renderSheet(id, silent){
     `Entretien terminé (temps écoulé) : la limite de ${ivS?.maxMin || c.dureeMaxEntretienMin || PARCOURS.dureeMaxEntretienMin} minutes a été atteinte` + (late ? `, ${late} réponse${late > 1 ? "s" : ""} arrivée${late > 1 ? "s" : ""} après la limite refusée${late > 1 ? "s" : ""} par le serveur.` : ".") }));
   if (c.transcript?.length) { const d = el("details"); d.append(el("summary",null,"Transcription complète de l’entretien")); const tr = el("div","transcript",transcriptOf(c.transcript)); tr.style.marginTop = "12px"; d.append(tr); box.append(d); }
   if (c.eval?.fiabilite) box.append(Object.assign(el("p","small muted","Limites : " + c.eval.fiabilite), { style:"margin-top:16px" }));
+}
+/* ---- recruitment stages AFTER the online journey: the recruiter moves the candidate from one stage to the next,
+   the candidate follows them in « Mon espace candidat ». Stages are set per campaign (one per line in the editor).
+   Stored in the candidate's dossier ("etape"), which the candidate can read but never change (server rule). */
+const ETAPES_DEF = ["Dossier en cours d’étude", "Entretien manager", "Entretien final", "Proposition d’embauche", "Embauché"];
+const etapesOf = (camp) => Array.isArray(camp?.etapesRecrutement) && camp.etapesRecrutement.filter(Boolean).length ? camp.etapesRecrutement.filter(Boolean) : ETAPES_DEF;
+const NON_RETENU = -1;
+async function setEtape(c, camp, index){
+  const L = etapesOf(camp), label = index === NON_RETENU ? "Non retenu" : L[index], at = nowIso();
+  const etape = { index, label, at, historique:[...(c.etape?.historique || []), { index, label, at }].slice(-30) };
+  await db.doc(DPATH(c.uid, c.campagneId)).update({ etape });
+  await db.doc("dossiers/" + c.uid).update({ maj:at }).catch(() => {});
+  // the recruiter's decision follows the stage when it is a clear one
+  const dec = index === NON_RETENU ? "Non retenu" : /embauch/i.test(label) && index === L.length - 1 ? "Embauché" : /entretien manager/i.test(label) ? "Entretien manager planifié" : null;
+  if (dec && dec !== c.decision?.statut) await saveDecision(c, { ...(c.decision || {}), statut:dec, at });
+}
+function etapeCard(c, camp){
+  const k = card("Étapes du recrutement"); k.id = "etape-card"; k.style.marginBottom = "16px";
+  const L = etapesOf(camp), cur = c.etape?.index ?? (c.statut === "termine" ? 0 : null), fini = c.statut === "termine";
+  const st = el("div","stepper"); st.style.margin = "8px 0 12px";
+  [["Parcours en ligne", fini], ...L.map((l, i) => [l, cur != null && cur >= 0 && i <= cur])].forEach(([l, done], i) => {
+    const s = el("div", done ? (i > 0 && i - 1 === cur ? "now" : "done") : ""); s.append(el("i"), el("span",null,l)); st.append(s);
+  });
+  k.append(st);
+  if (cur === NON_RETENU) k.append(el("p",null,"Candidature non retenue (" + fmtDate(c.etape.at) + ")."));
+  if (!fini) { k.append(el("p","muted small","Le candidat n’a pas encore terminé son parcours en ligne : les étapes suivantes s’ouvriront ensuite.")); return k; }
+  const act = el("div"); act.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center";
+  const go = (i) => async (e) => { e.target.disabled = true; try { await setEtape(c, camp, i); await reloadDossier(c); } catch { e.target.disabled = false; alert("Changement d’étape impossible. Réessayez."); } };
+  if (cur !== NON_RETENU && cur < L.length - 1) { const b = el("button","btn sm","Passer à l’étape suivante : " + L[cur + 1]); b.id = "etape-next"; b.onclick = go(cur + 1); act.append(b); }
+  if (cur > 0 || cur === NON_RETENU) { const b = el("button","btn ghost sm","Revenir à : " + L[cur === NON_RETENU ? (c.etape.historique?.filter(h => h.index >= 0).at(-1)?.index ?? 0) : cur - 1]); b.onclick = go(cur === NON_RETENU ? (c.etape.historique?.filter(h => h.index >= 0).at(-1)?.index ?? 0) : cur - 1); act.append(b); }
+  if (cur !== NON_RETENU) { const b = el("button","link","Ne pas retenir"); b.id = "etape-non"; b.onclick = async (e) => { if (confirm("Marquer cette candidature comme non retenue ? Le candidat le verra dans son espace.")) await go(NON_RETENU)(e); }; act.append(b); }
+  k.append(act, el("p","small muted","Le candidat voit l’étape en cours dans « Mon espace candidat ». Il ne peut pas la changer lui-même."));
+  if (c.etape?.historique?.length) k.append(el("p","small muted","Historique : " + c.etape.historique.map(h => h.label + " (" + fmtDate(h.at) + ")").join(" › ")));
+  return k;
 }
 async function saveDecision(c, decision){
   if (c.legacy) return db.doc("candidats/" + c.legacyId).update({ decision });
@@ -3950,7 +3998,7 @@ async function saveFile(name, data){ if (!downloads) { alert("Téléchargement i
 $("b-export").addEventListener("click", async () => {
   if (!window.XLSX) return;
   const data = rows().map(x => { const c = x.c, s = comps(c); const o = { "Rang":x.rank || "", "Prénom":c.prenom || "", "Nom":c.nom || "", "E-mail":c.email || "", "Téléphone":c.tel || "", "Type de contrat":TYPE(campOf(c)).label, "Établissement":c.ecole || "", "Niveau":NIVEAUX[c.niveau] || "", "Expérience":c.experience || "", "Poste actuel":c.poste || "", "Préavis":c.preavis || "", "Spécialité":SPECS[c.specialite]?.label || "", "Sujets de PFE":(c.sujets || []).map(id => pfeById(id)?.ref || id).join(" > "), "Campagne":c.campagne || "", "Démo":c.demo ? "Oui" : "" };
-    COMPS.forEach(k => o[k.label] = s[k.k] ?? ""); o["Score global /100"] = x.g.score ?? ""; o["Recommandation"] = x.g.complete ? RECO[x.reco].label : "Incomplet"; o["Décision"] = c.decision?.statut || "En attente"; o["Commentaire"] = c.decision?.commentaire || "";
+    COMPS.forEach(k => o[k.label] = s[k.k] ?? ""); o["Score global /100"] = x.g.score ?? ""; o["Recommandation"] = x.g.complete ? RECO[x.reco].label : "Incomplet"; o["Décision"] = c.decision?.statut || "En attente"; o["Étape du recrutement"] = c.etape?.label || (c.statut === "termine" ? etapesOf(campOf(c))[0] : ""); o["Commentaire"] = c.decision?.commentaire || "";
     (c.eval?.criteres || []).forEach(x => { const gd = gridOf(campOf(c)).find(g => g.id === x.id); o[(gd?.label || x.id) + " /5"] = x.note; }); return o; });
   const ws = XLSX.utils.json_to_sheet(data); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Candidats");
   ws["!cols"] = Object.keys(data[0] || { Nom:1 }).map(k => ({ wch: Math.max(10, Math.min(36, k.length + 4)) }));
@@ -4019,6 +4067,11 @@ function openCampEditor(c){
   const ddField = f("ce-dd","Début du stage",dd), ddLbl = ddField.querySelector("label");
   const g2 = el("div","grid2"); g2.append(f("ce-n","Niveau du test de raisonnement",nt), ddField); box.append(g2);
   const chf = el("div","field"); chf.append(el("span","lbl","Champs du formulaire de candidature (en plus de l’identité et du CV)"), ch); box.append(chf);
+  // oral answers: collected at « J’ai terminé » (default), or after the candidate has reviewed the transcript
+  const rl = el("label","check"); const rli = el("input"); rli.type = "checkbox"; rli.id = "ce-relecture"; rli.checked = !!v.relectureTranscription;
+  rl.append(rli, document.createTextNode(" Oral : faire relire et corriger la transcription par le candidat avant l’envoi (sinon, la réponse dictée est enregistrée dès « J’ai terminé »)")); box.append(rl);
+  const et = el("textarea"); et.value = etapesOf(v).join("\n"); et.style.minHeight = "110px";
+  box.append(f("ce-etapes","Étapes du recrutement après le parcours en ligne (une par ligne ; le recruteur y fait avancer le candidat, qui les suit dans son espace)",et));
   syncType();
   // journey durations (lot A): empty or out of range = the default value
   const num = (k) => { const i = el("input"); i.type = "number"; i.min = LIMITS[k][0]; i.max = LIMITS[k][1]; i.step = 1; i.value = cfg(k, v); return i; };
@@ -4053,6 +4106,7 @@ function openCampEditor(c){
     const poids = {}; raw.forEach(r => poids[r.k] = r.f);
     const data = { titre:ti.value.trim(), description:de.value.trim(), exigences:ex.value.trim(), visibilite:vi.value, niveauTest:nt.value, modeEntretien:me.value, dateDebut:dd.value || "", specialites:specs, poids, seuils:{ haut:hi, moyen:mi },
       nbQuestionsTest:cfg("nbQuestionsTest", { nbQuestionsTest:nq.value }), secParQuestion:cfg("secParQuestion", { secParQuestion:sq.value }), dureeMaxEntretienMin:cfg("dureeMaxEntretienMin", { dureeMaxEntretienMin:dm.value }),
+      relectureTranscription:rli.checked, etapesRecrutement:et.value.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 12),
       champs:[...ch.querySelectorAll("input:checked")].map(i => i.value), lieu:lieu.value.trim(), experienceRequise:xpr.value.trim(), missions:mi_.value.trim(), profil:pr.value.trim() };
     if (!c) {
       const m = modelesFor(ty.value).find(x => x.id === mo.value);
