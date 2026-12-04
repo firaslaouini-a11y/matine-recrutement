@@ -689,7 +689,7 @@ const server = http.createServer(async (req, res) => {
     /* pre-recorded clips of the avatar (lot D): only the files listed in clips/manifest.json are served */
     if (req.method === "GET" && p === "/clips/manifest.json") {
       const m = path.join(CLIPS_DIR, "manifest.json");
-      if (!fs.existsSync(m)) return fail(res, 404, "not_found");
+      if (!fs.existsSync(m)) return json(res, 200, { version: 1, provider: "browser-tts", clips: [] }); // no library yet: the browser voice
       res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-cache", ...SEC_HEADERS }); return res.end(fs.readFileSync(m));
     }
     if (req.method === "GET" && p.startsWith("/clips/")) {
