@@ -65,7 +65,7 @@ function ffmpeg() { const r = spawnSync(process.execPath, ["-e", "1"]); void r; 
     ok("Système: library shown (3 clips, loop, size, texts without clip)", await waitFor(A, () => /3 clips et une boucle d’écoute/.test(document.getElementById("sys-avatar")?.textContent || "") && /sans clip/.test(document.getElementById("sys-avatar").textContent)));
 
     /* ---------- candidate: clips played, browser voice for the rest */
-    const campId = await A.evaluate(async () => (await (await claude.use("db")).collection("campagnes").add({ titre: "Stage vidéo", specialites: ["strategie"], active: true, visibilite: "publique", modeEntretien: "auto", createdAt: new Date().toISOString() })).id);
+    const campId = await A.evaluate(async () => (await (await claude.use("db")).collection("campagnes").add({ titre: "Stage vidéo", specialites: ["strategie"], active: true, visibilite: "publique", modeEntretien: "auto", relectureTranscription: true, createdAt: new Date().toISOString() })).id);
     const C = await newPage(await browser.createBrowserContext());
     await C.goto(BASE + "#c-" + campId); await waitFor(C, () => !document.getElementById("s-welcome").classList.contains("hidden"));
     ok("transparency: Lina is a virtual avatar, reviewed by a human recruiter", /avatar virtuel/.test(await C.$eval("#lina-transparence", e => e.textContent)) && /recruteur humain/.test(await C.$eval("#lina-transparence", e => e.textContent)));

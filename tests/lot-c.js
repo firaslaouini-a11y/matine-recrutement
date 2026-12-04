@@ -42,7 +42,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     ok("cap set to 1 from the recruiter space", await waitFor(A, () => document.getElementById("set-max")?.value === "1" && /0 \/ 1/.test(document.getElementById("sys-quota").textContent)));
     const bad = await A.evaluate(async () => (await fetch("/api/admin/settings", { method: "PUT", headers: { "content-type": "application/json", "x-mc": "1" }, body: JSON.stringify({ oral_interviews_max_per_day: -5 }) })).status);
     ok("out-of-range setting refused", bad === 400, bad);
-    const campId = await A.evaluate(async () => (await (await claude.use("db")).collection("campagnes").add({ titre: "Stage oral", specialites: ["strategie"], active: true, visibilite: "publique", modeEntretien: "auto", createdAt: new Date().toISOString() })).id);
+    const campId = await A.evaluate(async () => (await (await claude.use("db")).collection("campagnes").add({ titre: "Stage oral", specialites: ["strategie"], active: true, visibilite: "publique", modeEntretien: "auto", relectureTranscription: true, createdAt: new Date().toISOString() })).id);
 
     const toInterview = async (C, name) => {
       await C.goto(BASE + "#c-" + campId); await waitFor(C, () => !document.getElementById("s-welcome").classList.contains("hidden"));
