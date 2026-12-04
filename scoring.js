@@ -23,9 +23,11 @@ const LOGIC = { S1: ["S", 1], S2: ["S", 1], S3: ["S", 1], S4: ["S", 2], S5: ["S"
 export const W = (camp) => ({ ...DEF_W, ...(camp?.poids || {}) });
 export const T = (camp) => ({ ...DEF_T, ...(camp?.seuils || {}) });
 
+// v2: a campaign carries a copy of its template ("modele"), pre-selection questions included; v1 campaigns use QUEST
 export function scoreQuest(ans, camp, now = new Date()) {
   let total = 0;
-  for (const q of QUEST) {
+  const quest = Array.isArray(camp?.modele?.quest) && camp.modele.quest.length ? camp.modele.quest : QUEST;
+  for (const q of quest) {
     let p = 0;
     if (q.type === "date") {
       const d = ans?.[q.id] ? new Date(ans[q.id]) : null;

@@ -319,7 +319,8 @@ function candidateView(key, opts = {}) {
   const sc = scoreCandidate(d, ev, camp, cles);
   const out = {
     id: key,
-    campaign: { id: campId, title: camp?.titre || d.campagne || "" },
+    campaign: { id: campId, title: camp?.titre || d.campagne || "", contract_type: camp?.typeContrat || "stage_pfe" },
+    experience: d.experience || "", current_position: d.poste || "", notice_period: d.preavis || "",
     first_name: d.prenom || "", last_name: d.nom || "", email: d.email || "", phone: d.tel || "",
     school: d.ecole || "", degree_level: d.niveau || "", specialty: d.specialite || "", subjects: Array.isArray(d.sujets) ? d.sujets : [], source: d.source || "",
     status: d.statut || null, created_at: d.createdAt || null, applied_at: d.candidatureAt || null, completed_at: d.termineAt || null,

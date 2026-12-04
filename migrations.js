@@ -32,6 +32,18 @@ export const MIGRATIONS = [
     // e-mail verification and password reset columns (previously added by ad-hoc ALTER statements)
     up(db) { for (const [c, t] of [["verified", "INTEGER"], ["vhash", "TEXT"], ["vexp", "INTEGER"], ["rhash", "TEXT"], ["rexp", "INTEGER"]]) addColumn(db, "cand_accounts", c, t); },
   },
+  {
+    id: "002-campaign-contract-type",
+    // lot B: every campaign gets a contract type; the campaigns of version 1 were all PFE internships
+    up(db) {
+      const rows = db.prepare("SELECT path, data FROM docs WHERE parent = 'campagnes'").all();
+      const put = db.prepare("UPDATE docs SET data = ? WHERE path = ?");
+      for (const r of rows) {
+        const d = JSON.parse(r.data);
+        if (!d.typeContrat) { d.typeContrat = "stage_pfe"; put.run(JSON.stringify(d), r.path); }
+      }
+    },
+  },
 ];
 
 export function migrate(db, { log = () => {}, list = MIGRATIONS } = {}) {
