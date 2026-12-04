@@ -654,8 +654,12 @@ table.t.compact{min-width:0}
         </div>
         <div id="offer-desc" class="alert" style="margin-top:22px"></div>
         <h3 style="margin:22px 0 10px">Vos choix</h3>
-        <label class="check"><input type="checkbox" id="k-data"> J’accepte que mes réponses soient transcrites automatiquement (reconnaissance vocale) et analysées par une intelligence artificielle pour une première évaluation, consultable uniquement par l’équipe Matine, qui prend seule la décision. Pour garantir l’équité, les sorties de l’onglet, les textes collés dans les réponses et les copies des questions sont comptés (le contenu copié n’est pas lu). En entretien écrit, la caméra vérifie seulement votre présence : aucune image n’est enregistrée ni envoyée.</label>
-        <label class="check"><input type="checkbox" id="k-keep"> J’ai compris que mon dossier est conservé le temps du recrutement et que je peux demander sa suppression à tout moment.</label>
+        <label class="check"><input type="checkbox" id="k-data"> J’accepte que mes réponses soient transcrites sur mon ordinateur (reconnaissance vocale locale, que je relis avant l’envoi) et analysées automatiquement pour une première évaluation, consultable uniquement par l’équipe Matine, qui prend seule la décision. J’ai compris que Lina est une intervieweuse virtuelle, et que mon entretien est revu par un recruteur humain. Pour garantir l’équité, les sorties de l’onglet, les textes collés dans les réponses et les copies des questions sont comptés (le contenu copié n’est pas lu), et la caméra vérifie seulement ma présence : aucune image ni aucun son n’est enregistré ou envoyé.</label>
+        <label class="check"><input type="checkbox" id="k-keep"> J’ai lu l’information ci-dessous : mes données servent uniquement à ce recrutement ; sans suite favorable, mon dossier est anonymisé <span class="ret-m">12</span> mois après ma dernière activité ; je peux à tout moment y accéder, le faire rectifier, m’y opposer ou le supprimer depuis « Mon espace candidat ».</label>
+        <label class="check"><input type="checkbox" id="k-vivier"> <span><b style="color:var(--ink)">Facultatif :</b> conserver ma candidature pour d’autres offres de Matine Consulting (vivier), pendant <span class="ret-v">24</span> mois au plus.</span></label>
+        <details class="small muted" id="k-info" style="margin:6px 0 14px"><summary>Information sur vos données personnelles</summary>
+          <p>Responsable du traitement : Matine Consulting. Finalité : sélectionner les candidats à ses offres de stage et d’emploi. Données traitées : identité et coordonnées, CV (seul son texte est conservé, le fichier PDF est lu sur votre ordinateur), réponses au questionnaire, à l’entretien et au test, et des compteurs d’intégrité (sorties de la page, textes collés, présence devant la caméra). Aucune image, aucun son n’est enregistré ; la reconnaissance vocale fonctionne sur votre ordinateur. Destinataires : la seule équipe de recrutement de Matine Consulting ; une analyse automatique aide le recruteur, qui décide seul. Conservation : <span class="ret-m">12</span> mois après votre dernière activité, ou <span class="ret-v">24</span> mois si vous choisissez le vivier ; puis anonymisation. Vos droits (loi organique n° 2004-63 du 27 juillet 2004 sur la protection des données à caractère personnel) : accès, rectification, opposition et suppression, depuis « Mon espace candidat » ou en écrivant à Matine Consulting ; vous pouvez saisir l’Instance nationale de protection des données personnelles (INPDP).</p>
+        </details>
         <label class="check"><input type="checkbox" id="k-photo"> <span><b style="color:var(--ink)">Vérification d’identité :</b> j’accepte qu’une photo soit prise au début de l’entretien et du test, visible uniquement par l’équipe Matine, qui la comparera elle-même lors de l’entretien manager. Aucune reconnaissance faciale automatique. Sans cette case, mon identité sera vérifiée avec une pièce d’identité lors de cet entretien.</span></label>
         <div id="w-err" class="alert warn hidden"></div>
         <button class="btn lg" id="b-begin">Commencer</button>
@@ -1374,6 +1378,20 @@ async function renderEspace(){
     }
     list.append(card);
   });
+  // right to erasure: everything about this candidate, at once, after a typed confirmation
+  if (dossiers.length || me.email) {
+    const del = el("section","card"); del.id = "esp-delete"; del.style.marginTop = "8px";
+    del.append(el("h3",null,"Supprimer mes données"), el("p","small muted","Toutes vos candidatures, vos réponses, vos photos et votre compte seront effacés immédiatement et définitivement. Votre candidature ne pourra plus être étudiée."));
+    const b = el("button","btn ghost sm","Supprimer toutes mes données");
+    b.onclick = async () => {
+      const t = prompt("Pour confirmer la suppression définitive, tapez SUPPRIMER :");
+      if (t !== "SUPPRIMER") return;
+      b.disabled = true;
+      try { await candApi("/api/cand/delete-me", { confirm:"SUPPRIMER" }); espMsg("Vos données ont été supprimées.", "ok"); ESP.keepMsg = true; list.innerHTML = ""; acct.innerHTML = ""; del.remove(); }
+      catch { espMsg("La suppression n’a pas pu être faite. Réessayez.", "warn"); b.disabled = false; }
+    };
+    del.append(b); list.append(del);
+  }
   if (me.email) {
     acct.classList.remove("hidden");
     const out = el("button","btn ghost sm","Se déconnecter");
@@ -1739,7 +1757,7 @@ $("b-begin").addEventListener("click", async () => {
       e.classList.remove("hidden"); return;
     }
   }
-  await saveC({ consentement:{ donnees:nowIso(), video:false, photo: $("k-photo").checked } });
+  await saveC({ consentement:{ donnees:nowIso(), video:false, photo: $("k-photo").checked, vivier: $("k-vivier").checked, version:"2026-12" } });
   const sel = $("a-spec"); sel.innerHTML = "";
   (J.camp.specialites?.length ? J.camp.specialites : Object.keys(SPECS)).forEach(k => SPECS[k] && sel.append(new Option(SPECS[k].label, k)));
   // the form follows the contract type (or the campaign's own list of fields)
@@ -1778,10 +1796,16 @@ const drop = $("drop");
 drop.addEventListener("drop", e => { const f = e.dataTransfer.files?.[0]; if (f) readPdf(f); });
 $("a-file").addEventListener("change", e => { const f = e.target.files?.[0]; if (f) readPdf(f); });
 $("b-paste").addEventListener("click", () => { $("a-cvtext").classList.toggle("hidden"); $("a-cvtext").focus(); });
+// public settings of the server (largest CV, retention periods shown in the consent)
+const PUBLIC_CFG = window.__SELF_HOSTED ? fetch("/api/config/public").then(r => r.json()).catch(() => ({})) : Promise.resolve({});
+PUBLIC_CFG.then(c => { document.querySelectorAll(".ret-m").forEach(e => e.textContent = c.retention_months || 12); document.querySelectorAll(".ret-v").forEach(e => e.textContent = c.retention_months_vivier || 24); });
 async function readPdf(file){
   const st = $("cv-state");
-  if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) { st.textContent = "Choisissez un fichier PDF."; return; }
-  if (file.size > 8e6) { st.textContent = "Fichier trop lourd (8 Mo maximum)."; return; }
+  const maxMb = (await PUBLIC_CFG).cv_max_mb || 8;
+  if (file.size > maxMb * 1048576) { st.textContent = "Fichier trop lourd (" + maxMb + " Mo maximum)."; return; }
+  // the real type, from the first bytes (a renamed file is refused): a PDF starts with « %PDF- »
+  const head = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+  if (String.fromCharCode(...head) !== "%PDF-") { st.textContent = "Ce fichier n’est pas un PDF. Choisissez un fichier PDF, ou collez le texte de votre CV."; return; }
   st.textContent = "Lecture de « " + file.name + " »…";
   try {
     if (!window.pdfjsLib) throw new Error("pdfjs");
@@ -3226,6 +3250,8 @@ function renderSheet(id, silent){
   hero.append(gaugeSVG(g.score, camp));
   const mid = el("div"); const h = el("h2",null,(c.prenom || "") + " " + (c.nom || "")); mid.append(h);
   mid.append(el("div","muted",[TYPE(camp).label, profilOf(c), c.preavis ? "préavis : " + c.preavis : ""].filter(Boolean).join(" · ")));
+  const flags = [c.consentement?.vivier ? "Vivier : accepte d’être recontacté(e) pour d’autres offres" : "", c.anonymiseAt ? "Dossier anonymisé le " + fmtDate(c.anonymiseAt) : "", c.conservationJusqua ? "Conservé jusqu’au " + fmtDate(c.conservationJusqua) : ""].filter(Boolean);
+  if (flags.length) { const fl = el("div","small"); fl.id = "sheet-flags"; fl.style.cssText = "margin-top:6px;color:rgba(255,255,255,.92)"; fl.textContent = flags.join(" · "); mid.append(fl); }
   mid.append(el("div","muted small",[c.campagne, c.email, c.tel].filter(Boolean).join(" · ")));
   if (c.sujets?.length) { const sj = el("div","small", "Sujets de PFE : " + c.sujets.map((id, i) => (i + 1) + ". " + pfeLabel(id)).join("   ")); sj.style.cssText = "margin-top:6px;color:rgba(255,255,255,.92)"; mid.append(sj); }
   const tags = el("div"); tags.style.display = "flex"; tags.style.gap = "8px"; tags.style.marginTop = "12px"; tags.style.flexWrap = "wrap";
@@ -3607,17 +3633,65 @@ async function renderSysteme(){
   const n = (k, min, max) => { const i = el("input"); i.type = "number"; i.min = min; i.max = max; i.step = 1; i.value = s.settings[k]; return i; };
   const mx = n("oral_interviews_max_per_day", 0, 1000), mc = n("oral_interviews_max_per_campaign_per_day", 0, 1000), bc = n("monthly_budget_cap", 0, 100000);
   const bh = el("select"); bh.append(new Option("Basculer l’entretien en mode écrit", "ecrit"), new Option("Proposer de revenir le lendemain", "report")); bh.value = s.settings.oral_cap_behavior;
-  const g = el("div","grid2"); g.append(f("set-max","Entretiens oraux par jour (toutes campagnes)",mx), f("set-maxc","Par campagne et par jour (0 = sans limite propre)",mc), f("set-beh","Quand le plafond est atteint",bh), f("set-budget","Plafond mensuel des fournisseurs payants (€, 0 = aucun appel payant)",bc));
+  const rm = n("retention_months", 1, 120), rv = n("retention_months_vivier", 1, 120), cv = n("cv_max_mb", 1, 20), sq = n("storage_quota_mb", 10, 100000);
+  const g = el("div","grid2"); g.append(f("set-max","Entretiens oraux par jour (toutes campagnes)",mx), f("set-maxc","Par campagne et par jour (0 = sans limite propre)",mc), f("set-beh","Quand le plafond est atteint",bh), f("set-budget","Plafond mensuel des fournisseurs payants (€, 0 = aucun appel payant)",bc),
+    f("set-ret","Anonymisation des candidatures non retenues (mois)",rm), f("set-retv","Même délai pour le vivier (mois)",rv), f("set-cv","Taille maximale d’un CV (Mo)",cv), f("set-quota","Espace de l’hébergement (Mo)",sq));
   const msg = el("div","small"); const sv = el("button","btn sm","Enregistrer les réglages");
   sv.onclick = async () => {
     sv.disabled = true; msg.textContent = "";
-    try { await adminApi("/api/admin/settings", "PUT", { oral_interviews_max_per_day:+mx.value, oral_interviews_max_per_campaign_per_day:+mc.value, oral_cap_behavior:bh.value, monthly_budget_cap:+bc.value }); msg.textContent = "Réglages enregistrés."; renderSysteme(); }
+    try { await adminApi("/api/admin/settings", "PUT", { oral_interviews_max_per_day:+mx.value, oral_interviews_max_per_campaign_per_day:+mc.value, oral_cap_behavior:bh.value, monthly_budget_cap:+bc.value,
+      retention_months:+rm.value, retention_months_vivier:+rv.value, cv_max_mb:+cv.value, storage_quota_mb:+sq.value }); msg.textContent = "Réglages enregistrés."; renderSysteme(); }
     catch { msg.textContent = "Valeurs refusées : vérifiez les bornes."; }
     sv.disabled = false;
   };
   st.append(g, sv, msg); box.append(st);
   for (const fn of SYS_SECTIONS) { try { await fn(box); } catch {} }
 }
+/* "État du système", storage, backups and retention cards (lot E) */
+SYS_SECTIONS.unshift(async (box) => {
+  const s = await adminApi("/api/admin/system"), mb = (b) => (b / 1048576).toFixed(1).replace(".", ",") + " Mo";
+  const et = card("État du système"); et.id = "sys-etat";
+  const kv = el("dl","kv");
+  [["Version", s.version], ["Démarré le", fmtDate(s.startedAt)], ["Fuseau des quotas", s.timezone], ["Erreurs (24 h)", String(s.errors24h)], ["E-mails en erreur (24 h)", String(s.mailErrors24h)],
+   ["Dernière sauvegarde", s.backups.enabled ? (s.backups.last ? fmtDate(s.backups.last.at) + " · " + mb(s.backups.last.bytes) : "aucune pour le moment") : "sauvegarde quotidienne désactivée (BACKUP_DIR absent)"]]
+    .forEach(([k, v]) => kv.append(el("dt",null,k), el("dd",null,v)));
+  et.append(kv);
+  if (s.recentErrors.length) et.append(el("p","small muted","Dernières erreurs : " + s.recentErrors.map(e => fmtDate(e.t) + " " + e.event).join(" · ")));
+  // storage
+  const st = card("Stockage"); st.id = "sys-storage";
+  const used = s.storage.usedBytes, quota = s.storage.quotaBytes, pct = Math.round(used / quota * 100);
+  st.append(gauge("Espace utilisé (" + mb(used) + " sur " + mb(quota) + ")", pct, 100));
+  if (pct >= 80) st.append(Object.assign(el("div","alert warn"), { id:"sys-storage-alert", textContent:"Alerte : plus de 80 % de l’espace est utilisé. Anonymisez les anciennes candidatures, allégez les vidéos de l’avatar, ou passez à l’offre alwaysdata supérieure (voir docs/EXPLOITATION.md)." }));
+  const names = { base:"Base de données", photos:"Photos d’identité", videos_avatar:"Vidéos de l’avatar", journaux:"Journaux", application:"Application", sauvegardes:"Sauvegardes" };
+  st.append(el("p","small", Object.entries(s.storage.parts).map(([k, v]) => names[k] + " " + mb(v)).join(" · ")));
+  if (s.storage.perCandidateBytes) {
+    const free = Math.max(0, Math.floor((quota * 0.8 - used) / s.storage.perCandidateBytes));
+    st.append(el("p","small muted",`${s.storage.candidates} candidature${s.storage.candidates > 1 ? "s" : ""}, environ ${(s.storage.perCandidateBytes / 1024).toFixed(0)} Ko chacune (base et photos) : il reste de la place pour environ ${free} candidatures avant l’alerte.`));
+  }
+  // backups
+  const bk = card("Sauvegardes"); bk.id = "sys-backups";
+  bk.append(el("p","small muted","Une sauvegarde par jour, gardée 7 jours, puis une par semaine pendant 4 semaines. Une tâche planifiée du PC de Matine en récupère une copie chiffrée (voir docs/EXPLOITATION.md)."));
+  if (s.backups.list.length) { const ul = el("ul","list"); s.backups.list.forEach(b => ul.append(el("li",null,`${b.day} · ${b.docs} documents · ${b.uploads} photo${b.uploads > 1 ? "s" : ""} · ${mb(b.bytes)}`))); bk.append(ul); }
+  if (s.backups.enabled) {
+    const go = el("button","btn ghost sm","Sauvegarder maintenant"), out = el("span","small");
+    go.onclick = async () => { go.disabled = true; try { const r = await adminApi("/api/admin/backup", "POST", {}); out.textContent = r.skipped ? " La sauvegarde du jour existe déjà." : " Sauvegarde faite."; renderSysteme(); } catch { out.textContent = " Échec de la sauvegarde."; } go.disabled = false; };
+    bk.append(go, out);
+  }
+  // retention
+  const rt = card("Conservation des données"); rt.id = "sys-retention";
+  rt.append(el("p",null,`Les candidatures non retenues sont anonymisées ${s.retention.months} mois après la dernière activité (${s.retention.monthsPool} mois pour le vivier). Les candidats embauchés ne sont pas concernés.`));
+  if (s.retention.soon.length) {
+    rt.append(el("b",null,`À anonymiser dans les 30 prochains jours (${s.retention.soon.length}) :`));
+    const ul = el("ul","list");
+    s.retention.soon.forEach(it => {
+      const c = ADM.cands.find(x => x.key === it.key), li = el("li",null,`${c ? (c.prenom || "") + " " + (c.nom || "") : it.key} · ${it.campagne} · le ${fmtDate(it.dueAt)}${it.vivier ? " · vivier" : ""} `);
+      const hold = el("button","link","Conserver 6 mois de plus"); hold.onclick = async () => { hold.disabled = true; await adminApi("/api/admin/retention/hold", "POST", { key:it.key, months:6 }).catch(() => {}); renderSysteme(); };
+      li.append(hold); ul.append(li);
+    });
+    rt.append(ul);
+  } else rt.append(el("p","small muted","Aucune candidature à anonymiser dans les 30 prochains jours."));
+  box.append(et, st, bk, rt);
+});
 /* "Avatar" card: the clip library (lot D) */
 SYS_SECTIONS.push(async (box) => {
   const c = card("Avatar de Lina : vidéos préenregistrées"); c.id = "sys-avatar";
