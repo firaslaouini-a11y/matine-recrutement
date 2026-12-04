@@ -98,7 +98,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     ok("cand: English questions spoken in en-US", await C.evaluate(() => __spoken.some(s => s.lang === "en-US" && /introduce yourself/.test(s.text))));
     await C.click("#b-next"); await waitFor(C, () => !document.getElementById("s-lt-intro").classList.contains("hidden"));
     await C.click("#b-lt");
-    for (let i = 0; i < 12; i++) { await waitFor(C, () => !document.getElementById("s-lt").classList.contains("hidden") && document.querySelector("#lt-opts button:not([disabled])")); await C.click("#lt-opts button"); await sleep(420); }
+    for (let i = 0; i < 12 && await C.evaluate(() => !document.getElementById("s-lt").classList.contains("hidden")); i++) { await waitFor(C, () => !document.getElementById("s-lt").classList.contains("hidden") && document.querySelector("#lt-opts button:not([disabled])")); await C.click("#lt-opts button"); await sleep(420); }
     ok("cand: journey finished", await waitFor(C, () => document.getElementById("ok-title").textContent === "Parcours terminé"));
 
     /* ---------------- access rules, seen from the candidate */
@@ -132,7 +132,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     await A.click("#tbody tr");
     ok("admin: sheet with recommendation", await waitFor(A, () => /Manager Interview Recommended|Further Review|Not Prioritized/.test(document.getElementById("tab-sheet").textContent)));
     ok("admin: ranked subjects on the sheet", await A.evaluate(() => /Sujets de PFE : 1\. #FIN 02 · Mesure d’impact/.test(document.getElementById("tab-sheet").textContent) && /2\. #STRAT 01/.test(document.getElementById("tab-sheet").textContent)));
-    ok("logic test scored with server-side key", await A.evaluate(() => /\d+\/12 bonnes réponses/.test(document.getElementById("tab-sheet").textContent)));
+    ok("logic test scored with server-side key", await A.evaluate(() => /\d+\/6 bonnes réponses · score \d+\/100/.test(document.getElementById("tab-sheet").textContent)));
     ok("admin: transcript available", await A.evaluate(() => document.getElementById("tab-sheet").textContent.includes("Réponse numéro 1 avec quelques mots. suite après la pause.")));
 
     /* ---------------- what reached the (fake) Claude API */

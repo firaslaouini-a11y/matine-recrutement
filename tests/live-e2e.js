@@ -62,7 +62,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     note("Délai max entre une réponse et la question suivante : " + (turnMax / 1000).toFixed(1) + " s");
     await C.click("#b-next"); await waitFor(C, () => !document.getElementById("s-lt-intro").classList.contains("hidden"));
     await C.click("#b-lt");
-    for (let i = 0; i < 12; i++) { await waitFor(C, () => document.querySelector("#lt-opts button:not([disabled])")); await C.click("#lt-opts button"); await sleep(450); }
+    for (let i = 0; i < 12 && await C.evaluate(() => !document.getElementById("s-lt").classList.contains("hidden")); i++) { await waitFor(C, () => document.querySelector("#lt-opts button:not([disabled])")); await C.click("#lt-opts button"); await sleep(450); }
     ok("parcours terminé", await waitFor(C, () => document.getElementById("ok-title").textContent === "Parcours terminé", 20000));
 
     // ---------------- recruiter

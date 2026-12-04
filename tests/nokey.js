@@ -70,7 +70,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     ok("case study of the specialty asked", questions.some(q => /Passons maintenant à un cas pratique\./.test(q)));
     ok("no error box during the whole interview", await C.$eval("#iv-err", e => e.classList.contains("hidden")));
     await C.click("#b-next"); await waitFor(C, () => !document.getElementById("s-lt-intro").classList.contains("hidden")); await C.click("#b-lt");
-    for (let i = 0; i < 12; i++) { await waitFor(C, () => document.querySelector("#lt-opts button:not([disabled])")); await C.click("#lt-opts button"); await sleep(420); }
+    for (let i = 0; i < 12 && await C.evaluate(() => !document.getElementById("s-lt").classList.contains("hidden")); i++) { await waitFor(C, () => document.querySelector("#lt-opts button:not([disabled])")); await C.click("#lt-opts button"); await sleep(420); }
     ok("journey finished", await waitFor(C, () => document.getElementById("ok-title").textContent === "Parcours terminé", 10000));
 
     await A.click('.side a[data-tab="cands"]');

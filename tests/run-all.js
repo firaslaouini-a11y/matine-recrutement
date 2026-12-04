@@ -12,7 +12,7 @@ for (const s of list) {
   const t0 = Date.now();
   const r = spawnSync(process.execPath, [path.join(__dirname, s + ".js")], { cwd: __dirname, encoding: "utf8", timeout: 15 * 60 * 1000 });
   const out = (r.stdout || "") + (r.stderr || "");
-  const m = /(\d+)\/(\d+) passed\s*$/.exec(out.trim());
+  const m = [...out.matchAll(/^(\d+)\/(\d+) passed\s*$/gm)].pop();
   const ok = m && m[1] === m[2] && r.status === 0;
   if (m) { passed += +m[1]; total += +m[2]; }
   console.log(`${ok ? "OK  " : "FAIL"} ${s.padEnd(10)} ${m ? m[1] + "/" + m[2] : "no result"}  (${Math.round((Date.now() - t0) / 1000)} s)`);

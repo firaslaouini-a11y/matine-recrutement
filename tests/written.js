@@ -66,7 +66,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     ok("Lina never spoke", await C.evaluate(() => (window.__spoken || []).length === 0), await C.evaluate(() => JSON.stringify(window.__spoken || []).slice(0, 200)));
     ok("microphone never started", await C.evaluate(() => (window.__srInstances || 0) === 0 || (Array.isArray(window.__srInstances) && window.__srInstances.length === 0)));
     await C.click("#b-next"); await waitFor(C, () => !document.getElementById("s-lt-intro").classList.contains("hidden")); await C.click("#b-lt");
-    for (let i = 0; i < 12; i++) { await waitFor(C, () => document.querySelector("#lt-opts button:not([disabled])")); await C.click("#lt-opts button"); await sleep(420); }
+    for (let i = 0; i < 12 && await C.evaluate(() => !document.getElementById("s-lt").classList.contains("hidden")); i++) { await waitFor(C, () => document.querySelector("#lt-opts button:not([disabled])")); await C.click("#lt-opts button"); await sleep(420); }
     ok("journey finished", await waitFor(C, () => document.getElementById("ok-title").textContent === "Parcours terminé", 10000));
 
     await A.click('.side a[data-tab="cands"]');
