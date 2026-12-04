@@ -248,8 +248,16 @@
       emit("idle", reason);
       stopWaiters.splice(0).forEach(r => r());
     }
+    // diagnostics (no audio, no text): sessions opened, automatic restarts, last engine error — read by the page per answer
+    const stats = { sessions: 0, restarts: 0, lastError: null };
+    window.__shimDictStats = stats;
+    let sessionAt = 0;
     function open() {
-      const r = new SR(); rec = r;
+      // the previous engine instance is detached and aborted first: a leaked instance can keep the microphone busy
+      // and, after a dozen answers, leave the new ones deaf
+      const old = rec;
+      if (old) { old.onstart = old.onresult = old.onerror = old.onend = null; try { old.abort(); } catch {} }
+      const r = new SR(); rec = r; stats.sessions++; sessionAt = Date.now();
       r.processLocally = true; // on-device recognition only: the engine fails instead of sending audio to a server
       r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
       r.lang = LANG(lang) || navigator.language || "fr-FR";
@@ -265,13 +273,16 @@
         }
         if (interim) H.p.forEach(h => h({ text: interim }));
       };
-      r.onerror = (e) => { if (rec !== r) return; if (e.error === "no-speech") return; /* silence: keep listening */ endReason = mapErr(e.error); if (endReason !== "stopped") want = false; };
+      r.onerror = (e) => { if (rec !== r) return; stats.lastError = e.error || "?"; if (e.error === "no-speech") return; /* silence: keep listening */ endReason = mapErr(e.error); if (endReason !== "stopped") want = false; };
       r.onend = () => {
         if (rec !== r) return;
         if (want) {
-          // engines end continuous sessions on their own (silence, ~1 min): restart transparently
-          const now = Date.now(); restarts = restarts.filter(t => now - t < 10000); restarts.push(now);
-          if (restarts.length <= 6) { setTimeout(() => { if (want && rec === r) { try { open(); } catch { finish("upstream_error"); } } }, 120); return; }
+          // engines end continuous sessions on their own (a pause, silence, ~1 min; on-device engines more often):
+          // restart transparently. Only sessions that die at once count towards giving up (a broken engine).
+          const now = Date.now();
+          if (now - sessionAt > 1500) restarts = []; else { restarts = restarts.filter(t => now - t < 10000); restarts.push(now); }
+          stats.restarts++;
+          if (restarts.length <= 8) { setTimeout(() => { if (want && rec === r) { try { open(); } catch { finish("upstream_error"); } } }, 80); return; }
           return finish("upstream_error");
         }
         finish(endReason || "stopped");
