@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { scoreCandidate, RECO, DECISIONS } from "./scoring.js";
 import { migrate } from "./migrations.js";
+import { makeLogger, dirSize, backupNow, listBackups, retentionScan, anonymiseApplication, deleteCandidate } from "./ops.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 if (fs.existsSync(path.join(HERE, ".env"))) process.loadEnvFile(path.join(HERE, ".env"));
@@ -36,6 +37,10 @@ const SHIM_FILE = path.join(HERE, "claude-shim.js");
 if (ADMIN_PASSWORD.length < 12) { console.error("ADMIN_PASSWORD manquant ou trop court (12 caractères minimum). Voir .env.example."); process.exit(1); }
 if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) console.warn("Attention : ANTHROPIC_API_KEY absent, les fonctions IA renverront une erreur.");
 fs.mkdirSync(UPLOADS, { recursive: true });
+const LOG = makeLogger(path.join(DATA_DIR, "logs")); // structured logs, rotated, without personal data (ops.js)
+// version shown in the "Système" tab: VERSION is written by the deployment script (commit and date)
+const VERSION = (() => { try { return fs.readFileSync(path.join(HERE, "VERSION"), "utf8").trim(); } catch { try { return JSON.parse(fs.readFileSync(path.join(HERE, "package.json"), "utf8")).version; } catch { return "?"; } } })();
+const BACKUP_DIR = process.env.BACKUP_DIR ? path.resolve(HERE, process.env.BACKUP_DIR) : ""; // daily backups (empty: off)
 
 /* ------------------------------------------------------------------ storage */
 const db = new DatabaseSync(path.join(DATA_DIR, "recrutement.sqlite"));
@@ -119,7 +124,7 @@ function sendMail(to, subject, text) {
     const p = spawn(SENDMAIL, ["-t", "-i"], { stdio: ["pipe", "ignore", "pipe"] });
     let err = ""; p.stderr.on("data", d => err += d);
     p.on("error", () => resolve(false));
-    p.on("close", code => { if (code !== 0) console.error("sendmail:", code, err.slice(0, 300)); resolve(code === 0); });
+    p.on("close", code => { if (code !== 0) LOG.log("error", "mail_failed", { code, detail: err.replace(/[^\s@<>]+@[^\s@<>]+/g, "<adresse>").slice(0, 200) }); resolve(code === 0); });
     p.stdin.end(msg);
   });
 }
@@ -309,6 +314,10 @@ const SETTINGS = {
   oral_interviews_max_per_campaign_per_day: { def: 0,  min: 0, max: 1000 },  // optional cap per campaign (0 = none)
   oral_cap_behavior:                        { def: "ecrit", values: ["ecrit", "report"] }, // when the cap is reached: written interview, or come back tomorrow
   monthly_budget_cap:                       { def: 0,  min: 0, max: 100000 }, // euros per month for paid providers (0 = no paid call at all)
+  retention_months:                         { def: 12, min: 1, max: 120 },   // applications not hired: anonymised after this many months without activity
+  retention_months_vivier:                  { def: 24, min: 1, max: 120 },   // same, when the candidate asked to be kept for other offers
+  cv_max_mb:                                { def: 5,  min: 1, max: 20 },    // largest CV accepted (PDF read in the browser; only its text is kept)
+  storage_quota_mb:                         { def: 100, min: 10, max: 100000 }, // hosting quota, for the storage gauge (alert at 80 %)
 };
 const TZ_REF = process.env.TZ_REF || "Africa/Tunis"; // the day of the quotas starts at midnight in this time zone
 function setting(k) {
@@ -371,6 +380,32 @@ function paidAllowed(estCents) {
   return cap > 0 && spent + estCents <= cap;
 }
 function recordPaid(provider, cents, units = 1) { qp.add.run(monthOf(nowMs()), provider, Math.round(cents), units); }
+
+/* ------------------------------------------------------------ storage, backups, retention (lot E, see ops.js) */
+const deleteAssetsOf = (uid) => { for (const a of q.assetsOf.all(uid)) { try { fs.rmSync(path.join(UPLOADS, a.id), { force: true }); } catch {} q.assetDel.run(a.id); } };
+function storage() {
+  const dbBytes = ["", "-wal", "-shm"].reduce((s, x) => { try { return s + fs.statSync(path.join(DATA_DIR, "recrutement.sqlite" + x)).size; } catch { return s; } }, 0);
+  const uploads = dirSize(UPLOADS), clips = dirSize(CLIPS_DIR), logs = dirSize(LOG.dir);
+  const app = dirSize(HERE, (p) => [DATA_DIR, CLIPS_DIR, path.join(HERE, ".git"), path.join(HERE, "tests")].includes(p));
+  // backups: the photos are hard links (no extra space), only the compressed databases count
+  const backups = BACKUP_DIR ? dirSize(path.dirname(BACKUP_DIR), (p, e) => e.isDirectory() && e.name === "uploads") : 0;
+  const parts = { base: dbBytes, photos: uploads, videos_avatar: clips, journaux: logs, application: app, sauvegardes: backups };
+  const used = Object.values(parts).reduce((a, b) => a + b, 0), cands = q.allDossiers.all().length;
+  return { quotaBytes: setting("storage_quota_mb") * 1048576, usedBytes: used, parts, candidates: cands, perCandidateBytes: cands ? Math.round((dbBytes + uploads) / cands) : null };
+}
+function runBackup() {
+  if (!BACKUP_DIR) return null;
+  try { return backupNow({ db, dataDir: DATA_DIR, backupDir: BACKUP_DIR, day: dayOf(nowMs()), log: LOG.log }); }
+  catch (e) { return { error: String(e.message).slice(0, 200) }; }
+}
+function runRetention() {
+  const r = retentionScan(db, { months: setting("retention_months"), monthsPool: setting("retention_months_vivier"), now: nowMs() });
+  for (const it of r.due) if (anonymiseApplication(db, it, deleteAssetsOf)) LOG.log("info", "retention_anonymised", { key: it.key });
+  if (r.due.length) bump();
+  return r;
+}
+setTimeout(() => { runBackup(); runRetention(); }, 5000).unref();
+setInterval(() => { runBackup(); runRetention(); }, 3600000).unref(); // a backup per day (the first check after midnight), retention hourly
 
 /* ------------------------------------------------------------ candidate view (API + webhooks) */
 function identityStatus(d) {
@@ -548,10 +583,10 @@ async function sampleOp(body, who) {
       : await anthropic.messages.create(params);
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return [429, "rate_limited"];
-    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) { console.error("Claude API : clé invalide ou sans droits."); return [503, "unavailable"]; }
-    if (e instanceof Anthropic.BadRequestError) { console.error("Claude API 400 :", e.message); return [502, "unavailable"]; }
-    if (e instanceof Anthropic.APIError) { console.error("Claude API", e.status, e.message); return [502, "unavailable"]; }
-    console.error("Claude API :", e?.message); return [502, "unavailable"];
+    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) { LOG.log("error", "ai_auth_failed"); return [503, "unavailable"]; }
+    if (e instanceof Anthropic.BadRequestError) { LOG.log("error", "ai_bad_request", { message: String(e.message).slice(0, 200) }); return [502, "unavailable"]; }
+    if (e instanceof Anthropic.APIError) { LOG.log("error", "ai_error", { status: e.status }); return [502, "unavailable"]; }
+    LOG.log("error", "ai_unreachable", { message: String(e?.message).slice(0, 120) }); return [502, "unavailable"];
   }
   if (resp.stop_reason === "refusal") return [422, "refusal"];
   const text = resp.content.filter(b => b.type === "text").map(b => b.text).join("").trim();
@@ -567,6 +602,13 @@ const MAX_ASSET = 20 * 1024 * 1024;
 const MEDIA = /^(video|audio)\/[a-z0-9.+-]+$/;
 const IMAGE = /^image\/(jpeg|png|webp)$/; // identity-check photos (no SVG: it could carry scripts)
 const MAX_IMAGE = 5 * 1024 * 1024;
+// type of an image from its first bytes (magic numbers)
+function realImageType(b) {
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
+  if (b.length > 12 && b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
+  return null;
+}
 function sendBlob(req, res, a) { return sendRange(req, res, path.join(UPLOADS, a.id), a.type, "private, max-age=3600"); }
 // a file with HTTP range support (video seeking)
 function sendRange(req, res, file, type, cache) {
@@ -588,9 +630,29 @@ function sendRange(req, res, file, type, cache) {
 const SEC_HEADERS = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "same-origin",
-  "permissions-policy": "microphone=(self), camera=(self), geolocation=()",
+  // one page serves candidates and recruiters: camera and microphone allowed for this site only, nothing else
+  "permissions-policy": "microphone=(self), camera=(self), geolocation=(), payment=(), usb=(), display-capture=()",
   "x-frame-options": "SAMEORIGIN",
+  ...(COOKIE_SECURE ? { "strict-transport-security": "max-age=15552000; includeSubDomains" } : {}),
 };
+/* Content-Security-Policy of the page: its single inline script is allowed by its hash, other scripts only from this
+   site and cdnjs (xlsx, pdf.js, qrcode); 'wasm-unsafe-eval' for the face-presence detector (WebAssembly). */
+let cspCache = { mtime: 0, value: "" };
+function cspOf(html, mtime) {
+  if (cspCache.mtime === mtime) return cspCache.value;
+  const hashes = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => "'sha256-" + crypto.createHash("sha256").update(m[1], "utf8").digest("base64") + "'");
+  const value = ["default-src 'self'", `script-src 'self' https://cdnjs.cloudflare.com 'wasm-unsafe-eval' ${hashes.join(" ")}`, "worker-src 'self' blob: https://cdnjs.cloudflare.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com data:", "img-src 'self' data: blob:", "media-src 'self' blob:",
+    "connect-src 'self' blob: https://cdnjs.cloudflare.com", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'"].join("; ");
+  cspCache = { mtime, value }; return value;
+}
+function servePage(res) {
+  try {
+    const st = fs.statSync(APP_FILE), html = fs.readFileSync(APP_FILE, "utf8");
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache", ...SEC_HEADERS, "content-security-policy": cspOf(html, st.mtimeMs) });
+    res.end(html);
+  } catch { res.writeHead(500); res.end("Page introuvable"); }
+}
 // face-presence detector files, copied into vendor/face by scripts/vendor-face.cjs (MediaPipe itself is a dev dependency)
 const MP = path.join(HERE, "vendor", "face");
 const VENDOR = {
@@ -615,9 +677,14 @@ function serveFile(res, file, type) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x"); const p = url.pathname;
   try {
-    if (req.method === "GET" && (p === "/" || p === "/index.html")) return serveFile(res, APP_FILE, "text/html; charset=utf-8");
+    if (req.method === "GET" && (p === "/" || p === "/index.html")) return servePage(res);
     if (req.method === "GET" && p === "/claude-shim.js") return serveFile(res, SHIM_FILE, "text/javascript; charset=utf-8");
     if (req.method === "GET" && p === "/healthz") return json(res, 200, { ok: true });
+    if (req.method === "GET" && p === "/health") {
+      let dbOk = false; try { dbOk = db.prepare("SELECT 1 AS x").get().x === 1; } catch {}
+      return json(res, dbOk ? 200 : 503, { ok: dbOk, version: VERSION, uptimeSec: Math.round((Date.now() - STARTED) / 1000), db: dbOk ? "ok" : "erreur" });
+    }
+    if (req.method === "GET" && p === "/api/config/public") return json(res, 200, { cv_max_mb: setting("cv_max_mb"), retention_months: setting("retention_months"), retention_months_vivier: setting("retention_months_vivier") });
     /* face-presence detection (MediaPipe, open source) served from here: the candidate's browser never calls a third party */
     /* pre-recorded clips of the avatar (lot D): only the files listed in clips/manifest.json are served */
     if (req.method === "GET" && p === "/clips/manifest.json") {
@@ -661,6 +728,12 @@ const server = http.createServer(async (req, res) => {
     }
     // CSRF guard: every state-changing call must carry a custom header (forces a CORS preflight cross-site)
     if (req.method !== "GET" && req.headers["x-mc"] !== "1") return fail(res, 403, "not_granted");
+    // CSRF, second lock: a browser request from another site is refused (the custom header above is the first)
+    if (req.method !== "GET" && req.headers.origin) {
+      let oh = ""; try { oh = new URL(req.headers.origin).host; } catch {}
+      const ok = [req.headers.host, TRUST_PROXY ? req.headers["x-forwarded-host"] : null, PUBLIC_URL ? new URL(PUBLIC_URL).host : null].filter(Boolean).includes(oh);
+      if (!ok) return fail(res, 403, "not_granted");
+    }
     const who = whoOf(req);
 
     /* recruiter-only integration settings */
@@ -677,6 +750,30 @@ const server = http.createServer(async (req, res) => {
         }
         for (const [k, v] of Object.entries(b)) q.setPut.run("cfg:" + k, String(v));
         return json(res, 200, { settings: allSettings() });
+      }
+      /* system status (lot E): version, storage, backups, retention, recent errors */
+      if (p === "/api/admin/system" && req.method === "GET") {
+        const r = retentionScan(db, { months: setting("retention_months"), monthsPool: setting("retention_months_vivier"), now: nowMs() });
+        const ev = LOG.recent(86400000), bk = BACKUP_DIR ? listBackups(BACKUP_DIR) : [];
+        return json(res, 200, { version: VERSION, startedAt: new Date(STARTED).toISOString(), timezone: TZ_REF, storage: storage(),
+          backups: { enabled: !!BACKUP_DIR, last: bk.at(-1) || null, count: bk.length, list: bk.slice(-11).reverse() },
+          retention: { months: setting("retention_months"), monthsPool: setting("retention_months_vivier"), dueNow: r.due.length, soon: r.soon.slice(0, 50) },
+          errors24h: ev.filter(e => e.level === "error").length, mailErrors24h: ev.filter(e => e.event === "mail_failed").length,
+          recentErrors: ev.filter(e => e.level === "error").slice(-10).map(e => ({ t: e.t, event: e.event })) });
+      }
+      if (p === "/api/admin/backup" && req.method === "POST") {
+        if (!BACKUP_DIR) return fail(res, 400, "not_configured");
+        const r = runBackup(); return r?.error ? fail(res, 500, "unavailable") : json(res, 200, r);
+      }
+      if (p === "/api/admin/retention/run" && req.method === "POST") { const r = runRetention(); return json(res, 200, { anonymised: r.due.length }); }
+      if (p === "/api/admin/retention/hold" && req.method === "POST") {
+        // the recruiter keeps an application longer (e.g. a candidate kept for a future offer)
+        const b = await readJson(req, 4096), [uid, camp] = String(b.key || "").split("__"), months = Math.min(24, Math.max(1, Number(b.months) || 6));
+        const dp = `dossiers/${uid}/c/${camp}`; if (!uid || !camp || !checkPath(dp, true)) return fail(res, 400, "invalid_argument");
+        const cur = q.get.get(dp); if (!cur) return fail(res, 404, "not_found");
+        const d = JSON.parse(cur.data); d.conservationJusqua = new Date(nowMs() + months * 30.44 * 864e5).toISOString();
+        q.put.run(dp, dp.split("/").slice(0, -1).join("/"), JSON.stringify(d), Date.now()); bump();
+        LOG.log("info", "retention_hold", { key: b.key, months }); return json(res, 200, { until: d.conservationJusqua });
       }
       if (p === "/api/admin/usage" && req.method === "GET") {
         const now = nowMs(), day = dayOf(now); sweepOral(now);
@@ -730,6 +827,15 @@ const server = http.createServer(async (req, res) => {
       if (limited("newid:" + ipOf(req), 400, 3600000)) return fail(res, 429, "rate_limited");
       const id = crypto.randomBytes(16).toString("hex");
       return json(res, 200, { id, admin: who.admin }, { "set-cookie": setCookie("mc_id", id, 180 * 86400) });
+    }
+    /* ---- the candidate deletes all their data (right to erasure, loi organique 2004-63 / RGPD): immediate */
+    if (p === "/api/cand/delete-me" && req.method === "POST") {
+      const b = await readJson(req, 1024);
+      if (!who.id || b.confirm !== "SUPPRIMER") return fail(res, 400, "invalid_argument");
+      if (limited("delme:" + ipOf(req), 10, 3600000)) return fail(res, 429, "rate_limited");
+      const n = deleteCandidate(db, who.id, deleteAssetsOf); bump();
+      LOG.log("info", "candidate_deleted", { docs: n }); // no identifier kept
+      return json(res, 200, { deleted: n }, { "set-cookie": setCookie("mc_id", "", 0) });
     }
     /* ---- interview clock: starts it once (or returns the existing one) and gives the server time to the page */
     if (p === "/api/iv/start" && req.method === "POST") {
@@ -853,10 +959,12 @@ const server = http.createServer(async (req, res) => {
       if (!owner) return fail(res, 401, "not_granted");
       const type = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
       const isImage = IMAGE.test(type);
-      if (!MEDIA.test(type) && !isImage) return fail(res, 400, "invalid_argument");
+      // candidates upload identity photos only (no audio or video is recorded any more); recruiters may store media
+      if (!isImage && !(who.admin && MEDIA.test(type))) return fail(res, 400, "invalid_argument");
       if (!who.admin && (q.assetCount.get(owner).n >= 40 || limited("upload:" + owner, 30, 3600000))) return fail(res, 429, "resource_exhausted");
       const data = await readBody(req, isImage ? MAX_IMAGE : MAX_ASSET);
       if (!data.length) return fail(res, 400, "invalid_argument");
+      if (isImage && realImageType(data) !== type) return fail(res, 400, "invalid_argument"); // the real type, not the declared one
       const id = crypto.randomBytes(16).toString("hex");
       fs.writeFileSync(path.join(UPLOADS, id), data);
       q.assetPut.run(id, owner, type, data.length, Date.now());
@@ -876,7 +984,7 @@ const server = http.createServer(async (req, res) => {
     return fail(res, 404, "not_found");
   } catch (e) {
     if (e?.status) return fail(res, e.status, e.status === 413 ? "invalid_argument" : "invalid_argument");
-    console.error(e); return fail(res, 500, "unavailable");
+    LOG.log("error", "request_failed", { path: p.replace(/[a-f0-9]{32}/g, "<id>"), message: String(e?.message).slice(0, 200) }); return fail(res, 500, "unavailable");
   }
 });
 server.requestTimeout = 180000;
