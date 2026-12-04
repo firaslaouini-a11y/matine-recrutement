@@ -13,6 +13,11 @@
   FakeSR.prototype.processLocally = false;
   const result = (t, final) => { const alt = [{ transcript: t, confidence: 0.9 }]; alt.isFinal = final; return alt; };
   window.__srSay = (t) => { const a = active; if (!a) return false; a.onresult && a.onresult({ resultIndex: 0, results: [result(t.split(" ")[0], false)] }); a.onresult && a.onresult({ resultIndex: 0, results: [result(t, true)] }); return true; };
+  // an engine that never ends after stop() (the safety net must close it, and only it)
+  window.__srHangOnStop = false;
+  const realStop = FakeSR.prototype.stop;
+  FakeSR.prototype.stop = function () { if (window.__srHangOnStop) return; return realStop.call(this); };
+  FakeSR.prototype.abort = function () { return realStop.call(this); };
   window.__srEngineEnd = () => { const a = active; active = null; a && a.onend && a.onend(); };   // engine stops on its own (silence)
   window.__srError = (e) => { const a = active; active = null; a && a.onerror && a.onerror({ error: e }); a && a.onend && a.onend(); };
   window.SpeechRecognition = FakeSR; window.webkitSpeechRecognition = FakeSR;

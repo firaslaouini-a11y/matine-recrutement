@@ -56,7 +56,26 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     await C.click("#b-iv");
     ok("oral interview started", await waitFor(C, () => /présentez-vous/.test(document.getElementById("subtitle").textContent) && document.getElementById("b-answer").offsetParent !== null, 10000));
     ok("no « répondre par écrit » button", await C.evaluate(() => document.getElementById("b-totext").classList.contains("hidden") && document.getElementById("typed").classList.contains("hidden")));
-    await C.evaluate(() => window.__srError && null);
+    // a candidate who answers the next question at once (less than 2.5 s after the previous one): the new dictation
+    // must keep listening (a safety timer of the previous answer used to cut it: words lost, « rien entendu »)
+    const q1 = await C.$eval("#subtitle", e => e.textContent);
+    await C.click("#b-answer"); await waitFor(C, () => document.getElementById("b-answer").textContent.includes("terminé"));
+    await C.evaluate(() => __srSay("Je suis étudiant en stratégie à Tunis, passionné par le conseil, et pendant mon stage de quatre mois j’ai construit un modèle financier et présenté trois recommandations au client.")); await C.click("#b-answer");
+    await waitFor(C, (q) => document.getElementById("subtitle").textContent !== q && !document.getElementById("b-answer").disabled, 8000, q1);
+    await C.click("#b-answer"); await waitFor(C, () => document.getElementById("b-answer").textContent.includes("terminé"));
+    await sleep(3200);
+    ok("quick next answer: dictation still listening after 3 s (not cut by the previous answer)", await C.evaluate(() => document.getElementById("b-answer").textContent.includes("terminé")), await C.$eval("#b-answer", e => e.textContent));
+    await C.evaluate(() => __srSay("Parce que les données et la stratégie me passionnent, et que je veux aider les entreprises à décider avec des chiffres solides et des analyses claires.")); await C.click("#b-answer");
+    await sleep(800);
+    const answers = await C.evaluate(async () => ((await (await claude.use("db")).doc("dossiers/" + __mc.UID + "/c/" + __mc.J.campId).get()).data().iv?.log || []).filter(m => m.who === "cand").map(m => m.words));
+    ok("both answers recorded separately and in full", answers.length === 2 && answers.every(w => w >= 25), JSON.stringify(answers));
+    // an engine that never ends after « J’ai terminé »: the safety net closes that answer and only that one
+    await waitFor(C, () => !document.getElementById("b-answer").disabled && /^🎙 Répondre$/.test(document.getElementById("b-answer").textContent), 10000); await sleep(300);
+    await C.evaluate(() => { window.__srHangOnStop = true; });
+    await C.click("#b-answer"); await waitFor(C, () => document.getElementById("b-answer").textContent.includes("terminé"));
+    await C.evaluate(() => __srSay("Une réponse complète donnée alors que le moteur de reconnaissance ne se termine pas tout seul, pour vérifier le filet de sécurité.")); await C.click("#b-answer");
+    ok("stuck engine: the answer is still sent within a few seconds", await waitFor(C, () => !document.getElementById("b-answer").disabled && /^🎙 Répondre$/.test(document.getElementById("b-answer").textContent), 10000), await C.evaluate(() => JSON.stringify({ btn: document.getElementById("b-answer").textContent, dis: document.getElementById("b-answer").disabled, st: document.getElementById("status").textContent, sub: document.getElementById("subtitle").textContent.slice(0, 50) })));
+    await C.evaluate(() => { window.__srHangOnStop = false; }); await sleep(300);
     await C.click("#b-answer"); await waitFor(C, () => document.getElementById("b-answer").textContent.includes("terminé"));
     await C.evaluate(() => __srError("not-allowed")); await sleep(400);
     ok("microphone blocked mid-interview: stays oral, asks to allow the microphone", await C.evaluate(() => document.getElementById("typed").classList.contains("hidden") && /autorisez-le/.test(document.getElementById("status").textContent)), await C.$eval("#status", e => e.textContent));
