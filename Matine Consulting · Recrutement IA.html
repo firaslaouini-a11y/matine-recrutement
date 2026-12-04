@@ -682,7 +682,7 @@ table.t.compact{min-width:0}
       <!-- Étape 3 : entretien -->
       <section id="s-iv-intro" class="card hidden">
         <h2 style="font-size:24px;margin-bottom:6px">3 · Entretien avec Lina</h2>
-        <p class="muted">15 à 20 minutes, en cinq parties : présentation, français, anglais, raisonnement sur un cas, motivation. Lina pose la question à voix haute ; appuyez sur « Répondre », parlez, puis « J’ai terminé ». Astuce : la barre d’espace fait la même chose. En cas de coupure, rouvrez le même lien : l’entretien reprend là où vous l’avez laissé.</p>
+        <p class="muted"><span id="iv-duree">20 minutes au maximum</span>, en cinq parties : présentation, français, anglais, raisonnement sur un cas, motivation. Lina pose la question à voix haute ; appuyez sur « Répondre », parlez, puis « J’ai terminé ». Astuce : la barre d’espace fait la même chose. En cas de coupure, rouvrez le même lien : l’entretien reprend là où vous l’avez laissé.</p>
         <div class="grid3" style="margin:18px 0;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
           <div class="tile"><b id="chk-ai">…</b><span>Assistant IA</span></div>
           <div class="tile"><b id="chk-voice">—</b><span>Son <button class="link" id="b-testvoice">tester</button></span></div>
@@ -715,7 +715,8 @@ table.t.compact{min-width:0}
         </div>
         <div class="status" id="status" aria-live="polite"></div>
         <div class="status" id="voice-note" aria-live="polite"></div>
-        <div class="minor"><span>Temps écoulé <b id="timer">0:00</b></span><button class="link" id="b-totext">Problème de micro ? Répondre par écrit</button></div>
+        <div id="iv-time" class="alert warn hidden" role="status" style="max-width:880px;margin:14px auto 0"></div>
+        <div class="minor"><span><span id="timer-lbl">Temps restant</span> <b id="timer">0:00</b></span><button class="link" id="b-totext">Problème de micro ? Répondre par écrit</button></div>
         <div id="iv-err" class="alert warn hidden" style="max-width:880px;margin:14px auto 0"></div>
         <div id="iv-net" class="alert warn hidden" role="status" style="max-width:880px;margin:14px auto 0">Connexion Internet perdue. Vos réponses sont gardées sur cet appareil et l’entretien reprendra automatiquement au retour du réseau. Ne fermez pas cette page.</div>
       </section>
@@ -723,7 +724,7 @@ table.t.compact{min-width:0}
       <!-- Étape 4 : test de logique -->
       <section id="s-lt-intro" class="card hidden">
         <h2 style="font-size:24px;margin-bottom:6px">4 · Test de raisonnement</h2>
-        <p class="muted">12 questions à choix multiples : suites logiques, calcul, résolution de problèmes, logique verbale. Vous avez 75 secondes par question (15 minutes au maximum) ; sans réponse, la question compte zéro. Si vous quittez la page pendant une question, elle compte zéro et le test reprend à la suivante. Pas de calculatrice nécessaire.</p>
+        <p class="muted"><span id="lt-rules">6 questions à choix multiples : suites logiques, calcul, résolution de problèmes, logique verbale. Vous avez 75 secondes par question (8 minutes au maximum)</span> ; sans réponse, la question compte zéro. Si vous quittez la page pendant une question, elle compte zéro et le test reprend à la suivante. Pas de calculatrice nécessaire.</p>
         <div id="idc-lt"></div>
         <button class="btn lg" id="b-lt">Commencer le test</button>
       </section>
@@ -974,7 +975,26 @@ function scoreLogic(lt, cles){
   return { ...lt, reponses:rep, total, parCat, bonnes: rep.filter(a => a.correct).length, score: max ? Math.round(earned / max * 100) : 0 };
 }
 const LCAT = { S:"Suites logiques", N:"Raisonnement numérique", P:"Résolution de problèmes", V:"Logique verbale" };
-const LT_SEC = 75;
+/* Journey settings: defaults below, each one overridable per campaign (campaign editor, "Durées et test").
+   dureeMaxEntretienMin is ENFORCED BY THE SERVER (late answers are refused); the others shape the page. */
+const PARCOURS = {
+  nbQuestionsTest: 6,         // questions in the reasoning test (4 to 12), drawn evenly across the 4 categories
+  secParQuestion: 75,         // seconds per test question (the test total follows: questions × seconds)
+  dureeMaxEntretienMin: 20,   // interview time limit
+  relanceMinRestantSec: 240,  // below this remaining time, no more follow-up questions
+  reserveQuestionSec: 75,     // time kept for each part still to come (its first question is mandatory)
+  finAnticipeeSec: 45,        // below this remaining time, no new question: the interview closes
+};
+const LIMITS = { nbQuestionsTest:[4, 12], secParQuestion:[30, 180], dureeMaxEntretienMin:[5, 90] };
+function cfg(k, camp = J.camp){
+  const v = Number(camp?.[k]), [lo, hi] = LIMITS[k] || [1, Infinity];
+  return Number.isFinite(v) && v > 0 ? Math.min(hi, Math.max(lo, Math.round(v))) : PARCOURS[k];
+}
+const ltSec = () => cfg("secParQuestion");
+const ltTotalMin = () => Math.ceil(cfg("nbQuestionsTest") * ltSec() / 60);
+// automated tests only (the test browser sets window.__MC_TEST before the page loads): read access to the journey state
+if (window.__MC_TEST) window.__mc = { get J(){ return J; }, get IV(){ return IV; }, get LT(){ return LT; }, get UID(){ return UID; }, LOGIC,
+  pickItems:() => pickItems(), cfg:(k, c) => cfg(k, c), ivLeft:() => ivLeft() };
 
 const QUEST = [
   { id:"duree", q:"Quelle durée de stage souhaitez-vous ?", type:"choice", o:["Moins de 3 mois","3 à 4 mois","4 à 6 mois","Plus de 6 mois"], pts:[0,10,20,15] },
@@ -1708,7 +1728,7 @@ $("b-quest").addEventListener("click", async () => {
   if (miss.length) { e.textContent = "Il reste " + miss.length + " question" + (miss.length > 1 ? "s" : "") + " sans réponse."; e.classList.remove("hidden"); return; }
   await saveC({ questionnaire:{ reponses:{ ...QA }, at:nowIso() }, statut:"presel" });
   stepper("iv");
-  okScreen("Présélection terminée", "C’est noté. Place maintenant à l’entretien avec Lina, en français puis en anglais.", ["Entretien vidéo","15 à 20 minutes"], ivIntro);
+  okScreen("Présélection terminée", "C’est noté. Place maintenant à l’entretien avec Lina, en français puis en anglais.", ["Entretien", cfg("dureeMaxEntretienMin") + " minutes au maximum"], ivIntro);
 });
 
 /* ---- feedback screen ---- */
@@ -1824,6 +1844,7 @@ function ivIntro(){
     fetch("/api/ai-status").then(r => r.json()).then(s => { IV.aiDown = !s.configured; $("chk-ai").textContent = s.configured ? "OK" : "Mode secours"; }).catch(() => { $("chk-ai").textContent = "OK"; });
   }
   const W = writtenMode();
+  $("iv-duree").textContent = cfg("dureeMaxEntretienMin") + " minutes au maximum (le temps continue de s’écouler en cas de pause ou de coupure)";
   $("chk-voice").textContent = W ? "Questions écrites" : tts && !VOICE.off ? "À tester" : "Texte à l’écran";
   $("b-testvoice").classList.toggle("hidden", W || !tts || VOICE.off);
   $("chk-mic").textContent = W ? "Non utilisé" : dict ? "À tester" : "Écrit seulement";
@@ -1843,7 +1864,9 @@ function ivIntro(){
   if (J.video) { $("chk-cam").textContent = "…"; initCam().then(ok => { $("chk-cam").textContent = ok ? "OK" : "Non accessible"; if (!ok) { const n = el("div","alert","La caméra n’est pas accessible dans cette version de la plateforme : l’entretien se fera en audio, sans enregistrement vidéo et sans pénalité."); n.id = "cam-note"; $("b-iv").before(n); } }); }
   setupIdCheck("idc-iv", "entretien", $("b-iv"));
 }
-function ltIntro(){ show("s-lt-intro"); setupIdCheck("idc-lt", "test", $("b-lt")); }
+function ltIntro(){
+  $("lt-rules").textContent = `${cfg("nbQuestionsTest")} questions à choix multiples : suites logiques, calcul, résolution de problèmes, logique verbale. Vous avez ${ltSec()} secondes par question (${ltTotalMin()} minutes au maximum)`;
+  show("s-lt-intro"); setupIdCheck("idc-lt", "test", $("b-lt")); }
 
 /* ---- light identity check: one photo at the start of the interview and of the test.
    Stored for the recruiter, who compares it with the person (and an ID) at the manager interview.
@@ -1968,9 +1991,10 @@ $("b-iv").addEventListener("click", async () => {
   micTest = false; finals = ""; partial = ""; DICT.heardMs = 0; DICT.segStart = 0; voiceNote(""); status("");
   $("b-iv").disabled = true;
   if (writtenMode()) await initCam(false); else if (J.video) await initCam();
-  $("b-iv").disabled = false;
   const C = J.C, loc = localGet("iv");
   const saved = (loc?.log?.length || 0) > (C.iv?.log?.length || 0) ? loc : C.iv; // the most advanced copy wins
+  IV.clock = await ivClock();
+  $("b-iv").disabled = false;
   IV.spec = SPECS[C.specialite] ? C.specialite : "strategie";
   IV.parts = PARTS.map(p => ({ ...p, core: p.id === 4 ? SPECS[IV.spec].cas : p.core }));
   const resume = !!saved?.log?.length;
@@ -1985,15 +2009,13 @@ $("b-iv").addEventListener("click", async () => {
     J.hidden = 0; J.hiddenMs = 0; J.collages = 0; J.collageCar = 0; J.copies = 0; J.inserts = 0; J.insertCar = 0;
   }
   J.camOk = !!(J.video && cam.ok);
+  Object.assign(IV, { timeUp:false, motif:null, warned:{}, maxMin:IV.clock.maxMin });
+  $("iv-time").classList.add("hidden");
   $("selfview").classList.toggle("hidden", !((J.video || writtenMode()) && cam.ok));
   if (writtenMode()) faceStart(resume ? saved.visage : null);
   show("s-iv"); ctrls(); netBanner();
-  IV.timer = setInterval(() => {
-    const s = Math.floor((Date.now() - IV.t0) / 1000); $("timer").textContent = Math.floor(s/60) + ":" + String(s%60).padStart(2,"0");
-    // gentle nudge on very long answers (no automatic cut)
-    if (listening && !micTest && heardMs() > 150000 && !IV.longHint) { IV.longHint = true; status("Pensez à conclure votre réponse, puis appuyez sur « J’ai terminé »."); }
-    if (!listening) IV.longHint = false;
-  }, 1000);
+  IV.timer = setInterval(ivTick, 1000); ivTick();
+  if (IV.timeUp) return; // came back after the time limit: the interview closes with the answers already given
   if (!resume) { saveC({ entretienAt:nowIso() }); await aiTurn(true); return; }
   saveIV();
   const lastMsg = IV.log[IV.log.length - 1];
@@ -2010,6 +2032,45 @@ $("b-iv").addEventListener("click", async () => {
   await say(lastMsg.text, lang);
   if (!listening && !IV.busy) status(IV.typed ? "Tapez votre réponse puis envoyez." : "Appuyez sur « Répondre » quand vous êtes prêt.");
 });
+/* Interview clock. Self-hosted: the server sets the start ONCE and refuses late answers; the page only shows the
+   countdown, corrected for the gap between the two clocks. Elsewhere (claude.ai): the page counts from the start. */
+async function ivClock(){
+  const maxMin = cfg("dureeMaxEntretienMin");
+  if (window.__SELF_HOSTED) {
+    try {
+      const r = await fetch("/api/iv/start", { method:"POST", headers:{ "content-type":"application/json", "x-mc":"1" }, body:JSON.stringify({ camp:J.campId }) });
+      if (r.ok) { const s = await r.json(); return { fin:s.fin, offset:s.now - Date.now(), maxMin:s.maxMin, serveur:true }; }
+    } catch {}
+  }
+  const debut = Date.parse(J.C?.entretienAt || "") || Date.now();
+  return { fin:debut + maxMin * 60000, offset:0, maxMin, serveur:false };
+}
+const ivLeft = () => IV.clock ? IV.clock.fin - (Date.now() + IV.clock.offset) : Infinity;
+const fmtMS = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+const IV_WARN = [[60, "Il reste 1 minute : terminez votre réponse et envoyez-la, elle sera enregistrée."], [300, "Il reste 5 minutes d’entretien."]];
+function ivTick(){
+  if (!IV.running) return;
+  const left = ivLeft(), s = Math.max(0, Math.ceil(left / 1000));
+  $("timer").textContent = fmtMS(s); $("timer").style.color = s <= 300 ? "#B3261E" : "";
+  const w = IV_WARN.find(([lim]) => s <= lim);
+  if (w && !IV.warned[w[0]]) { IV_WARN.forEach(([lim]) => { if (s <= lim) IV.warned[lim] = true; }); const b = $("iv-time"); b.textContent = w[1]; b.classList.remove("hidden"); }
+  if (left <= 0) { ivTimeUp(); return; }
+  // gentle nudge on very long answers (no automatic cut)
+  if (listening && !micTest && heardMs() > 150000 && !IV.longHint) { IV.longHint = true; status("Pensez à conclure votre réponse, puis appuyez sur « J’ai terminé »."); }
+  if (!listening) IV.longHint = false;
+}
+/* Time is up: the answer in progress (typed, or dictated so far) is kept, Lina closes, the interview is saved. */
+async function ivTimeUp(){
+  if (IV.timeUp || !IV.running) return;
+  IV.timeUp = true; IV.motif = "temps_ecoule"; IV.busy = true; ctrls();
+  if (listening) { IV.sending = true; await dict?.stop().catch(() => {}); IV.sending = false; }
+  const pending = (IV.typed ? $("typed").value : finals + (partial ? " " + partial : "")).trim();
+  if (pending && IV.log.at(-1)?.who === "ai") pushAnswer(pending, IV.typed, IV.typed ? 0 : Date.now() - IV.ansStart, null);
+  const msg = "Le temps de l’entretien est écoulé. Merci pour vos réponses, elles sont enregistrées. Il vous reste un court test de raisonnement.";
+  IV.log.push({ who:"ai", text:msg, part:IV.parts[IV.p]?.id || 1, kind:"fin", motif:"temps_ecoule" });
+  $("subtitle").textContent = msg; $("iv-time").textContent = "Temps écoulé."; $("iv-time").classList.remove("hidden");
+  await endInterview();
+}
 /* progress snapshot, so that a reload or a network cut resumes the interview where it stopped */
 function saveIV(){
   if (!IV.running) return;
@@ -2056,9 +2117,13 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) { J.hidden++; J.hiddenAt = Date.now(); } else if (J.hiddenAt) { J.hiddenMs += Date.now() - J.hiddenAt; J.hiddenAt = 0; }
 });
 function history(n){ return IV.log.slice(-n).map(m => (m.who === "ai" ? "LINA" : "CANDIDAT") + " [partie " + m.part + "] : " + m.text).join("\n"); }
+/* Question budget: the first question of each part is mandatory. Further questions of the current part are asked
+   only while enough time remains for the parts still to come; close to the limit, no new question at all. */
 function nextCore(){
   const P = IV.parts[IV.p]; const elapsed = (Date.now() - IV.partStart) / 1000;
-  if (IV.q < P.core.length && elapsed < P.sec * 1.5) return { pi:IV.p, qi:IV.q, newPart:false };
+  const left = ivLeft() / 1000, partsAfter = IV.parts.length - IV.p - 1;
+  if (left < cfg("finAnticipeeSec")) return null;
+  if (IV.q < P.core.length && elapsed < P.sec * 1.5 && left > (partsAfter + 1) * cfg("reserveQuestionSec")) return { pi:IV.p, qi:IV.q, newPart:false };
   if (IV.p + 1 < IV.parts.length) return { pi:IV.p + 1, qi:0, newPart:true };
   return null;
 }
@@ -2075,12 +2140,13 @@ function ctrls(){
   updAnswerBtn();
 }
 async function aiTurn(first){
+  if (IV.timeUp || !IV.running) return;
   IV.busy = true; ctrls(); setAv("thinking"); status("");
   $("live").textContent = ""; $("typed").value = ""; $("iv-err").classList.add("hidden");
   const P = IV.parts[IV.p]; const elapsed = (Date.now() - IV.partStart) / 1000;
   let next = first ? { pi:0, qi:0, newPart:false } : nextCore();
   if (IV.aiTurns >= 26) next = null;
-  const relanceOk = !first && IV.lastCore && IV.relance < 1 && elapsed < P.sec && IV.aiTurns < 24;
+  const relanceOk = !first && IV.lastCore && IV.relance < 1 && elapsed < P.sec && IV.aiTurns < 24 && ivLeft() / 1000 > cfg("relanceMinRestantSec");
   const C = J.C; const lg = (pi) => IV.parts[pi].langue === "en" ? "anglais" : "français";
   let directive;
   if (first) directive = `C’est le début de l’entretien. Accueille ${C.prenom || "le candidat"} par son prénom en une phrase, rappelle que tu es une IA, puis pose la question 1 de la partie 1 : « ${IV.parts[0].core[0]} » (action = "question").`;
@@ -2099,6 +2165,7 @@ ${directive}
 Réponds UNIQUEMENT avec ce JSON : {"action":"question"|"relance"|"fin","message":"…"}`;
   try {
     const r = await askLina(prompt);
+    if (IV.timeUp) return; // the time ran out while Lina was preparing her message
     status("");
     let msg, action, secours = false;
     if (r) { msg = String(r.message).trim(); action = ["question","relance","fin"].includes(r.action) ? r.action : "question"; IV.degraded = false; }
@@ -2258,14 +2325,18 @@ $("b-send").addEventListener("click", async () => {
 });
 const HES = /\b(euh+|heu+|hum+|hmm+|um+|uh+|erm+)\b/gi;
 async function sendAnswer(text, typed, durMs, clip){
+  if (IV.timeUp) return;
+  pushAnswer(text, typed, durMs, clip);
+  saveIV();
+  await aiTurn(false);
+}
+function pushAnswer(text, typed, durMs, clip){
   const words = text.split(/\s+/).filter(Boolean).length;
   /* answers are capped at 2 000 characters so that a full dossier stays under the 256 KiB document limit */
   const entry = { who:"cand", text:text.slice(0, 2000), part:IV.parts[IV.p].id, langue:IV.parts[IV.p].langue, typed:!!typed, durMs: durMs || 0, words, hes:(text.match(HES) || []).length, q: IV.last?.text || "", ...(typed && J.pasteNow ? { colle: Math.min(J.pasteNow, text.length) } : {}), ...(typed && J.insertNow ? { insere: Math.min(J.insertNow, text.length) } : {}) };
   J.pasteNow = 0; J.insertNow = 0; J.typedPrev = 0;
   IV.log.push(entry); finals = ""; partial = ""; DICT.heardMs = 0; DICT.segStart = 0;
   if (clip && assets) cam.uploads.push(assets.upload(clip).then(r => { entry.clip = r.id; }).catch(() => {}));
-  saveIV();
-  await aiTurn(false);
 }
 function discourseStats(log){
   const a = log.filter(m => m.who === "cand" && !m.typed && m.durMs > 3000);
@@ -2286,6 +2357,7 @@ async function endInterview(){
   // the transcript must reach the server before the candidate is told the interview is over
   status("Enregistrement de votre entretien…");
   await saveCritical({ transcript: IV.log.slice(0, 80), iv:null, discours:d, entretienFin:nowIso(), dureeEntretienSec: Math.round((Date.now() - IV.t0) / 1000), statut:"entretien",
+    entretienFinMotif: IV.motif || "complet", dureeMaxEntretienMin: IV.maxMin,
     video:{ demandee: !!J.video, cameraAccessible: !!J.camOk, clips: IV.log.filter(m => m.clip).length },
     integrite:{ sortiesOnglet:J.hidden, tempsHorsOngletSec:Math.round(J.hiddenMs / 1000), reponsesEcrites:d.ecrites, silences:IV.silences || 0, reprisesEntretien:IV.reprises || 0, modeSecours:IV.fallbacks || 0, modeEntretien: writtenMode() ? "ecrit" : "oral", collages:J.collages, collageCar:J.collageCar, copiesQuestion:J.copies,
       insertions:J.inserts || 0, insertionCar:J.insertCar || 0, ...(visage ? { camera: visage } : {}) } },
@@ -2294,22 +2366,28 @@ async function endInterview(){
   J.hidden = 0; J.hiddenMs = 0; J.copies = 0; // the reasoning test counts its own tab exits and copies, added at the end
   stepper("lt");
   $("b-lt").textContent = "Commencer le test";
-  okScreen("Entretien terminé, merci !", "Dernière étape : un test de raisonnement de 12 questions. Vous pouvez faire une courte pause avant de commencer.", ["Raisonnement","15 minutes maximum"], ltIntro);
+  okScreen(IV.motif === "temps_ecoule" ? "Temps écoulé, merci !" : "Entretien terminé, merci !",
+    (IV.motif === "temps_ecoule" ? "Les " + IV.maxMin + " minutes de l’entretien sont passées : vos réponses ont été enregistrées. " : "") + "Dernière étape : un test de raisonnement de " + cfg("nbQuestionsTest") + " questions. Vous pouvez faire une courte pause avant de commencer.",
+    ["Raisonnement", ltTotalMin() + " minutes maximum"], ltIntro);
 }
 
 /* =================== logic test =================== */
 const LT = { running:false, items:[], ordres:{}, i:0, answers:[], tick:null, left:0, t0:0, level:"standard", interrompues:0 };
 const shuffle = (a) => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+/* N questions drawn from the bank, balanced: categories in turn (in a random order, so that with 6 questions
+   two random categories get a second one), and difficulty spread the same way: "standard" = level 1 only,
+   "avancé" = one third level 1, two thirds level 2 (as the former 12-question test: 1 + 2 per category). */
 function pickItems(){
   const lvl = J.camp.niveauTest && J.camp.niveauTest !== "auto" ? J.camp.niveauTest : (J.C.niveau === "bac5" ? "avance" : "standard");
   LT.level = lvl;
-  const per = {};
-  ["S","N","P","V"].forEach(c => {
-    const l1 = shuffle(LOGIC.filter(x => x.cat === c && x.lvl === 1)), l2 = shuffle(LOGIC.filter(x => x.cat === c && x.lvl === 2));
-    per[c] = lvl === "avance" ? [l1[0], l2[0], l2[1]] : [l1[0], l1[1], l1[2]];
-  });
-  const out = []; for (let k = 0; k < 3; k++) ["S","N","P","V"].forEach(c => out.push(per[c][k]));
-  return out;
+  const n = cfg("nbQuestionsTest"), cats = shuffle(["S","N","P","V"]), pools = {};
+  cats.forEach(c => [1, 2].forEach(l => pools[c + l] = shuffle(LOGIC.filter(x => x.cat === c && x.lvl === l))));
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const c = cats[k % 4], want = lvl === "avance" && k % 3 !== 0 ? 2 : 1;
+    out.push(pools[c + want].shift() || pools[c + (3 - want)].shift()); // the other level if this one is used up
+  }
+  return out.filter(Boolean);
 }
 function saveLT(cur){
   const lt = { items:LT.items.map(x => x.id), ordres:LT.ordres, answers:LT.answers, niveau:LT.level, t0:new Date(LT.t0).toISOString(), interrompues:LT.interrompues, cur: cur || null };
@@ -2325,7 +2403,7 @@ $("b-lt").addEventListener("click", () => {
     LT.items = s.items.map(id => LOGIC.find(x => x.id === id)).filter(Boolean);
     LT.ordres = { ...(s.ordres || {}) }; LT.answers = (s.answers || []).map(a => ({ ...a })); LT.level = s.niveau || "standard";
     LT.t0 = Date.parse(s.t0) || Date.now(); LT.interrompues = s.interrompues || 0; LT.i = LT.answers.length;
-    if (s.cur && s.cur.i === LT.i && LT.i < LT.items.length) { LT.answers.push({ id:LT.items[LT.i].id, choix:null, sec:LT_SEC, interrompu:true }); LT.interrompues++; LT.i++; }
+    if (s.cur && s.cur.i === LT.i && LT.i < LT.items.length) { LT.answers.push({ id:LT.items[LT.i].id, choix:null, sec:ltSec(), interrompu:true }); LT.interrompues++; LT.i++; }
   } else {
     LT.items = pickItems(); LT.ordres = {}; LT.items.forEach(it => LT.ordres[it.id] = shuffle(it.o.map((_, k) => k)));
     LT.answers = []; LT.i = 0; LT.t0 = Date.now(); LT.interrompues = 0;
@@ -2344,11 +2422,11 @@ function renderLT(){
   const opts = $("lt-opts"); opts.innerHTML = "";
   const ordre = LT.ordres[it.id] || it.o.map((_, k) => k);
   ordre.forEach((k, pos) => { const b = el("button"); b.type = "button"; b.append(el("b",null,"ABCD"[pos]), el("span",null,it.o[k])); b.onclick = () => answerLT(k, b); opts.append(b); });
-  LT.left = LT_SEC; const bar = $("lt-timer"); const fill = bar.querySelector("i");
+  const SEC = ltSec(); LT.left = SEC; const bar = $("lt-timer"); const fill = bar.querySelector("i");
   fill.style.transition = "none"; fill.style.transform = "scaleX(1)"; bar.classList.remove("low"); void fill.offsetWidth; fill.style.transition = "";
   clearInterval(LT.tick); LT.qStart = Date.now();
   // remaining time from the clock, not from the number of ticks (ticks slow down in background tabs and on locked phones)
-  LT.tick = setInterval(() => { LT.left = LT_SEC - Math.floor((Date.now() - LT.qStart) / 1000); fill.style.transform = "scaleX(" + Math.max(0, LT.left / LT_SEC) + ")"; if (LT.left <= 15) bar.classList.add("low"); if (LT.left <= 0) answerLT(null); }, 1000);
+  LT.tick = setInterval(() => { LT.left = SEC - Math.floor((Date.now() - LT.qStart) / 1000); fill.style.transform = "scaleX(" + Math.max(0, LT.left / SEC) + ")"; if (LT.left <= 15) bar.classList.add("low"); if (LT.left <= 0) answerLT(null); }, 1000);
 }
 function answerLT(k, btn){
   clearInterval(LT.tick);
@@ -2878,7 +2956,7 @@ function renderSheet(id, silent){
   const lc = card("Test de raisonnement");
   if (c.logique) {
     if (c.logique.score == null) lc.append(el("p","small","Test passé, mais non noté : la clé de correction est absente."));
-    lc.append(el("div","muted small",`${c.logique.bonnes ?? "?"}/${c.logique.total} bonnes réponses · niveau ${c.logique.niveau === "avance" ? "avancé" : "standard"} · ${Math.round((c.logique.dureeSec || 0) / 60)} min`));
+    lc.append(el("div","muted small",`${c.logique.bonnes ?? "?"}/${c.logique.total} bonnes réponses${c.logique.score != null ? " · score " + c.logique.score + "/100" : ""} · niveau ${c.logique.niveau === "avance" ? "avancé" : "standard"} · ${Math.round((c.logique.dureeSec || 0) / 60)} min`));
     Object.entries(LCAT).forEach(([k, l]) => { const v = c.logique.parCat?.[k]; if (!v) return; const r = el("div","hbar"); r.style.color = "var(--ink)"; r.style.margin = "12px 0 0"; r.append(el("span",null,l), el("b",null,v.ok + "/" + v.n)); const tr = el("span","t"); tr.style.background = "var(--sunk)"; const i = el("i"); i.style.width = (v.ok / v.n * 100) + "%"; i.style.background = "var(--m-primary)"; tr.append(i); r.append(tr); lc.append(r); });
   } else lc.append(el("p","muted","Test non passé."));
   const cc = card("Lecture du CV");
@@ -2982,6 +3060,9 @@ function renderSheet(id, silent){
   const del = el("button","btn danger sm", c.inviteId ? "Supprimer l’invitation" : "Supprimer le dossier");
   del.onclick = async () => { if (!del.dataset.ok) { del.dataset.ok = "1"; del.textContent = "Confirmer la suppression définitive"; return; } try { await deleteCand(c); setTab("cands"); } catch { del.textContent = "Suppression impossible"; } };
   act.append(del); box.append(act);
+  const ivS = c.ivServeur, late = ivS?.reponsesRefusees || 0;
+  if (c.entretienFinMotif === "temps_ecoule" || late) box.append(Object.assign(el("div","alert warn"), { id:"iv-motif", textContent:
+    `Entretien terminé (temps écoulé) : la limite de ${ivS?.maxMin || c.dureeMaxEntretienMin || PARCOURS.dureeMaxEntretienMin} minutes a été atteinte` + (late ? `, ${late} réponse${late > 1 ? "s" : ""} arrivée${late > 1 ? "s" : ""} après la limite refusée${late > 1 ? "s" : ""} par le serveur.` : ".") }));
   if (c.transcript?.length) { const d = el("details"); d.append(el("summary",null,"Transcription complète de l’entretien")); const tr = el("div","transcript",transcriptOf(c.transcript)); tr.style.marginTop = "12px"; d.append(tr); box.append(d); }
   if (c.eval?.fiabilite) box.append(Object.assign(el("p","small muted","Limites : " + c.eval.fiabilite), { style:"margin-top:16px" }));
 }
@@ -3433,6 +3514,10 @@ function openCampEditor(c){
   const g1 = el("div","grid2"); g1.style.marginTop = "14px"; g1.append(f("ce-t","Titre",ti), f("ce-v","Visibilité",vi)); box.append(g1);
   box.append(f("ce-d","Description",de), f("ce-x","Exigences du poste",ex), f("ce-me","Mode de l’entretien",me));
   const g2 = el("div","grid2"); g2.append(f("ce-n","Niveau du test de raisonnement",nt), f("ce-dd","Début du stage",dd)); box.append(g2);
+  // journey durations (lot A): empty or out of range = the default value
+  const num = (k) => { const i = el("input"); i.type = "number"; i.min = LIMITS[k][0]; i.max = LIMITS[k][1]; i.step = 1; i.value = cfg(k, v); return i; };
+  const nq = num("nbQuestionsTest"), sq = num("secParQuestion"), dm = num("dureeMaxEntretienMin");
+  const g4 = el("div","grid3"); g4.append(f("ce-nq","Questions du test (4 à 12)",nq), f("ce-sq","Secondes par question",sq), f("ce-dm","Durée maximale de l’entretien (minutes)",dm)); box.append(g4);
   const sp = el("div","speccheck"); Object.entries(SPECS).forEach(([k, s]) => { const l = el("label"); const i = el("input"); i.type = "checkbox"; i.value = k; i.checked = (v.specialites || []).includes(k); l.append(i, document.createTextNode(s.label)); sp.append(l); });
   const spf = el("div","field"); spf.append(el("span","lbl","Spécialités"), sp); box.append(spf);
   box.append(el("h3",null,"Pondération du score global"));
@@ -3460,7 +3545,8 @@ function openCampEditor(c){
     let rest = 100 - raw.reduce((a, r) => a + r.f, 0);
     [...raw].sort((a, b) => (b.v - b.f) - (a.v - a.f)).forEach(r => { if (rest > 0) { r.f++; rest--; } });
     const poids = {}; raw.forEach(r => poids[r.k] = r.f);
-    const data = { titre:ti.value.trim(), description:de.value.trim(), exigences:ex.value.trim(), visibilite:vi.value, niveauTest:nt.value, modeEntretien:me.value, dateDebut:dd.value || "", specialites:specs, poids, seuils:{ haut:hi, moyen:mi } };
+    const data = { titre:ti.value.trim(), description:de.value.trim(), exigences:ex.value.trim(), visibilite:vi.value, niveauTest:nt.value, modeEntretien:me.value, dateDebut:dd.value || "", specialites:specs, poids, seuils:{ haut:hi, moyen:mi },
+      nbQuestionsTest:cfg("nbQuestionsTest", { nbQuestionsTest:nq.value }), secParQuestion:cfg("secParQuestion", { secParQuestion:sq.value }), dureeMaxEntretienMin:cfg("dureeMaxEntretienMin", { dureeMaxEntretienMin:dm.value }) };
     save.disabled = true;
     try { if (c) await db.doc("campagnes/" + c.id).update(data); else await db.collection("campagnes").add({ ...data, active:true, createdAt:nowIso() }); box.classList.add("hidden"); }
     catch { err.textContent = "Enregistrement impossible. Réessayez."; err.classList.remove("hidden"); }
