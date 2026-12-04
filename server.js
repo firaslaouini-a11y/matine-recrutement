@@ -604,6 +604,13 @@ const MAX_ASSET = 20 * 1024 * 1024;
 const MEDIA = /^(video|audio)\/[a-z0-9.+-]+$/;
 const IMAGE = /^image\/(jpeg|png|webp)$/; // identity-check photos (no SVG: it could carry scripts)
 const MAX_IMAGE = 5 * 1024 * 1024;
+const AVATAR_DIR = path.join(DATA_DIR, "avatar");
+function avatarFile() {
+  try {
+    const f = fs.readdirSync(AVATAR_DIR).find(n => /^portrait\.(jpeg|png|webp)$/.test(n)); if (!f) return null;
+    const file = path.join(AVATAR_DIR, f); return { file, type: "image/" + f.split(".")[1], v: Math.round(fs.statSync(file).mtimeMs).toString(36) };
+  } catch { return null; }
+}
 // type of an image from its first bytes (magic numbers)
 function realImageType(b) {
   if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
@@ -686,7 +693,12 @@ const server = http.createServer(async (req, res) => {
       let dbOk = false; try { dbOk = db.prepare("SELECT 1 AS x").get().x === 1; } catch {}
       return json(res, dbOk ? 200 : 503, { ok: dbOk, version: VERSION, uptimeSec: Math.round((Date.now() - STARTED) / 1000), db: dbOk ? "ok" : "erreur" });
     }
-    if (req.method === "GET" && p === "/api/config/public") return json(res, 200, { cv_max_mb: setting("cv_max_mb"), retention_months: setting("retention_months"), retention_months_vivier: setting("retention_months_vivier") });
+    if (req.method === "GET" && p === "/api/config/public") return json(res, 200, { cv_max_mb: setting("cv_max_mb"), retention_months: setting("retention_months"), retention_months_vivier: setting("retention_months_vivier"), avatar: avatarFile()?.v || null });
+    /* portrait of Lina (a real, consenting person) shown instead of the drawn avatar until the videos are filmed */
+    if (req.method === "GET" && p === "/avatar") {
+      const a = avatarFile(); if (!a) { res.writeHead(404, SEC_HEADERS); return res.end("Not found"); }
+      res.writeHead(200, { "content-type": a.type, "cache-control": "public, max-age=86400", ...SEC_HEADERS }); return res.end(fs.readFileSync(a.file));
+    }
     /* face-presence detection (MediaPipe, open source) served from here: the candidate's browser never calls a third party */
     /* pre-recorded clips of the avatar (lot D): only the files listed in clips/manifest.json are served */
     if (req.method === "GET" && p === "/clips/manifest.json") {
@@ -767,6 +779,17 @@ const server = http.createServer(async (req, res) => {
         if (!BACKUP_DIR) return fail(res, 400, "not_configured");
         const r = runBackup(); return r?.error ? fail(res, 500, "unavailable") : json(res, 200, r);
       }
+      if (p === "/api/admin/avatar" && req.method === "POST") {
+        const type = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+        const data = await readBody(req, 1.5 * 1048576);
+        if (!IMAGE.test(type) || realImageType(data) !== type) return fail(res, 400, "invalid_argument");
+        fs.mkdirSync(AVATAR_DIR, { recursive: true });
+        for (const f of fs.readdirSync(AVATAR_DIR)) fs.rmSync(path.join(AVATAR_DIR, f));
+        fs.writeFileSync(path.join(AVATAR_DIR, "portrait." + type.split("/")[1]), data);
+        LOG.log("info", "avatar_portrait_set", { bytes: data.length }); bump();
+        return json(res, 200, { v: avatarFile()?.v });
+      }
+      if (p === "/api/admin/avatar" && req.method === "DELETE") { fs.rmSync(AVATAR_DIR, { recursive: true, force: true }); bump(); return json(res, 200, { ok: true }); }
       if (p === "/api/admin/retention/run" && req.method === "POST") { const r = runRetention(); return json(res, 200, { anonymised: r.due.length }); }
       if (p === "/api/admin/retention/hold" && req.method === "POST") {
         // the recruiter keeps an application longer (e.g. a candidate kept for a future offer)

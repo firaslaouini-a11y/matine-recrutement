@@ -172,6 +172,7 @@ footer.foot{padding:36px 0 52px;color:var(--muted);font-size:14px;border-top:1px
 .frame{position:relative;max-width:880px;margin:0 auto;border-radius:22px;overflow:hidden;box-shadow:0 20px 60px rgba(60,0,30,.25)}
 .av{position:relative;width:100%;aspect-ratio:16/10;background:#C8C8C8}
 .av img{width:100%;height:100%;object-fit:cover;display:block;transform-origin:50% 40%}
+.av img.photo{object-position:50% 25%}
 /* pre-recorded clips (lot D): two videos cross-faded over the picture, no black frame between clips */
 .av-clip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .25s ease;background:transparent}
 .av-clip.front{opacity:1}
@@ -1814,6 +1815,9 @@ $("a-file").addEventListener("change", e => { const f = e.target.files?.[0]; if 
 $("b-paste").addEventListener("click", () => { $("a-cvtext").classList.toggle("hidden"); $("a-cvtext").focus(); });
 // public settings of the server (largest CV, retention periods shown in the consent)
 const PUBLIC_CFG = window.__SELF_HOSTED ? fetch("/api/config/public").then(r => r.json()).catch(() => ({})) : Promise.resolve({});
+// a real portrait of Lina (consenting person), when the recruiter has set one, replaces the drawn avatar everywhere
+const showPortrait = (v) => { if (v) document.querySelectorAll("img.avatar").forEach(i => { i.src = "/avatar?v=" + v; i.classList.add("photo"); }); };
+PUBLIC_CFG.then(c => showPortrait(c.avatar));
 PUBLIC_CFG.then(c => { document.querySelectorAll(".ret-m").forEach(e => e.textContent = c.retention_months || 12); document.querySelectorAll(".ret-v").forEach(e => e.textContent = c.retention_months_vivier || 24); });
 async function readPdf(file){
   const st = $("cv-state");
@@ -3479,7 +3483,7 @@ function answersCard(c){
 /* ---- recruitment stages AFTER the online journey: the recruiter moves the candidate from one stage to the next,
    the candidate follows them in « Mon espace candidat ». Stages are set per campaign (one per line in the editor).
    Stored in the candidate's dossier ("etape"), which the candidate can read but never change (server rule). */
-const ETAPES_DEF = ["Dossier en cours d’étude", "Entretien manager", "Entretien final", "Proposition d’embauche", "Embauché"];
+const ETAPES_DEF = ["Dossier en cours d’étude", "Entretien manager", "Entretien partner", "Entretien RH", "Proposition d’embauche", "Embauché"];
 const etapesOf = (camp) => Array.isArray(camp?.etapesRecrutement) && camp.etapesRecrutement.filter(Boolean).length ? camp.etapesRecrutement.filter(Boolean) : ETAPES_DEF;
 const NON_RETENU = -1;
 async function setEtape(c, camp, index){
@@ -3785,6 +3789,23 @@ SYS_SECTIONS.push(async (box) => {
     : `Aucune vidéo installée : Lina affiche ses questions et les lit avec la voix du navigateur. ${script.length} textes sont à filmer.`));
   if (m?.clips?.length) c.append(gauge("Stockage des vidéos", Math.round((m.totalBytes || 0) / 1048576 * 10) / 10, Math.round((m.maxBytes || 30 * 1048576) / 1048576)));
   c.append(el("p","small muted","Vidéos d’une personne réelle ayant signé son accord écrit. Aucun prénom n’est prononcé ; les relances sont génériques. Pour ajouter ou remplacer des vidéos : téléchargez la liste des textes, filmez-les, puis lancez scripts/clips-build.cjs (voir docs/EXPLOITATION.md)."));
+  // portrait: a real photo of the consenting person, shown at once instead of the drawn avatar
+  const pc = el("div"); pc.id = "sys-portrait"; pc.style.cssText = "display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:12px 0";
+  const cfg = await fetch("/api/config/public").then(r => r.json()).catch(() => ({}));
+  const im = el("img"); im.alt = "Portrait de Lina"; im.style.cssText = "width:96px;height:96px;object-fit:cover;border-radius:12px;background:var(--sunk)"; if (cfg.avatar) im.src = "/avatar?v=" + cfg.avatar;
+  const fi = el("input"); fi.type = "file"; fi.accept = "image/jpeg,image/png,image/webp"; fi.id = "sys-portrait-file"; fi.className = "hidden";
+  const up = el("button","btn sm", cfg.avatar ? "Remplacer la photo de Lina" : "Ajouter une photo réelle de Lina"); up.onclick = () => fi.click();
+  const msg = el("span","small");
+  fi.onchange = async () => {
+    const f = fi.files?.[0]; if (!f) return;
+    if (f.size > 1.5 * 1048576) { msg.textContent = " Photo trop lourde (1,5 Mo au plus)."; return; }
+    const r = await fetch("/api/admin/avatar", { method:"POST", headers:{ "content-type":f.type, "x-mc":"1" }, body:f }).catch(() => null);
+    if (!r?.ok) { msg.textContent = " Photo refusée (JPEG, PNG ou WebP)."; return; }
+    const { v } = await r.json(); showPortrait(v); im.src = "/avatar?v=" + v; msg.textContent = " Photo enregistrée : elle remplace l’avatar dessiné pour tous les candidats.";
+  };
+  pc.append(im, up, fi, msg);
+  if (cfg.avatar) { const rm = el("button","link","Revenir à l’avatar dessiné"); rm.onclick = async () => { await fetch("/api/admin/avatar", { method:"DELETE", headers:{ "x-mc":"1" } }); location.reload(); }; pc.append(rm); }
+  c.append(el("b",null,"Photo de Lina"), el("p","small muted","En attendant les vidéos : un portrait réel (cadrage épaules, fond neutre, 1,5 Mo au plus) d’une personne ayant signé son accord écrit, affiché à la place de l’avatar dessiné. Les questions restent lues par la voix du navigateur."), pc);
   const dl = el("button","btn ghost sm","Télécharger la liste des textes à filmer (JSON)");
   dl.onclick = () => saveFile("lina-textes-a-filmer.json", new Blob([JSON.stringify({ version:1, generatedAt:nowIso(), loop:{ id:"ecoute", usage:"boucle muette d’écoute, 4 à 6 secondes" }, textes:script.map(t => ({ ...t, aFilmer: !have.has(t.hash) })) }, null, 2)], { type:"application/json" }));
   c.append(dl); box.append(c);
