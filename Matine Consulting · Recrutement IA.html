@@ -1281,7 +1281,10 @@ function dictMsg(code, named){
   }
 }
 function onListenCut(reason){
-  if (reason === "not_granted") { IV.typed = true; $("typed").value = finals; finals = ""; ctrls(); status(dictMsg(reason)); return; }
+  if (reason === "not_granted") {
+    if (oralOblig()) { status("Le micro a été bloqué : autorisez-le pour ce site (icône à gauche de l’adresse), puis appuyez sur « Répondre »."); updAnswerBtn(); return; }
+    IV.typed = true; $("typed").value = finals; finals = ""; ctrls(); status(dictMsg(reason)); return;
+  }
   if (reason === "unavailable") { const l = IV.last?.lang || "fr"; DICT.noLang.add(l); }
   status(dictMsg(reason, true) + (finals.trim() ? " Votre réponse est conservée : « Continuer ma réponse » ou « Envoyer ma réponse »." : " Appuyez sur « Répondre » pour recommencer."));
   updAnswerBtn();
@@ -1949,14 +1952,20 @@ const VOICE = { off:false };
    The EFFECTIVE mode of one interview (J.ivMode) is decided once, at the start, and kept in the dossier ("entretienMode"):
    written when the campaign says so, when this browser cannot recognise speech ON THE DEVICE (the voice never goes to a
    cloud service), when the microphone is refused, or when today's cap of oral interviews is reached; oral otherwise. */
-const campMode = () => ["ecrit","oral","auto"].includes(J.camp?.modeEntretien) ? J.camp.modeEntretien : "oral";
+const campMode = () => ["ecrit","oral","auto","oral_obligatoire"].includes(J.camp?.modeEntretien) ? J.camp.modeEntretien : "oral";
+// "oral_obligatoire": the interview is spoken or does not start (no written fallback): the candidate is told how to
+// enable the local speech recognition or the microphone, and comes back tomorrow when the daily cap is reached
+const oralOblig = () => campMode() === "oral_obligatoire";
 const writtenMode = () => (J.ivMode || (campMode() === "ecrit" ? "ecrit" : "oral")) === "ecrit";
 const MODE_RAISON = {
   campagne:"choix de la campagne",
   dictee_indisponible:"la reconnaissance vocale sur l’appareil n’est pas disponible dans ce navigateur",
   micro_refuse:"le micro n’est pas accessible",
   plafond:"le nombre maximal d’entretiens oraux du jour est atteint",
+  serveur_injoignable:"la plateforme n’a pas pu être jointe au démarrage",
 };
+// what the candidate can do when local speech recognition is missing
+const STT_AIDE = "Pour répondre à l’oral la prochaine fois : utilisez Google Chrome ou Microsoft Edge à jour sur ordinateur, puis dans les paramètres du navigateur, rubrique Accessibilité, activez « Sous-titres instantanés » en français (cela installe la reconnaissance vocale sur votre ordinateur).";
 const sttLangs = () => [...new Set(partsOf(J.camp, J.C?.specialite).map(p => p.langue))];
 // what this browser allows, before the start (nothing is reserved here)
 async function probeMode(){
@@ -1964,34 +1973,57 @@ async function probeMode(){
   if (saved?.effectif) return { mode:saved.effectif, raison:saved.raison || null, fixed:true };
   if (campMode() === "ecrit") return { mode:"ecrit", raison:"campagne", fixed:true };
   if (!window.__SELF_HOSTED) return { mode:"oral" }; // claude.ai version: the platform's own dictation, as before
-  if (!dict?.onDevice) return { mode:"ecrit", raison:"dictee_indisponible" };
-  const a = await dict.onDevice(sttLangs());
-  if (a === "available") return { mode:"oral" };
-  if (a === "downloadable" || a === "downloading") return { mode:"oral", install:true };
-  return { mode:"ecrit", raison:"dictee_indisponible" };
+  if (!dict?.onDevice) return { mode: oralOblig() ? "bloque" : "ecrit", raison:"dictee_indisponible", diag:{ probe:"no-engine" } };
+  const langs = sttLangs(), a = await dict.onDevice(langs);
+  if (a === "available") return { mode:"oral", diag:{ probe:a } };
+  if (oralOblig()) return a === "downloadable" || a === "downloading" ? { mode:"oral", install:true, diag:{ probe:a } } : { mode:"bloque", raison:"dictee_indisponible", diag:{ probe:a } };
+  // French alone is enough to start orally: an English question without its local model is answered in writing
+  const fr = langs.length > 1 ? await dict.onDevice(["fr"]) : a;
+  if (fr === "available") return { mode:"oral", diag:{ probe:a, fr }, partial:true };
+  if ([a, fr].some(x => x === "downloadable" || x === "downloading")) return { mode:"oral", install:true, diag:{ probe:a, fr } };
+  return { mode:"ecrit", raison:"dictee_indisponible", diag:{ probe:a, fr } };
+}
+// downloads the local speech models, French first; must run inside a click (the browser asks for a user gesture)
+async function installStt(onStep){
+  const out = {};
+  for (const l of sttLangs().sort(x => x === "fr" ? -1 : 1)) {
+    onStep?.(l);
+    const t = Date.now(); out[l] = await Promise.race([dict.installLocal([l]), sleep(120000).then(() => "timeout")]);
+    out[l + "Sec"] = Math.round((Date.now() - t) / 1000);
+  }
+  out.fr2 = await dict.onDevice(["fr"]); out.all = await dict.onDevice(sttLangs());
+  return out;
 }
 async function micAllowed(){
   try { const s = await navigator.mediaDevices.getUserMedia({ audio:true }); s.getTracks().forEach(t => t.stop()); return true; } catch { return false; }
 }
-function setMode(mode, raison, persist){
+function setMode(mode, raison, persist, diag){
   J.ivMode = mode; J.ivModeRaison = raison || null;
-  if (persist) saveC({ entretienMode:{ effectif:mode, raison:raison || null, at:nowIso() } });
+  // diag: what the browser answered (no personal data), to understand a fallback to writing afterwards
+  const chrome = (navigator.userAgent.match(/(Edg|Chrome)\/(\d+)/) || []).slice(1).join(" ");
+  if (persist) saveC({ entretienMode:{ effectif:mode, raison:raison || null, at:nowIso(), diag:{ ...(diag || {}), navigateur:chrome || "autre" } } });
 }
 /* at the start (a click): local speech model, microphone, then today's place. Returns "report" when the candidate
    must come back tomorrow (setting "oral_cap_behavior"). */
 async function decideMode(){
   const pr = await probeMode();
-  if (pr.mode === "ecrit" || !window.__SELF_HOSTED) { setMode(pr.mode, pr.raison, !pr.fixed); return pr.mode; }
-  if (pr.install && !(await dict.installLocal(sttLangs()))) { setMode("ecrit", "dictee_indisponible", true); return "ecrit"; }
-  if (!(await micAllowed())) { setMode("ecrit", "micro_refuse", true); return "ecrit"; }
+  if (pr.mode === "bloque") return "bloque:" + pr.raison;
+  if (pr.mode === "ecrit" || !window.__SELF_HOSTED) { setMode(pr.mode, pr.raison, !pr.fixed, pr.diag); return pr.mode; }
+  if (pr.install) {
+    status("Téléchargement du module de reconnaissance vocale de votre navigateur (une seule fois, jusqu’à 2 minutes)…");
+    const r = await installStt(); status(""); pr.diag = { ...pr.diag, install:r };
+    if (oralOblig() && r.all !== "available") return "bloque:dictee_indisponible";
+    if (r.fr2 !== "available") { setMode("ecrit", "dictee_indisponible", true, pr.diag); return "ecrit"; }
+  }
+  if (!(await micAllowed())) { if (oralOblig()) return "bloque:micro_refuse"; setMode("ecrit", "micro_refuse", true, pr.diag); return "ecrit"; }
   let r = null;
   try { const x = await fetch("/api/oral/reserve", { method:"POST", headers:{ "content-type":"application/json", "x-mc":"1" }, body:JSON.stringify({ camp:J.campId }) }); r = x.ok ? await x.json() : null; } catch {}
   if (r && !r.ok) {
-    if (r.behavior === "report") return "report";
-    setMode("ecrit", "plafond", true); return "ecrit";
+    if (r.behavior === "report" || oralOblig()) return "report";
+    setMode("ecrit", "plafond", true, pr.diag); return "ecrit";
   }
-  if (!r) { setMode("ecrit", "dictee_indisponible", false); return "ecrit"; } // server unreachable: written, decided again next time
-  setMode("oral", null, !pr.fixed); return "oral";
+  if (!r) { if (oralOblig()) return "bloque:serveur_injoignable"; setMode("ecrit", "serveur_injoignable", false); return "ecrit"; } // server unreachable: written, decided again next time
+  setMode("oral", null, !pr.fixed, pr.diag); return "oral";
 }
 function voiceNote(t){ $("voice-note").textContent = t || ""; }
 async function say(text, lang){
@@ -2172,22 +2204,43 @@ async function ivIntro(){
   setupIdCheck("idc-iv", "entretien", $("b-iv"));
   $("chk-voice").textContent = $("chk-mic").textContent = "…";
   const pr = await probeMode(); J.ivMode = null;
+  $("iv-env").classList.remove("warn");
+  if (pr.mode === "bloque") {
+    $("chk-voice").textContent = tts ? "À tester" : "Texte à l’écran"; $("chk-mic").textContent = "Dictée à activer";
+    const env = $("iv-env");
+    env.textContent = "Cet entretien se fait obligatoirement à l’oral, et la reconnaissance vocale n’est pas encore disponible dans ce navigateur. " + STT_AIDE + " Rouvrez ensuite cette page.";
+    env.classList.remove("hidden"); env.classList.add("warn");
+    return;
+  }
   const W = pr.mode === "ecrit";
   $("chk-voice").textContent = W ? "Questions écrites" : tts && !VOICE.off ? "À tester" : "Texte à l’écran";
   $("b-testvoice").classList.toggle("hidden", W || !tts || VOICE.off);
   $("chk-mic").textContent = W ? "Non utilisé" : dict ? "À tester" : "Écrit seulement";
   $("b-testmic").classList.toggle("hidden", W || !dict);
   const env = $("iv-env"); const notes = [];
-  if (W) notes.push((pr.raison && pr.raison !== "campagne" ? "Entretien écrit, car " + MODE_RAISON[pr.raison] + ". " : "Entretien écrit. ") + "Chaque question s’affiche à l’écran et vous répondez par écrit, avec vos propres mots. Prenez le temps de rédiger des réponses complètes et concrètes. Les textes collés dans les réponses et les sorties de la page sont comptés.");
+  if (W) notes.push((pr.raison && pr.raison !== "campagne" ? "Entretien écrit, car " + MODE_RAISON[pr.raison] + ". " : "Entretien écrit. ") + "Chaque question s’affiche à l’écran et vous répondez par écrit, avec vos propres mots. Prenez le temps de rédiger des réponses complètes et concrètes. Les textes collés dans les réponses et les sorties de la page sont comptés." + (pr.raison === "dictee_indisponible" ? " " + STT_AIDE : ""));
   else {
     notes.push("Entretien oral : Lina pose les questions à voix haute ; appuyez sur « Répondre », parlez, puis « J’ai terminé » : votre réponse est transcrite et enregistrée" + (J.camp?.relectureTranscription ? " après votre relecture (vous pouvez corriger la transcription avant de l’envoyer)." : ".") + " La reconnaissance vocale fonctionne sur votre ordinateur : votre voix n’est ni envoyée ni enregistrée, seule la transcription est conservée.");
-    if (pr.install) notes.push("Au démarrage, le navigateur téléchargera une seule fois son module de reconnaissance vocale.");
+    if (pr.install) notes.push("Votre navigateur doit d’abord télécharger, une seule fois, son module de reconnaissance vocale : cliquez sur « Activer la dictée » ci-dessous (jusqu’à 2 minutes).");
+    if (pr.partial) notes.push("La dictée est prête en français ; pour la partie en anglais, vous répondrez par écrit si votre navigateur n’a pas le module anglais.");
     if (!tts) notes.push("La voix de Lina n’est pas disponible ici : les questions s’afficheront à l’écran.");
     if (dict) notes.push("Conseil : testez le son et le micro avant de commencer (casque recommandé, dans un endroit calme). Si l’oral n’est pas possible au démarrage, l’entretien passe automatiquement à l’écrit.");
   }
   notes.push("Votre caméra sert à vérifier votre présence pendant l’entretien : aucune image n’est enregistrée ni envoyée, seul le nombre de secondes sans visage visible est noté.");
   env.textContent = notes.join(" "); env.classList.remove("hidden");
   $("chk-cam").textContent = "À tester"; $("b-testcam").classList.remove("hidden");
+  // explicit button: the download of the local speech model starts from the candidate's own click
+  if (pr.install) {
+    const b = el("button","btn sm","🎙 Activer la dictée"); b.id = "b-sttinstall"; b.style.marginTop = "10px";
+    const st = el("span","small"); st.style.marginLeft = "10px";
+    b.onclick = async () => {
+      b.disabled = true; st.textContent = "Téléchargement en cours (une seule fois)…";
+      const r = await installStt((l) => { st.textContent = "Téléchargement du module " + (l === "fr" ? "français" : "anglais") + "…"; });
+      st.textContent = r.fr2 === "available" ? "Dictée prête." : "Le téléchargement n’a pas abouti : l’entretien se fera à l’écrit.";
+      setTimeout(ivIntro, 800);
+    };
+    env.append(document.createElement("br"), b, st);
+  }
 }
 function ltIntro(){
   $("lt-rules").textContent = `${cfg("nbQuestionsTest")} questions à choix multiples : suites logiques, calcul, résolution de problèmes, logique verbale. Vous avez ${ltSec()} secondes par question (${ltTotalMin()} minutes au maximum)`;
@@ -2318,6 +2371,16 @@ $("b-iv").addEventListener("click", async () => {
   micTest = false; finals = ""; partial = ""; DICT.heardMs = 0; DICT.segStart = 0; voiceNote(""); status("");
   $("b-iv").disabled = true;
   const mode = await decideMode();
+  if (String(mode).startsWith("bloque:")) {
+    // mandatory oral interview: it does not start in writing; the candidate is told what to fix, then retries
+    $("b-iv").disabled = false;
+    const why = mode.slice(7), env = $("iv-env");
+    env.textContent = "L’entretien se fait obligatoirement à l’oral et ne peut pas démarrer pour l’instant, car " + (MODE_RAISON[why] || why) + ". " +
+      (why === "micro_refuse" ? "Autorisez le micro pour ce site (icône à gauche de l’adresse, dans la barre du navigateur), puis cliquez de nouveau sur « Démarrer l’entretien »." :
+       why === "dictee_indisponible" ? STT_AIDE + " Puis rouvrez cette page et cliquez de nouveau sur « Démarrer l’entretien »." : "Réessayez dans un instant.");
+    env.classList.remove("hidden"); env.classList.add("warn"); env.scrollIntoView({ block:"center" });
+    return;
+  }
   if (mode === "report") {
     $("b-iv").disabled = false; stepper("iv");
     okScreen("Revenez demain pour votre entretien", "Le nombre maximal d’entretiens oraux de la journée est atteint. Votre candidature est enregistrée : revenez à partir de demain avec le même lien, ou depuis « Mon espace candidat », pour passer votre entretien.", null, null);
@@ -2476,7 +2539,7 @@ function ctrls(){
   $("b-totext").textContent = IV.typed ? (dict ? "Revenir au micro" : "Réponse écrite (dictée indisponible)") : "Problème de micro ? Répondre par écrit";
   $("b-totext").disabled = IV.typed && !dict;
   const W = writtenMode();
-  $("b-totext").classList.toggle("hidden", W); $("b-repeat").classList.toggle("hidden", W);
+  $("b-totext").classList.toggle("hidden", W || oralOblig()); $("b-repeat").classList.toggle("hidden", W); // mandatory oral: no written answer
   if (W) $("typed").placeholder = "Rédigez votre réponse ici, avec vos propres mots.";
   updAnswerBtn();
 }
@@ -2641,8 +2704,8 @@ $("b-answer").addEventListener("click", () => {
     const code = e?.code;
     if (code === "stopped") return;
     if (code === "unavailable" && lang) DICT.noLang.add(want);
-    if (code === "not_granted" || (code === "unavailable" && !lang)) { IV.typed = true; $("typed").value = finals; finals = ""; ctrls(); }
-    status(dictMsg(code, !!lang));
+    if ((code === "not_granted" || (code === "unavailable" && !lang)) && !oralOblig()) { IV.typed = true; $("typed").value = finals; finals = ""; ctrls(); }
+    status(oralOblig() && code === "not_granted" ? "Le micro a été bloqué : autorisez-le pour ce site (icône à gauche de l’adresse), puis appuyez de nouveau sur « Répondre »." : dictMsg(code, !!lang));
     updAnswerBtn();
   });
 });
@@ -4116,8 +4179,8 @@ function openCampEditor(c){
     ddLbl.textContent = T_.embauche ? "Prise de poste souhaitée" : "Début du stage";
   };
   ty.onchange = syncType;
-  const me = el("select"); me.append(new Option("Oral si disponible, sinon écrit (recommandé)","auto"), new Option("Écrit : Lina ne parle pas, questions et réponses écrites (collages détectés)","ecrit"), new Option("Oral : Lina pose les questions à voix haute, réponses à l’oral (écrit si l’oral est impossible)","oral"));
-  me.value = c ? (v.modeEntretien || "oral") : "auto";
+  const me = el("select"); me.append(new Option("Oral obligatoire : réponses à l’oral uniquement, jamais d’écrit (recommandé)","oral_obligatoire"), new Option("Oral si disponible, sinon écrit","auto"), new Option("Écrit : Lina ne parle pas, questions et réponses écrites (collages détectés)","ecrit"), new Option("Oral : Lina pose les questions à voix haute, réponses à l’oral (écrit si l’oral est impossible)","oral"));
+  me.value = c ? (v.modeEntretien || "oral") : "oral_obligatoire";
   const g1 = el("div","grid2"); g1.style.marginTop = "14px"; g1.append(f("ce-t","Titre",ti), f("ce-v","Visibilité",vi)); box.append(g1);
   box.append(f("ce-d","Description",de), f("ce-x","Exigences du poste",ex), jobBox, f("ce-me","Mode de l’entretien",me));
   const ddField = f("ce-dd","Début du stage",dd), ddLbl = ddField.querySelector("label");
