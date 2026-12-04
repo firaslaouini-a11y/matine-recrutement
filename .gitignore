@@ -18,7 +18,8 @@ uploads/
 *.mp4
 *.webm
 *.mov
-clips/raw/
+# avatar videos (a real person's face): kept on the PC and deployed, never in the repository
+clips/
 
 # test run outputs
 tests/node_modules/

@@ -567,11 +567,12 @@ const MAX_ASSET = 20 * 1024 * 1024;
 const MEDIA = /^(video|audio)\/[a-z0-9.+-]+$/;
 const IMAGE = /^image\/(jpeg|png|webp)$/; // identity-check photos (no SVG: it could carry scripts)
 const MAX_IMAGE = 5 * 1024 * 1024;
-function sendBlob(req, res, a) {
-  const file = path.join(UPLOADS, a.id);
+function sendBlob(req, res, a) { return sendRange(req, res, path.join(UPLOADS, a.id), a.type, "private, max-age=3600"); }
+// a file with HTTP range support (video seeking)
+function sendRange(req, res, file, type, cache) {
   if (!fs.existsSync(file)) return fail(res, 404, "not_found");
   const size = fs.statSync(file).size, range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");
-  const base = { "content-type": a.type, "accept-ranges": "bytes", "cache-control": "private, max-age=3600", "x-content-type-options": "nosniff" };
+  const base = { "content-type": type, "accept-ranges": "bytes", "cache-control": cache, "x-content-type-options": "nosniff" };
   if (range) {
     let start = range[1] === "" ? size - Number(range[2]) : Number(range[1]);
     let end = range[1] === "" || range[2] === "" ? size - 1 : Math.min(Number(range[2]), size - 1);
@@ -598,6 +599,14 @@ const VENDOR = {
   "wasm/vision_wasm_internal.wasm": [path.join(MP, "wasm", "vision_wasm_internal.wasm"), "application/wasm"],
   "face.tflite": [path.join(HERE, "vendor", "blaze_face_short_range.tflite"), "application/octet-stream"]
 };
+const CLIPS_DIR = path.resolve(HERE, process.env.CLIPS_DIR || "clips");
+let clipsSeen = { at: 0, files: new Set() };
+function clipFiles() {
+  if (Date.now() - clipsSeen.at < 30000) return clipsSeen.files;
+  let files = new Set();
+  try { const m = JSON.parse(fs.readFileSync(path.join(CLIPS_DIR, "manifest.json"), "utf8")); files = new Set([...(m.clips || []).map(c => c.fichier), m.loop?.fichier].filter(Boolean)); } catch {}
+  clipsSeen = { at: Date.now(), files }; return files;
+}
 function serveFile(res, file, type) {
   try { const b = fs.readFileSync(file); res.writeHead(200, { "content-type": type, "cache-control": "no-cache", ...SEC_HEADERS }); res.end(b); }
   catch { res.writeHead(500); res.end("Fichier introuvable : " + path.basename(file)); }
@@ -610,6 +619,17 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && p === "/claude-shim.js") return serveFile(res, SHIM_FILE, "text/javascript; charset=utf-8");
     if (req.method === "GET" && p === "/healthz") return json(res, 200, { ok: true });
     /* face-presence detection (MediaPipe, open source) served from here: the candidate's browser never calls a third party */
+    /* pre-recorded clips of the avatar (lot D): only the files listed in clips/manifest.json are served */
+    if (req.method === "GET" && p === "/clips/manifest.json") {
+      const m = path.join(CLIPS_DIR, "manifest.json");
+      if (!fs.existsSync(m)) return fail(res, 404, "not_found");
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-cache", ...SEC_HEADERS }); return res.end(fs.readFileSync(m));
+    }
+    if (req.method === "GET" && p.startsWith("/clips/")) {
+      let name = ""; try { name = decodeURIComponent(p.slice(7)); } catch {}
+      if (!/^[A-Za-z0-9_-]{1,64}\.mp4$/.test(name) || !clipFiles().has(name)) { res.writeHead(404, SEC_HEADERS); return res.end("Not found"); }
+      return sendRange(req, res, path.join(CLIPS_DIR, name), "video/mp4", "public, max-age=604800");
+    }
     if (req.method === "GET" && p.startsWith("/vendor/face/")) {
       const f = VENDOR[p.slice(13)];
       if (!f) { res.writeHead(404, SEC_HEADERS); return res.end("Not found"); }

@@ -29,8 +29,17 @@ node "$App\scripts\vendor-face.cjs"
 if ($LASTEXITCODE -ne 0) { throw "vendor/face impossible à préparer (lancez npm ci sur ce PC)" }
 $stage = Join-Path ([IO.Path]::GetTempPath()) ("recrutement-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory $stage | Out-Null
-Get-ChildItem $App -Force | Where-Object { $_.Name -notin @("node_modules", "data", ".env", ".env.production", ".git", ".github", "tests", "backups", "docs") -and $_.Name -notlike "*(original)*" -and $_.Name -notlike "*.txt" } |
+Get-ChildItem $App -Force | Where-Object { $_.Name -notin @("node_modules", "data", ".env", ".env.production", ".git", ".github", "tests", "backups", "docs", "clips") -and $_.Name -notlike "*(original)*" -and $_.Name -notlike "*.txt" } |
   ForEach-Object { Copy-Item $_.FullName -Destination $stage -Recurse }
+# avatar clips (lot D): the compressed library only (never clips/raw), within its budget
+if (Test-Path "$App\clips\manifest.json") {
+  $clipFiles = @(Get-Item "$App\clips\manifest.json") + @(Get-ChildItem "$App\clips" -Filter *.mp4 -File)
+  $clipMb = ($clipFiles | Measure-Object Length -Sum).Sum / 1MB
+  if ($clipMb -gt 30) { throw ("Vidéos de l'avatar : {0:N1} Mo, au-delà du budget de 30 Mo. Relancez scripts\clips-build.cjs." -f $clipMb) }
+  New-Item -ItemType Directory "$stage\clips" | Out-Null
+  $clipFiles | ForEach-Object { Copy-Item $_.FullName -Destination "$stage\clips" }
+  Write-Host ("   vidéos de l'avatar : {0} fichiers, {1:N1} Mo" -f $clipFiles.Count, $clipMb)
+}
 # without an API key the Claude SDK (about 19 MB) is not installed on the server
 $withSdk = [bool]((Get-Content "$App\.env.production") -match '^ANTHROPIC_(API_KEY|AUTH_TOKEN)=\S')
 $omit = if ($withSdk) { "--omit=dev" } else { "--omit=dev --omit=optional" }
@@ -72,6 +81,8 @@ if [ -f recrutement/data/recrutement.sqlite ]; then
 fi
 # a database sent from the PC replaces the server's: drop the server's journal files so SQLite cannot mix them in
 if tar -tzf recrutement.tgz | grep -q "data/recrutement.sqlite$"; then rm -f recrutement/data/recrutement.sqlite-wal recrutement/data/recrutement.sqlite-shm; fi
+# a new clip library replaces the old one entirely (no orphan videos left taking space)
+if tar -tzf recrutement.tgz | grep -q "clips/manifest.json$"; then rm -rf recrutement/clips; fi
 tar -xzf recrutement.tgz -C recrutement && rm recrutement.tgz
 cd recrutement
 PAGE="Matine Consulting · Recrutement IA.html"
