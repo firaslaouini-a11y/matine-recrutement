@@ -1036,7 +1036,7 @@ const ltTotalMin = () => Math.ceil(cfg("nbQuestionsTest") * ltSec() / 60);
 if (window.__MC_TEST) window.__mc = { get J(){ return J; }, get IV(){ return IV; }, get LT(){ return LT; }, get UID(){ return UID; }, LOGIC,
   pickItems:() => pickItems(), cfg:(k, c) => cfg(k, c), ivLeft:() => ivLeft(), get ADM(){ return ADM; },
   evalPrompt:(c, camp, anon) => evalPrompt(c, camp, anon), cvPrompt:(c, camp) => cvPrompt(c, camp), modeleOf:(c) => modeleOf(c),
-  avatarScript:() => avatarScript(), clipKey:(t) => clipKey(t), get CLIPS(){ return CLIPS; } };
+  avatarScript:() => avatarScript(), clipKey:(t) => clipKey(t), get CLIPS(){ return CLIPS; }, openSheet:(id) => openSheet(id) };
 
 const QUEST = [
   { id:"duree", q:"Quelle durée de stage souhaitez-vous ?", type:"choice", o:["Moins de 3 mois","3 à 4 mois","4 à 6 mois","Plus de 6 mois"], pts:[0,10,20,15] },
@@ -3289,6 +3289,7 @@ function renderSheet(id, silent){
   right.append(lab, sel, el("div","small muted",c.decision?.at ? "Mise à jour le " + fmtDate(c.decision.at) : "Aucune décision enregistrée"));
   hero.append(mid, right); box.append(hero);
   if (c.key && !c.legacy) box.append(etapeCard(c, camp));
+  box.append(answersCard(c));
 
   // recommendation
   const rb = el("div","reco-box " + (RECO[reco].cls === "na" ? "np" : RECO[reco].cls));
@@ -3453,6 +3454,27 @@ function renderSheet(id, silent){
     `Entretien terminé (temps écoulé) : la limite de ${ivS?.maxMin || c.dureeMaxEntretienMin || PARCOURS.dureeMaxEntretienMin} minutes a été atteinte` + (late ? `, ${late} réponse${late > 1 ? "s" : ""} arrivée${late > 1 ? "s" : ""} après la limite refusée${late > 1 ? "s" : ""} par le serveur.` : ".") }));
   if (c.transcript?.length) { const d = el("details"); d.append(el("summary",null,"Transcription complète de l’entretien")); const tr = el("div","transcript",transcriptOf(c.transcript)); tr.style.marginTop = "12px"; d.append(tr); box.append(d); }
   if (c.eval?.fiabilite) box.append(Object.assign(el("p","small muted","Limites : " + c.eval.fiabilite), { style:"margin-top:16px" }));
+}
+/* ---- the candidate's interview answers, question by question, open at the top of the sheet */
+function answersCard(c){
+  const k = card("Réponses de l’entretien"); k.id = "answers-card"; k.style.marginBottom = "16px";
+  const log = c.transcript?.length ? c.transcript : (c.iv?.log || []);
+  const answers = log.filter(m => m.who === "cand").length;
+  if (!answers) { k.append(el("p","muted", c.statut === "termine" || c.statut === "entretien" ? "Aucune réponse enregistrée pour cet entretien." : "L’entretien n’a pas encore commencé.")); return k; }
+  if (!c.transcript?.length) k.append(el("p","small muted","Entretien en cours : réponses enregistrées jusqu’ici."));
+  const how = (m) => m.typed ? "tapée" : m.dicte ? (m.corrige ? "dictée puis corrigée" : "dictée") : "orale";
+  const list = el("div"); list.style.cssText = "display:grid;gap:10px;max-height:520px;overflow:auto";
+  let q = null;
+  for (const m of log) {
+    if (m.who === "ai") { q = m; continue; }
+    const it = el("div"); it.style.cssText = "border-left:3px solid var(--m-primary);padding:6px 10px;background:var(--sunk);border-radius:8px";
+    if (q) it.append(el("div","small muted", (q.kind === "relance" ? "Relance · " : "") + q.text));
+    const a = el("div",null,m.text); a.style.margin = "4px 0";
+    const meta = [how(m), m.words != null ? m.words + " mots" : "", m.durMs ? Math.round(m.durMs / 1000) + " s de parole" : "", m.colle ? m.colle + " car. collés" : "", m.insere ? m.insere + " car. insérés sans frappe" : ""].filter(Boolean).join(" · ");
+    it.append(a, el("div","small muted",meta)); list.append(it); q = null;
+  }
+  k.append(el("p","small muted",`${answers} réponse${answers > 1 ? "s" : ""} enregistrée${answers > 1 ? "s" : ""}.`), list);
+  return k;
 }
 /* ---- recruitment stages AFTER the online journey: the recruiter moves the candidate from one stage to the next,
    the candidate follows them in « Mon espace candidat ». Stages are set per campaign (one per line in the editor).
