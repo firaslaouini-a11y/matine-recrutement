@@ -3,10 +3,14 @@
   let active = null;
   class FakeSR {
     constructor() { this.continuous = false; this.interimResults = false; this.lang = ""; window.__srInstances = (window.__srInstances || 0) + 1; }
-    start() { window.__srLangs = (window.__srLangs || []).concat(this.lang); active = this; setTimeout(() => this.onstart && this.onstart(), 10); }
+    start() { window.__srLangs = (window.__srLangs || []).concat(this.lang); window.__srLocal = (window.__srLocal || []).concat(this.processLocally); active = this; setTimeout(() => this.onstart && this.onstart(), 10); }
     stop() { setTimeout(() => { if (active === this) active = null; this.onend && this.onend(); }, 15); }
     abort() { this.stop(); }
+    // on-device recognition (Chrome 139+): a test sets window.__srAvail to "unavailable" to simulate a browser without it
+    static async available(o) { window.__srAvailAsked = (window.__srAvailAsked || []).concat([o]); return window.__srAvail || "available"; }
+    static async install() { return window.__srAvail !== "unavailable"; }
   }
+  FakeSR.prototype.processLocally = false;
   const result = (t, final) => { const alt = [{ transcript: t, confidence: 0.9 }]; alt.isFinal = final; return alt; };
   window.__srSay = (t) => { const a = active; if (!a) return false; a.onresult && a.onresult({ resultIndex: 0, results: [result(t.split(" ")[0], false)] }); a.onresult && a.onresult({ resultIndex: 0, results: [result(t, true)] }); return true; };
   window.__srEngineEnd = () => { const a = active; active = null; a && a.onend && a.onend(); };   // engine stops on its own (silence)

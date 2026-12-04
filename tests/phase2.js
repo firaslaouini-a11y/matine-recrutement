@@ -22,6 +22,7 @@ const recv = http.createServer((req, res) => { let b = ""; req.on("data", c => b
   const errors = [];
   const newPage = async (ctx) => { const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); await p.evaluateOnNewDocument(fs.readFileSync(path.join(HERE, "fakespeech.js"), "utf8")); return p; };
   const waitFor = async (page, fn, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn, arg).catch(() => false)) return true; await sleep(50); } return false; };
+  const sendReview = async (P) => { if (await waitFor(P, () => { const b = document.getElementById("b-send"); return !b.classList.contains("hidden") && /Envoyer ma réponse/.test(b.textContent) && !b.disabled; }, 4000)) await P.click("#b-send"); };
   const visible = (page, sel) => page.$eval(sel, e => !e.classList.contains("hidden") && e.offsetParent !== null).catch(() => false);
   const clickText = (page, sel, text) => page.$$eval(sel, (bs, t) => { const b = bs.find(x => x.textContent.trim() === t); if (b) b.click(); return !!b; }, text);
   const apiGet = (p, key) => fetch("http://localhost:3112" + p, { headers: key ? { authorization: "Bearer " + key } : {} }).then(async r => ({ s: r.status, j: await r.json().catch(() => null) }));
@@ -83,7 +84,7 @@ const recv = http.createServer((req, res) => { let b = ""; req.on("data", c => b
       if (await visible(C, "#s-ok")) break;
       const before = await C.$eval("#subtitle", e => e.textContent);
       await C.click("#b-answer"); await waitFor(C, () => document.getElementById("b-answer").textContent.includes("terminé"));
-      await C.evaluate((i) => __srSay("Réponse numéro " + i + "."), n); await C.click("#b-answer");
+      await C.evaluate((i) => __srSay("Réponse numéro " + i + "."), n); await C.click("#b-answer"); await sendReview(C);
       await waitFor(C, (b) => document.getElementById("subtitle").textContent !== b || !document.getElementById("s-ok").classList.contains("hidden"), 5000, before); n++;
     }
     await C.click("#b-next");

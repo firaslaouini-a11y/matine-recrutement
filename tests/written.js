@@ -23,7 +23,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     // the campaign form offers the mode, "écrit" by default for a new campaign
     await A.click('.side a[data-tab="camps"]'); await sleep(300);
     await A.evaluate(() => [...document.querySelectorAll("#tab-camps button")].find(b => /Nouvelle campagne/.test(b.textContent))?.click());
-    ok("new-campaign form: interview mode defaults to written", await waitFor(A, () => document.getElementById("ce-me")?.value === "ecrit"), await A.evaluate(() => document.getElementById("ce-me")?.value));
+    ok("new-campaign form: interview mode defaults to oral-if-possible", await waitFor(A, () => document.getElementById("ce-me")?.value === "auto"), await A.evaluate(() => document.getElementById("ce-me")?.value));
     const campId = await A.evaluate(async () => { const db = await claude.use("db"); return (await db.collection("campagnes").add({ titre: "Stage RH écrit", specialites: ["strategie"], active: true, visibilite: "publique", modeEntretien: "ecrit", createdAt: new Date().toISOString() })).id; });
 
     const C = await newPage(await browser.createBrowserContext());

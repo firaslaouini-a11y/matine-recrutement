@@ -15,10 +15,11 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const srv = spawn(process.execPath, [path.join(APP_DIR, "server.js")], { cwd: APP_DIR, env: { ...process.env, PORT: "3111", ADMIN_PASSWORD: PW, ANTHROPIC_API_KEY: "sk-test", ANTHROPIC_BASE_URL: "http://127.0.0.1:4011", DATA_DIR: DATA, COOKIE_SECURE: "false" }, stdio: ["ignore", "pipe", "pipe"] });
   let srvLog = ""; srv.stdout.on("data", d => srvLog += d); srv.stderr.on("data", d => srvLog += d);
   await sleep(1500);
-  const browser = await puppeteer.launch({ executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", headless: "new", args: ["--no-sandbox"] });
+  const browser = await puppeteer.launch({ executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", headless: "new", args: ["--no-sandbox", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
   const errors = [];
   const newPage = async (ctx) => { const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); await p.evaluateOnNewDocument(fs.readFileSync(path.join(HERE, "fakespeech.js"), "utf8")); return p; };
   const waitFor = async (page, fn, ms = 5000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn, arg).catch(() => false)) return true; await sleep(40); } return false; };
+  const sendReview = async (P) => { if (await waitFor(P, () => { const b = document.getElementById("b-send"); return !b.classList.contains("hidden") && /Envoyer ma réponse/.test(b.textContent) && !b.disabled; }, 4000)) await P.click("#b-send"); };
   const visible = (page, sel) => page.$eval(sel, e => !e.classList.contains("hidden") && e.offsetParent !== null).catch(() => false);
   try {
     /* ---------------- recruiter: login + create a campaign */
@@ -89,7 +90,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
         ok("shim: recognition restarted after engine stop", await C.evaluate(() => window.__srInstances >= 4 && document.getElementById("b-answer").textContent.includes("terminé")));
         await C.evaluate(() => __srSay("suite après la pause."));
       }
-      await C.click("#b-answer");
+      await C.click("#b-answer"); await sendReview(C);
       await waitFor(C, (b) => document.getElementById("subtitle").textContent !== b || !document.getElementById("s-ok").classList.contains("hidden"), 5000, before);
       n++;
     }

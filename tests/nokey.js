@@ -11,10 +11,11 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const srv = spawn(process.execPath, [path.join(APP_DIR, "server.js")], { cwd: APP_DIR, env: { ...process.env, PORT: "3113", ADMIN_USER: "recruteur", ADMIN_PASSWORD: PW, ANTHROPIC_API_KEY: "", DATA_DIR: DATA, COOKIE_SECURE: "false" }, stdio: ["ignore", "pipe", "pipe"] });
   let log = ""; srv.stdout.on("data", d => log += d); srv.stderr.on("data", d => log += d);
   await sleep(1500);
-  const browser = await puppeteer.launch({ executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", headless: "new", args: ["--no-sandbox"] });
+  const browser = await puppeteer.launch({ executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", headless: "new", args: ["--no-sandbox", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
   const errors = [];
   const newPage = async (ctx) => { const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept()); await p.evaluateOnNewDocument(fs.readFileSync(path.join(HERE, "fakespeech.js"), "utf8")); return p; };
   const waitFor = async (page, fn, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn, arg).catch(() => false)) return true; await sleep(50); } return false; };
+  const sendReview = async (P) => { if (await waitFor(P, () => { const b = document.getElementById("b-send"); return !b.classList.contains("hidden") && /Envoyer ma réponse/.test(b.textContent) && !b.disabled; }, 4000)) await P.click("#b-send"); };
   const visible = (page, sel) => page.$eval(sel, e => !e.classList.contains("hidden") && e.offsetParent !== null).catch(() => false);
   try {
     ok("server says AI not configured", /IA NON CONFIGURÉE/.test(log), log);
@@ -59,7 +60,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
       const reply = n === 9 && /English/.test(questions.join(" ")) ? "Je suis étudiant en master et je travaille dans le conseil pour mes projets." // French in the English part
         : isRel ? "Réponse détaillée " + n + " : " + "lors de mon stage j’ai mené une analyse de marché complète avec des données réelles et présenté des recommandations chiffrées au client qui les a retenues ".repeat(1)
         : "Réponse " + n + ".";
-      await C.evaluate((t) => __srSay(t), reply); await C.click("#b-answer");
+      await C.evaluate((t) => __srSay(t), reply); await C.click("#b-answer"); await sendReview(C);
       await waitFor(C, (b) => document.getElementById("subtitle").textContent !== b || !document.getElementById("s-ok").classList.contains("hidden"), 5000, before); n++;
     }
     ok("interview completed in scripted mode (" + n + " turns)", await visible(C, "#s-ok") && n >= 13, n);
@@ -77,7 +78,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     await waitFor(A, () => document.getElementById("tbody").textContent.includes("Amine"), 10000);
     for (let k = 0; k < 4; k++) { try { await A.click("#tbody tr"); break; } catch { await sleep(300); } }
     ok("recruiter: scripted-mode signal on the sheet", await waitFor(A, () => /mode secours/.test(document.getElementById("tab-sheet").textContent), 8000));
-    ok("recruiter: paste signal on the sheet", await waitFor(A, () => /Texte collé 1 fois dans les réponses écrites \(\d+ caractères, 1 réponse concernée/.test(document.getElementById("tab-sheet").textContent), 8000), await A.$eval("#tab-sheet", e => e.textContent.match(/Signaux à examiner.{0,400}/)?.[0]));
+    ok("recruiter: paste signal on the sheet", await waitFor(A, () => /Texte collé 1 fois dans les réponses écrites[^(]*\(\d+ caractères, 1 réponse concernée/.test(document.getElementById("tab-sheet").textContent), 8000), await A.$eval("#tab-sheet", e => e.textContent.match(/Signaux à examiner.{0,400}/)?.[0]));
     ok("recruiter: question-copy signal on the sheet", /Texte de la question copié 1 fois/.test(await A.$eval("#tab-sheet", e => e.textContent)));
     ok("consent screen mentions the counters", /textes collés dans les réponses et les copies des questions sont comptés/.test(await C.$eval("#k-data", e => e.parentElement.textContent)));
     ok("recruiter: top banner names the missing key", await waitFor(A, () => /clé ANTHROPIC_API_KEY manquante/.test(document.getElementById("adm-warn").textContent) && !document.getElementById("adm-warn").classList.contains("hidden"), 8000), await A.$eval("#adm-warn", e => e.textContent));
