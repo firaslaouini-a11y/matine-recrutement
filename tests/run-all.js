@@ -1,0 +1,22 @@
+// Runs every local suite one after the other and stops with exit code 1 if any check fails.
+//   cd tests && npm ci && node run-all.js            (all local suites)
+//   node run-all.js written account                  (only the named suites)
+// The online check (live-e2e.js) is run separately, after a deployment: node live-e2e.js
+const { spawnSync } = require("child_process");
+const path = require("path");
+const SUITES = ["run", "e2e", "phase2", "nokey", "written", "candspace", "account", "lot-a"];
+const pick = process.argv.slice(2);
+const list = (pick.length ? SUITES.filter(s => pick.includes(s)) : SUITES).filter(s => require("fs").existsSync(path.join(__dirname, s + ".js")));
+let bad = 0, total = 0, passed = 0;
+for (const s of list) {
+  const t0 = Date.now();
+  const r = spawnSync(process.execPath, [path.join(__dirname, s + ".js")], { cwd: __dirname, encoding: "utf8", timeout: 15 * 60 * 1000 });
+  const out = (r.stdout || "") + (r.stderr || "");
+  const m = /(\d+)\/(\d+) passed\s*$/.exec(out.trim());
+  const ok = m && m[1] === m[2] && r.status === 0;
+  if (m) { passed += +m[1]; total += +m[2]; }
+  console.log(`${ok ? "OK  " : "FAIL"} ${s.padEnd(10)} ${m ? m[1] + "/" + m[2] : "no result"}  (${Math.round((Date.now() - t0) / 1000)} s)`);
+  if (!ok) { bad++; console.log(out.split("\n").filter(l => !l.startsWith("PASS")).slice(-40).join("\n")); }
+}
+console.log(`\n${passed}/${total} checks passed, ${bad} suite(s) failing`);
+process.exit(bad ? 1 : 0);
