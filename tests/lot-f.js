@@ -16,7 +16,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const H = { "content-type": "application/json", "x-mc": "1" };
   const browser = await puppeteer.launch({ executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", headless: "new", args: ["--no-sandbox", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
   const errors = [];
-  const newPage = async (ctx) => { const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept()); await p.evaluateOnNewDocument(fs.readFileSync(path.join(HERE, "fakespeech.js"), "utf8")); await p.evaluateOnNewDocument(() => { window.__MC_TEST = true; }); return p; };
+  const newPage = async (ctx) => { const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept()); await p.evaluateOnNewDocument(fs.readFileSync(path.join(HERE, "fakespeech.js"), "utf8")); await p.evaluateOnNewDocument(() => { window.__MC_TEST = true; const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); window.__streams = []; navigator.mediaDevices.getUserMedia = async (c) => { const s = await g(c); window.__streams.push({ c, s }); return s; }; }); return p; };
   const waitFor = async (page, fn, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn, arg).catch(() => false)) return true; await sleep(50); } return false; };
   try {
     const A = await newPage(await browser.createBrowserContext());
@@ -45,6 +45,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     ok("intro: speak, « J’ai terminé », the answer is transcribed and recorded", await waitFor(C, () => /« J’ai terminé » : votre réponse est transcrite et enregistrée\./.test(document.getElementById("iv-env").textContent)));
     await C.click("#b-iv");
     ok("oral interview started", await waitFor(C, () => /présentez-vous/.test(document.getElementById("subtitle").textContent) && !document.getElementById("b-answer").disabled && document.getElementById("b-answer").offsetParent !== null, 10000));
+    ok("no microphone kept open by the page during the interview (left to the speech engine)", await C.evaluate(() => window.__streams.every(x => x.s.getAudioTracks().every(t => t.readyState === "ended"))), await C.evaluate(() => JSON.stringify(window.__streams.map(x => [x.c, x.s.getAudioTracks().map(t => t.readyState)]))));
     const q1 = await C.$eval("#subtitle", e => e.textContent);
     await C.click("#b-answer"); await waitFor(C, () => document.getElementById("b-answer").textContent.includes("terminé"));
     await C.evaluate(() => __srSay("Je suis étudiant en master de stratégie à Tunis, passionné par le conseil, et pendant mon stage de quatre mois j’ai construit un modèle financier et présenté trois recommandations au client."));
