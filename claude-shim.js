@@ -1,0 +1,305 @@
+/* claude-shim.js — lets the recruitment page run outside claude.ai.
+   Provides window.claude.use(name) with the same call shapes the page already uses:
+     db, user, sample, assets, downloads  -> backed by this site's server (server.js)
+     tts                                  -> the browser's speech synthesis (speechSynthesis)
+     dictation                            -> the browser's speech recognition (Chrome, Edge, Safari)
+   Loaded only by the self-hosted server; inside claude.ai the platform's own runtime is used. */
+(() => {
+  "use strict";
+  if (window.claude && window.claude.use) return;
+  window.__SELF_HOSTED = true;
+
+  const err = (code, message) => Object.assign(new Error(message || code), { code, message: message || code });
+  const pause = (ms) => new Promise(r => setTimeout(r, ms));
+  async function api(url, body, opts = {}) {
+    let r;
+    // network cuts (no HTTP answer at all) are retried twice, after 1 s then 3 s; HTTP errors are not retried here
+    for (let attempt = 0; ; attempt++) {
+      try {
+        r = await fetch(url, {
+          method: opts.method || (body === undefined ? "GET" : "POST"),
+          credentials: "same-origin",
+          headers: body instanceof Blob ? { "content-type": body.type || "application/octet-stream", "x-mc": "1" } : { "content-type": "application/json", "x-mc": "1" },
+          body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
+          signal: opts.signal,
+        });
+        break;
+      } catch (e) {
+        if (opts.signal?.aborted) throw err("aborted");
+        if (attempt >= 2) throw err(navigator.onLine === false ? "offline" : "unavailable", "réseau");
+        await pause(attempt ? 3000 : 1000);
+      }
+    }
+    let out = null; try { out = await r.json(); } catch {}
+    if (!r.ok) throw err(out?.error?.code || (r.status === 429 ? "rate_limited" : "unavailable"));
+    return out;
+  }
+
+  /* ------------------------------------------------------------ identity */
+  let ME = null;
+  const meReady = api("/api/me").then(m => (ME = m)).catch(() => (ME = { id: null, admin: false }));
+  const user = {
+    id: async () => { await meReady; return ME.id; },
+    canEdit: async () => { await meReady; return !!ME.admin; },
+    isOwner: async () => { await meReady; return !!ME.admin; },
+    can: async () => true,
+    me: async () => { await meReady; return { id: ME.id, name: "", email: null }; },
+    profiles: async () => ({}),
+  };
+  window.__claudeShim = {
+    // after a login or logout, every open list reloads, even if the database itself has not changed
+    async login(password, user) { await api("/api/login", { password, user }); ME = await api("/api/me"); lastRev = null; kick(); return true; },
+    async logout() { await api("/api/logout", {}); ME = await api("/api/me"); lastRev = null; },
+  };
+
+  /* ------------------------------------------------------------------ db */
+  const ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  const newId = () => { const a = crypto.getRandomValues(new Uint8Array(20)); return Array.from(a, x => ALPHA[x % ALPHA.length]).join(""); };
+  const meta = { fromCache: false, hasPendingWrites: false };
+  const docSnap = (path, r) => { const data = r.exists ? r.data : undefined; return { id: path.split("/").pop(), exists: !!r.exists, data: () => data, metadata: meta }; };
+  const listeners = new Set();
+  let lastRev = null, pollTimer = null;
+  function kick() { clearTimeout(pollTimer); pollTimer = setTimeout(poll, 150); }
+  async function poll() {
+    clearTimeout(pollTimer);
+    if (listeners.size) {
+      try {
+        const { rev } = await api("/api/rev");
+        if (rev !== lastRev) { lastRev = rev; await Promise.all([...listeners].map(l => l.refresh())); }
+      } catch {}
+    }
+    pollTimer = setTimeout(poll, document.hidden ? 15000 : 2500);
+  }
+  // a tab coming back to the foreground refreshes at once instead of waiting for its slow background poll
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && listeners.size) kick(); });
+  function listen(fetcher, next, error) {
+    let last = null, dead = false, refused = false;
+    const l = { refresh: async () => {
+      if (dead) return;
+      try { const s = await fetcher(); refused = false; const key = JSON.stringify(s.__key); if (key !== last) { last = key; next(s); } }
+      catch (e) {
+        if (e.code === "invalid_argument") { dead = true; listeners.delete(l); error?.(e); }
+        // refused (session expired or closed): report once, keep listening so that logging in again revives it
+        else if (e.code === "not_granted" && !refused) { refused = true; last = null; error?.(e); }
+      }
+    } };
+    listeners.add(l); l.refresh(); if (!pollTimer) poll();
+    return () => { dead = true; listeners.delete(l); };
+  }
+  function docRef(path) {
+    const ref = {
+      id: path.split("/").pop(), path,
+      get: async () => docSnap(path, await api("/api/db", { op: "get", path })),
+      set: async (data) => { await api("/api/db", { op: "set", path, data }); kick(); },
+      update: async (data) => { await api("/api/db", { op: "update", path, data }); kick(); },
+      delete: async () => { await api("/api/db", { op: "delete", path }); kick(); },
+      acquire: async (o = {}) => api("/api/db", { op: "acquire", path, holder: o.holder, ttlMs: o.ttlMs }),
+      onSnapshot: (next, error) => listen(async () => { const r = await api("/api/db", { op: "get", path }); const s = docSnap(path, r); s.__key = r; return s; }, next, error),
+      collection: (sub) => colRef(path + "/" + sub),
+    };
+    return ref;
+  }
+  function query(path, filters = [], order = null, lim = null) {
+    const run = async () => {
+      const { docs } = await api("/api/db", { op: "list", path });
+      let rows = docs;
+      const cmp = { "==": (a, b) => a === b, "!=": (a, b) => a !== b, "<": (a, b) => a < b, "<=": (a, b) => a <= b, ">": (a, b) => a > b, ">=": (a, b) => a >= b,
+        "in": (a, b) => b.includes(a), "not-in": (a, b) => !b.includes(a), "array-contains": (a, b) => Array.isArray(a) && a.includes(b) };
+      filters.forEach(([f, op, v]) => { rows = rows.filter(d => cmp[op]?.(d.data?.[f], v)); });
+      if (order) rows = [...rows].sort((a, b) => { const x = a.data?.[order[0]], y = b.data?.[order[0]]; return (x === undefined) - (y === undefined) || (x > y ? 1 : x < y ? -1 : 0) * (order[1] === "desc" ? -1 : 1); });
+      if (lim) rows = rows.slice(0, lim);
+      const snaps = rows.map(d => docSnap(path + "/" + d.id, { exists: true, data: d.data }));
+      return { docs: snaps, size: snaps.length, empty: !snaps.length, docChanges: () => snaps.map((doc, i) => ({ type: "added", doc, oldIndex: -1, newIndex: i })), metadata: meta, __key: rows };
+    };
+    return {
+      where: (f, op, v) => query(path, [...filters, [f, op, v]], order, lim),
+      orderBy: (f, dir = "asc") => query(path, filters, [f, dir], lim),
+      limit: (n) => query(path, filters, order, n),
+      get: run,
+      onSnapshot: (next, error) => listen(run, next, error),
+    };
+  }
+  function colRef(path) {
+    return Object.assign(query(path), {
+      path,
+      doc: (id) => docRef(path + "/" + (id || newId())),
+      add: async (data) => { const r = docRef(path + "/" + newId()); await r.set(data); return r; },
+    });
+  }
+  const db = { doc: docRef, collection: colRef };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && listeners.size) kick(); });
+
+  /* -------------------------------------------------------------- sample */
+  const asPrompt = (input) => typeof input === "string" ? input : (input || []).map(m => (m.role === "assistant" ? "Assistant : " : "") + m.content).join("\n\n");
+  const tierOf = (o) => (o && o.modelTier) || "default";
+  const sample = async (input, opts = {}) => {
+    const r = await api("/api/sample", { prompt: asPrompt(input), tier: tierOf(opts), json: false }, { signal: opts.signal });
+    opts.onText?.({ text: r.text, delta: r.text });
+    return { text: r.text, truncated: false };
+  };
+  sample.json = async (input, opts = {}) => (await api("/api/sample", { prompt: asPrompt(input), tier: tierOf(opts), json: true }, { signal: opts.signal })).json;
+  sample.limits = async () => ({ images: false });
+
+  /* -------------------------------------------------------------- assets */
+  const assets = {
+    upload: async (blob) => api("/api/assets", blob instanceof Blob ? blob : new Blob([blob])),
+    list: async () => ({ assets: (await api("/api/assets")).assets, usage: {} }),
+    delete: async (id) => { await api("/api/assets/" + encodeURIComponent(id), undefined, { method: "DELETE" }); },
+  };
+
+  /* ----------------------------------------------------------- downloads */
+  const downloads = {
+    save: async ({ filename, data }) => {
+      const blob = data instanceof Blob ? data : new Blob([data], { type: "text/plain;charset=utf-8" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename || "fichier";
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    },
+  };
+
+  /* ------------------------------------------- tts: browser speech synthesis */
+  const LANG = (l) => !l ? null : l === "fr" ? "fr-FR" : l === "en" ? "en-US" : l;
+  function makeTts() {
+    const S = window.speechSynthesis; if (!S || typeof SpeechSynthesisUtterance === "undefined") return null;
+    const hs = []; let state = "idle", current = null, gen = 0;
+    const emit = (s, reason) => { state = s; hs.forEach(h => { try { h(reason ? { state: s, reason } : { state: s }); } catch {} }); };
+    let voices = S.getVoices(); S.addEventListener?.("voiceschanged", () => { voices = S.getVoices(); });
+    const GOOD = /natural|neural|online|premium|enhanced|google/i;
+    function pickVoice(lang) {
+      const pre = (lang || "fr").slice(0, 2).toLowerCase();
+      const L = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith(pre));
+      const exact = L.filter(v => v.lang.toLowerCase() === (lang || "").toLowerCase());
+      return [...exact, ...L].sort((a, b) => GOOD.test(b.name) - GOOD.test(a.name))[0] || null;
+    }
+    // speech is split into sentences: some engines cut long utterances short
+    const chunks = (t) => (t.match(/[^.!?…]+[.!?…]*\s*/g) || [t]).map(x => x.trim()).filter(Boolean);
+    function stopCurrent(reason) { if (current) { const c = current; current = null; c.cancelled = reason; S.cancel(); c.reject(Object.assign(err("stopped"), { reason })); emit("idle", reason); } }
+    return {
+      speak(text, opts = {}) {
+        text = String(Array.isArray(text) ? text.map(l => l.text).join(" ") : text || "").trim();
+        if (!text) return Promise.reject(err("invalid_argument"));
+        if (text.length > 2000) return Promise.reject(err("invalid_argument"));
+        if (window.__shimDictActive?.()) return Promise.reject(err("busy"));
+        stopCurrent("replaced");
+        const my = ++gen;
+        return new Promise((resolve, reject) => {
+          const job = { reject, cancelled: null }; current = job;
+          const lang = LANG(opts.language) || document.documentElement.lang || "fr-FR";
+          const voice = pickVoice(lang); const parts = chunks(text); let i = 0, started = false, t0 = performance.now();
+          emit("starting");
+          const watchdog = setTimeout(() => { if (current === job && !started) { current = null; S.cancel(); emit("idle", "upstream_error"); reject(err("upstream_error")); } }, 6000);
+          const next = () => {
+            if (current !== job || my !== gen) return;
+            if (i >= parts.length) { clearTimeout(watchdog); current = null; emit("idle", "completed"); resolve({ playedMs: Math.round(performance.now() - t0) }); return; }
+            let u;
+            try { u = new SpeechSynthesisUtterance(parts[i++]); u.lang = voice?.lang || lang; u.rate = opts.rate || 1; }
+            catch { clearTimeout(watchdog); current = null; emit("idle", "upstream_error"); reject(err("upstream_error")); return; }
+            try { if (voice) u.voice = voice; } catch { /* keep the language-only choice */ }
+            u.onstart = () => { if (!started) { started = true; emit("speaking"); } };
+            u.onend = () => next();
+            u.onerror = (e) => {
+              if (current !== job) return;
+              clearTimeout(watchdog); current = null;
+              const code = e.error === "not-allowed" ? "no_gesture" : /unavailable/.test(e.error || "") ? "unavailable" : (e.error === "interrupted" || e.error === "canceled") ? "stopped" : "upstream_error";
+              emit("idle", code === "stopped" ? "stopped" : code === "no_gesture" ? "upstream_error" : code);
+              reject(Object.assign(err(code), code === "stopped" ? { reason: "stopped" } : {}));
+            };
+            try { S.speak(u); } catch { clearTimeout(watchdog); current = null; emit("idle", "upstream_error"); reject(err("upstream_error")); }
+          };
+          if (S.speaking || S.pending) S.cancel();
+          setTimeout(next, 30);
+        });
+      },
+      add(text, opts) { return this.speak(text, opts); },
+      async stop() { stopCurrent("stopped"); },
+      async pause() { S.pause(); }, async resume() { S.resume(); },
+      async setRate() {}, active: () => state !== "idle",
+      async voices() { return ["buttery"]; }, async languages() { return ["fr", "en"]; },
+      onState(h) { hs.push(h); if (state !== "idle") h({ state }); return () => { const k = hs.indexOf(h); if (k >= 0) hs.splice(k, 1); }; },
+      onLine() { return () => {}; }, onPosition() { return () => {}; },
+    };
+  }
+
+  /* --------------------------------------- dictation: browser speech recognition */
+  function makeDictation() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
+    const H = { p: [], f: [], s: [] };
+    let state = "idle", rec = null, want = false, lang = null, endReason = null, restarts = [], startWaiters = null, stopWaiters = [];
+    const emit = (s, reason) => { state = s; H.s.forEach(h => { try { h(reason ? { state: s, reason } : { state: s }); } catch {} }); };
+    window.__shimDictActive = () => state !== "idle";
+    const mapErr = (e) => ({ "not-allowed": "not_granted", "service-not-allowed": "not_granted", "audio-capture": "upstream_error", "network": "upstream_error",
+      "language-not-supported": "unavailable", "aborted": "stopped", "bad-grammar": "upstream_error" }[e] || "upstream_error");
+    function finish(reason) {
+      want = false; rec = null;
+      if (startWaiters) { const w = startWaiters; startWaiters = null; w.reject(err(reason === "stopped" || reason === "hidden" || reason === "viewer_stopped" ? "stopped" : reason)); }
+      emit("idle", reason);
+      stopWaiters.splice(0).forEach(r => r());
+    }
+    function open() {
+      const r = new SR(); rec = r;
+      r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+      r.lang = LANG(lang) || navigator.language || "fr-FR";
+      r.onstart = () => { if (rec !== r) return; if (state !== "listening") emit("listening"); if (startWaiters) { const w = startWaiters; startWaiters = null; w.resolve(); } };
+      r.onresult = (e) => {
+        if (rec !== r) return;
+        let interim = "";
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const res = e.results[i], t = (res[0]?.transcript || "").trim();
+          if (!t) continue;
+          if (res.isFinal) { H.p.forEach(h => h({ text: "" })); H.f.forEach(h => h({ text: " " + t })); }
+          else interim += (interim ? " " : "") + t;
+        }
+        if (interim) H.p.forEach(h => h({ text: interim }));
+      };
+      r.onerror = (e) => { if (rec !== r) return; if (e.error === "no-speech") return; /* silence: keep listening */ endReason = mapErr(e.error); if (endReason !== "stopped") want = false; };
+      r.onend = () => {
+        if (rec !== r) return;
+        if (want) {
+          // engines end continuous sessions on their own (silence, ~1 min): restart transparently
+          const now = Date.now(); restarts = restarts.filter(t => now - t < 10000); restarts.push(now);
+          if (restarts.length <= 6) { setTimeout(() => { if (want && rec === r) { try { open(); } catch { finish("upstream_error"); } } }, 120); return; }
+          return finish("upstream_error");
+        }
+        finish(endReason || "stopped");
+      };
+      r.start();
+    }
+    document.addEventListener("visibilitychange", () => { if (document.hidden && state !== "idle") { endReason = "hidden"; want = false; try { rec?.stop(); } catch { finish("hidden"); } } });
+    return {
+      start(opts = {}) {
+        if (state === "listening" || state === "starting") return Promise.resolve();
+        if (state === "finishing") return new Promise(r => stopWaiters.push(r)).then(() => this.start(opts));
+        window.speechSynthesis?.cancel();
+        lang = opts.language || null; want = true; endReason = null; restarts = [];
+        return new Promise((resolve, reject) => {
+          startWaiters = { resolve, reject };
+          emit("starting");
+          try { open(); } catch (e) { finish("upstream_error"); }
+        });
+      },
+      stop() {
+        if (state === "idle") return Promise.resolve();
+        want = false; endReason = "stopped";
+        const p = new Promise(r => stopWaiters.push(r));
+        if (state === "listening") emit("finishing");
+        try { rec ? rec.stop() : finish("stopped"); } catch { finish("stopped"); }
+        setTimeout(() => { if (state !== "idle") { try { rec?.abort(); } catch {} finish("stopped"); } }, 2500); // safety net
+        return p;
+      },
+      active: () => state !== "idle",
+      onPartial(h) { H.p.push(h); return () => {}; },
+      onFinal(h) { H.f.push(h); return () => {}; },
+      onState(h) { H.s.push(h); if (state !== "idle") h({ state }); return () => {}; },
+    };
+  }
+
+  const caps = { db, user, sample, assets, downloads };
+  let tts, dictation;
+  window.claude = {
+    use: async (name) => {
+      if (name === "tts") return tts === undefined ? (tts = makeTts()) : tts;
+      if (name === "dictation") return dictation === undefined ? (dictation = makeDictation()) : dictation;
+      if (name === "user") { await meReady; return user; }
+      return caps[name] || null;
+    },
+  };
+})();

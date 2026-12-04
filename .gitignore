@@ -1,0 +1,32 @@
+# dependencies and generated files
+node_modules/
+vendor/face/
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# candidate data, databases, backups (never in the repository)
+data/
+backups/
+*.sqlite
+*.sqlite-*
+*.7z
+*.eml
+uploads/
+*.mp4
+*.webm
+*.mov
+clips/raw/
+
+# test run outputs
+tests/node_modules/
+tests/*-data/
+tests/*-outbox/
+tests/p2-dl/
+tests/*.png
+
+# local copies
+*(original)*
+restart.txt

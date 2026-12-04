@@ -1,0 +1,164 @@
+MATINE CONSULTING - PLATEFORME DE RECRUTEMENT IA (PFE 2027)
+DÉMARCHE ALTERNATIVE : RECRUTEMENT SANS API PAYANTE
+Note interne - décembre 2026
+===========================================================================
+
+1. CONTEXTE
+---------------------------------------------------------------------------
+La campagne PFE 2027 doit démarrer vite, avec un budget nul, en attendant
+une solution définitive. Deux premières démarches ont été étudiées :
+
+  Démarche 1a - Artefact claude.ai
+    La plateforme tourne dans claude.ai ; l'IA est payée par le quota
+    Claude de la personne qui ouvre la page, donc par le CANDIDAT.
+    -> Chaque candidat doit créer un compte Claude.
+    -> Un compte gratuit s'épuise en cours d'entretien : Lina s'arrête
+       (cause probable des coupures constatées).
+    -> Dictée et voix limitées pour les personnes hors organisation Matine.
+    -> Inéquitable (compte gratuit / payant), barrière à l'entrée,
+       données des candidats hors du cadre Matine (RGPD), image peu
+       professionnelle.
+
+  Démarche 1b - Serveur Matine + API Claude (paiement à l'usage)
+    Lina pose des questions et des relances générées par l'IA en direct ;
+    l'analyse du CV et l'évaluation sont automatiques.
+    -> Meilleure expérience, mais coût par candidat et carte bancaire
+       sur la console Anthropic.
+
+La démarche alternative garde le serveur Matine (1b) mais supprime tout
+appel payant à l'API.
+
+
+2. LA DÉMARCHE ALTERNATIVE (MODE GRATUIT)
+---------------------------------------------------------------------------
+  a) Entretien avec Lina sans IA en direct
+     - Mode ÉCRIT (retenu pour la campagne, réglable par campagne) :
+       l'avatar Lina reste silencieux, chaque question s'affiche à
+       l'écran, le candidat répond par écrit ; les textes collés sont
+       détectés. Pas de micro ni de haut-parleur nécessaires.
+       Le mode ORAL (Lina parle, réponses dictées) reste disponible.
+     - Questions préparées et identiques pour tous (entretien structuré,
+       la forme la plus fiable selon la recherche en recrutement).
+     - Relances calculées localement, sans IA :
+         * réponse courte (< 25 mots) -> « Pouvez-vous développer, avec
+           un exemple concret ? »
+         * réponse en français dans la partie anglaise -> demande de
+           répondre en anglais
+         * une relance maximum par question
+     - Voix (synthèse vocale) et dictée du navigateur : gratuites.
+     - Nombre d'entretiens par jour : non limité par l'IA.
+
+  b) Évaluation via l'abonnement Claude de Matine (copier-coller)
+     - Bouton « Évaluer via claude.ai (gratuit) » sur la fiche candidat.
+     - 2 étapes : analyse du CV, puis évaluation de l'entretien
+       (grille de 9 critères, extraits cités, points de vigilance).
+     - La consigne d'évaluation est anonymisée (nom et école retirés).
+     - Environ 2 minutes par candidat ; plusieurs dizaines par jour selon
+       les limites de l'abonnement.
+     - À faire depuis l'espace Claude de MATINE (Team / Enterprise),
+       jamais depuis un compte personnel.
+
+  c) Signaux d'intégrité (gratuits, dans le navigateur)
+     - Sorties de l'onglet et temps passé hors de la page.
+     - Texte collé dans une réponse écrite (nombre de collages, caractères).
+     - Copie du texte des questions (entretien et test).
+     - Texte apparu sans frappe au clavier (glisser-déposer, extension,
+       remplissage automatique), repéré réponse par réponse.
+     - Caméra (entretien écrit) : détection de PRÉSENCE uniquement, par un
+       modèle open source (MediaPipe) qui tourne dans le navigateur du
+       candidat : secondes sans visage visible, présence de plusieurs
+       visages. Aucune image enregistrée ni envoyée, aucune reconnaissance
+       faciale, aucune déduction (émotion, attitude). Gratuit.
+       Caméra refusée ou absente : l'entretien continue, le recruteur
+       voit « présence non vérifiée ».
+     - Annoncés dans l'écran de consentement ; seuls des compteurs sont
+       gardés, jamais le texte copié.
+     - Ce sont des indices à vérifier, jamais une preuve ni un rejet
+       automatique. Les « détecteurs de texte IA » ne sont PAS utilisés :
+       peu fiables et biaisés contre les non-natifs.
+
+  d) Espace candidat de test, séparé de l'espace recruteur
+     - Menu recruteur > « Espace candidat (test) ».
+     - Chaque ouverture crée un candidat neuf, sans droits recruteur.
+     - En local : http://127.0.0.1:3000/candidat (le recruteur reste sur
+       http://localhost:3000/#admin, les deux sessions sont séparées).
+     - En ligne : ouvrir le lien dans une fenêtre de navigation privée.
+     - Lien direct vers une campagne : /candidat?c=<identifiant>
+
+  e) Hébergement d'urgence gratuit
+     - Le serveur actuel, sans réécriture, sur une machine Oracle Cloud
+       « Always Free » en Europe (Francfort / Paris / Marseille), HTTPS
+       automatique, sauvegarde quotidienne.
+     - Déploiement en une commande depuis le PC (deploy\push.ps1).
+     - Fin de campagne : export des résultats, suppression de la machine.
+
+
+3. COMPARAISON DES COÛTS
+---------------------------------------------------------------------------
+Estimations indicatives (tarifs Anthropic de décembre 2026 ; un entretien
+= ~15 échanges avec Lina + analyse du CV + évaluation finale).
+
+  Option                                 Par candidat   100 cand.   300 cand.
+  -------------------------------------  -------------  ----------  ----------
+  1a Artefact claude.ai                  0 € (Matine)   0 €         0 €
+                                         payé par le quota du candidat
+  1b API - Claude Opus 5.5               ~0,60 $        ~60 $       ~180 $
+  1b API - Claude Sonnet 5.5             ~0,25 $        ~25 $       ~75 $
+  1b API - Claude Haiku 5.5              ~0,03 $        ~3 $        ~9 $
+  ALTERNATIVE (mode gratuit)             0 €            0 €         0 €
+     (abonnement Claude Matine existant, sans surcoût)
+
+  Hébergement                            Par mois
+  -------------------------------------  -----------------------------------
+  PC local + tunnel Cloudflare           0 € (PC allumé en permanence)
+  Oracle Cloud Always Free (retenu)      0 €
+  Vercel Pro + Supabase Pro              ~45 $ (+ 3 à 5 jours de réécriture)
+
+  Coût total de la campagne avec l'alternative : 0 €.
+  Temps humain ajouté : ~2 min d'évaluation par candidat terminé.
+
+
+4. AVANTAGES DE LA DÉMARCHE ALTERNATIVE
+---------------------------------------------------------------------------
+  + Zéro coût variable : le budget ne dépend pas du nombre de candidats.
+  + Aucune carte bancaire ni clé API à gérer.
+  + Aucun compte Claude demandé aux candidats : même parcours pour tous.
+  + Entretiens jamais interrompus par un quota ou une panne de l'IA.
+  + Données chez Matine (serveur en Europe) ; consigne d'évaluation
+    anonymisée.
+  + Évaluation relue par un humain à chaque dossier (décision humaine).
+  + Réversible : ajouter une clé API dans le fichier .env réactive
+    l'IA en direct sans rien changer d'autre.
+
+
+5. LIMITES À CONNAÎTRE
+---------------------------------------------------------------------------
+  - Relances moins fines qu'avec l'IA (règles simples, pas de
+    compréhension du contenu de la réponse).
+  - Évaluation manuelle (~2 min par candidat) au lieu d'automatique.
+  - Volume d'évaluations limité par l'abonnement Claude de Matine.
+  - Hébergement gratuit sans garantie de service : sauvegardes à
+    rapatrier chaque semaine sur un poste Matine.
+  - Un candidat peut toujours lire une réponse préparée sur un autre
+    appareil : l'entretien manager de deuxième tour reste indispensable.
+
+
+6. QUAND PASSER À LA SOLUTION DÉFINITIVE
+---------------------------------------------------------------------------
+  - Plus de ~50 candidats par semaine, ou besoin de relances intelligentes :
+    ajouter une clé API avec Sonnet 5.5 ou Haiku 5.5 pour l'entretien
+    (réglage CLAUDE_MODEL_INTERVIEW) et un plafond de dépense mensuel.
+  - Après la campagne : migration vers une architecture gérée
+    (ex. Supabase + Vercel / Cloudflare), données reprises depuis la base
+    SQLite actuelle.
+
+
+7. ÉTAPES RESTANTES
+---------------------------------------------------------------------------
+  1. Créer le compte Oracle Cloud (adresse Matine, région Europe).
+  2. Créer la machine (Ubuntu 24.04) et ouvrir les ports 80 / 443.
+  3. Choisir l'adresse définitive du site AVANT d'envoyer les invitations.
+  4. Lancer deploy\push.ps1 (guide complet : deploy\DEPLOY.md).
+  5. Tester un parcours complet via l'espace candidat (test), sur
+     téléphone en 4G.
+  6. Mettre à jour le registre RGPD (hébergeur, région, durée, suppression).
