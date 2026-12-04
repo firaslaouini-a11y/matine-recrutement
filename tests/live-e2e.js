@@ -8,7 +8,26 @@ const results = [], notes = [];
 const ok = (n, c, x) => results.push((c ? "PASS " : "FAIL ") + n + (!c && x !== undefined ? "  → " + String(x).slice(0, 400) : ""));
 const note = (t) => notes.push(t);
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+// removes every leftover test candidate (name NAME) through the recruiter API: run before and after the test,
+// so that a crash in the middle never leaves test data on the live site
+async function cleanup() {
+  const H = { "content-type": "application/json", "x-mc": "1" };
+  const lg = await fetch(BASE + "/api/login", { method: "POST", headers: H, body: JSON.stringify({ user: (env.match(/^ADMIN_USER=(.*)$/m) || [])[1]?.trim() || "recruteur", password: PW }) });
+  if (!lg.ok) return 0;
+  const cookie = (lg.headers.get("set-cookie") || "").split(";")[0];
+  const db = (b) => fetch(BASE + "/api/db", { method: "POST", headers: { ...H, cookie }, body: JSON.stringify(b) }).then(r => r.json());
+  let n = 0;
+  for (const ix of (await db({ op: "list", path: "dossiers" })).docs || []) {
+    const d = await db({ op: "get", path: `dossiers/${ix.id}/c/${CAMP}` });
+    if (d.data?.prenom !== NAME) continue;
+    for (const p of [`dossiers/${ix.id}/c/${CAMP}`, `evaluations/${ix.id}__${CAMP}`, `dossiers/${ix.id}`]) await db({ op: "delete", path: p });
+    n++;
+  }
+  await fetch(BASE + "/api/logout", { method: "POST", headers: { ...H, cookie } });
+  return n;
+}
 (async () => {
+  const left = await cleanup(); if (left) note(left + " candidat(s) de test restant(s) d’un essai précédent supprimé(s)");
   const browser = await puppeteer.launch({ executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", headless: "new", protocolTimeout: 120000,
     args: ["--no-sandbox", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
   const errors = [], bad = [];
@@ -20,6 +39,8 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   try {
     // ---------------- candidate (desktop, fake camera)
     const C = await (await browser.createBrowserContext()).newPage(); watch(C, "candidat");
+    // a test browser without on-device speech recognition: the interview is written whatever the campaign mode
+    await C.evaluateOnNewDocument(() => { for (const SR of [window.SpeechRecognition, window.webkitSpeechRecognition]) if (SR) SR.available = async () => "unavailable"; });
     let t = Date.now(); await C.goto(BASE + "/candidat", { waitUntil: "networkidle2", timeout: 90000 });
     note("Chargement page candidat : " + ((Date.now() - t) / 1000).toFixed(1) + " s");
     const weight = await C.evaluate(() => performance.getEntriesByType("resource").reduce((s, r) => s + (r.transferSize || 0), 0) + (performance.getEntriesByType("navigation")[0]?.transferSize || 0));
@@ -78,7 +99,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     await A.evaluate((nm) => [...document.querySelectorAll("#tbody tr")].find(r => r.textContent.includes(nm)).click(), NAME);
     await waitFor(A, () => /Signaux à examiner/.test(document.getElementById("tab-sheet").textContent));
     const sheet = await A.$eval("#tab-sheet", e => e.textContent);
-    ok("signal : entretien écrit", /Entretien écrit \(choix de la campagne\)/.test(sheet));
+    ok("signal : entretien écrit", /Entretien écrit \(choix de la campagne\)|Entretien passé à l’écrit, car/.test(sheet));
     ok("signal : texte collé", /Texte collé 1 fois/.test(sheet));
     ok("signal : texte inséré sans frappe", /sans frappe au clavier 1 fois/.test(sheet));
     ok("signal : question copiée", /question copié 1 fois/.test(sheet));
@@ -115,6 +136,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     await M.click("#k-data"); await M.click("#k-keep"); await M.click("#b-begin"); await waitFor(M, () => !document.getElementById("s-apply").classList.contains("hidden")); await over("formulaire");
     note("Sur mobile, le formulaire n’a pas été envoyé : aucune donnée créée.");
   } catch (e) { results.push("CRASH " + (e.stack || e).toString().slice(0, 600)); }
+  try { const n = await cleanup(); if (n) note(n + " candidat(s) de test supprimé(s) par le nettoyage final"); } catch {}
   ok("aucune erreur JavaScript", errors.length === 0, errors.join(" | "));
   ok("aucune requête en erreur (4xx/5xx)", bad.length === 0, [...new Set(bad)].join(" | "));
   console.log(results.join("\n")); console.log("\n" + results.filter(r => r.startsWith("PASS")).length + "/" + results.length + " passed");
