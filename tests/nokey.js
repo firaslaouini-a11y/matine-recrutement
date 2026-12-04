@@ -75,7 +75,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
     await A.click('.side a[data-tab="cands"]');
     await waitFor(A, () => document.getElementById("tbody").textContent.includes("Amine"), 10000);
-    await A.click("#tbody tr");
+    for (let k = 0; k < 4; k++) { try { await A.click("#tbody tr"); break; } catch { await sleep(300); } }
     ok("recruiter: scripted-mode signal on the sheet", await waitFor(A, () => /mode secours/.test(document.getElementById("tab-sheet").textContent), 8000));
     ok("recruiter: paste signal on the sheet", await waitFor(A, () => /Texte collé 1 fois dans les réponses écrites \(\d+ caractères, 1 réponse concernée/.test(document.getElementById("tab-sheet").textContent), 8000), await A.$eval("#tab-sheet", e => e.textContent.match(/Signaux à examiner.{0,400}/)?.[0]));
     ok("recruiter: question-copy signal on the sheet", /Texte de la question copié 1 fois/.test(await A.$eval("#tab-sheet", e => e.textContent)));

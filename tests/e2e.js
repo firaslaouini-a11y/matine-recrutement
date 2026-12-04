@@ -129,7 +129,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     ok("admin: candidate appears", await waitFor(A, () => document.getElementById("tbody").textContent.includes("Lina"), 8000));
     ok("admin: AI evaluation done + global score", await waitFor(A, () => /\d/.test(document.querySelector("#tbody .gbar b")?.textContent || "") && !document.getElementById("tbody").textContent.includes("partiel"), 15000),
       await A.$eval("#tbody", e => e.textContent.slice(0, 200)));
-    await A.click("#tbody tr");
+    for (let k = 0; k < 4; k++) { try { await A.click("#tbody tr"); break; } catch { await sleep(300); } }
     ok("admin: sheet with recommendation", await waitFor(A, () => /Manager Interview Recommended|Further Review|Not Prioritized/.test(document.getElementById("tab-sheet").textContent)));
     ok("admin: ranked subjects on the sheet", await A.evaluate(() => /Sujets de PFE : 1\. #FIN 02 · Mesure d’impact/.test(document.getElementById("tab-sheet").textContent) && /2\. #STRAT 01/.test(document.getElementById("tab-sheet").textContent)));
     ok("logic test scored with server-side key", await A.evaluate(() => /\d+\/6 bonnes réponses · score \d+\/100/.test(document.getElementById("tab-sheet").textContent)));

@@ -117,7 +117,7 @@ const recv = http.createServer((req, res) => { let b = ""; req.on("data", c => b
     ok("webhook: payload carries the scored candidate", JSON.parse(hooks.find(h => h.h["x-matine-event"] === "candidate.evaluated")?.body || "{}").data?.score?.global === uiScore);
 
     /* ---------- sheet: identity photos, appointment, PDF */
-    await A.click("#tbody tr");
+    for (let k = 0; k < 4; k++) { try { await A.click("#tbody tr"); break; } catch { await sleep(300); } }
     await waitFor(A, () => /Vérification d’identité/.test(document.getElementById("tab-sheet").textContent));
     await A.evaluate(() => document.querySelector("#tab-sheet .photos")?.scrollIntoView());
     const photoOk = await waitFor(A, () => { const im = [...document.querySelectorAll("#tab-sheet .photos img")]; return im.length === 2 && im.every(i => i.complete && i.naturalWidth > 0); });

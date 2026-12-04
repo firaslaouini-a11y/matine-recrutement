@@ -4,7 +4,7 @@
 // The online check (live-e2e.js) is run separately, after a deployment: node live-e2e.js
 const { spawnSync } = require("child_process");
 const path = require("path");
-const SUITES = ["run", "e2e", "phase2", "nokey", "written", "candspace", "account", "lot-a"];
+const SUITES = ["run", "e2e", "phase2", "nokey", "written", "candspace", "account", "lot-a", "lot-b", "lot-c", "lot-d", "lot-e"];
 const pick = process.argv.slice(2);
 const list = (pick.length ? SUITES.filter(s => pick.includes(s)) : SUITES).filter(s => require("fs").existsSync(path.join(__dirname, s + ".js")));
 let bad = 0, total = 0, passed = 0;

@@ -71,7 +71,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
     await A.click('.side a[data-tab="cands"]');
     await waitFor(A, () => document.getElementById("tbody").textContent.includes("Sarra"), 10000);
-    await A.click("#tbody tr");
+    for (let k = 0; k < 4; k++) { try { await A.click("#tbody tr"); break; } catch { await sleep(300); } }
     const sheet = () => A.$eval("#tab-sheet", e => e.textContent);
     ok("sheet: written-interview mention", await waitFor(A, () => /Entretien écrit \(choix de la campagne\)/.test(document.getElementById("tab-sheet").textContent), 8000));
     const sig = async () => ((await sheet()).match(/Signaux à examiner.{0,1500}/)?.[0] || "").replace(/^.{0,400}?Texte collé/, "…Texte collé") + " || camera=" + JSON.stringify(await C.evaluate(() => ({ det: !!FACE?.det, s: FACE?.s, camOk: cam?.ok })).catch(e => "eval: " + e.message));

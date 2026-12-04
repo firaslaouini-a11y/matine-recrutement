@@ -141,7 +141,7 @@ const MIN = 60000;
     /* ---------- recruiter sheet */
     await A.click('.side a[data-tab="cands"]');
     await waitFor(A, () => document.querySelector("#tbody tr"), 8000);
-    await A.click("#tbody tr");
+    for (let k = 0; k < 4; k++) { try { await A.click("#tbody tr"); break; } catch { await sleep(300); } }
     ok("sheet: reason 'temps écoulé' with the refused answer", await waitFor(A, () => /Entretien terminé \(temps écoulé\).*1 réponse arrivée après la limite refusée/.test(document.getElementById("tab-sheet").textContent), 8000),
       await A.evaluate(() => document.getElementById("iv-motif")?.textContent || "(absent)"));
     ok("sheet: test shown as x/6 and score /100", await waitFor(A, () => /\d\/6 bonnes réponses · score \d+\/100/.test(document.getElementById("tab-sheet").textContent), 6000), await A.evaluate(() => (document.getElementById("tab-sheet").textContent.match(/.{0,40}bonnes réponses.{0,60}/) || ["?"])[0]));
