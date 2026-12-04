@@ -1,0 +1,50 @@
+/* Versioned, idempotent database migrations.
+   - Each migration runs once, inside a transaction, and is recorded in schema_migrations (id, applied).
+   - A migration NEVER deletes data: it only adds tables, columns, indexes, or adds fields to documents.
+   - Each one must also be safe to run on a database where its change already exists (idempotent).
+   - Test a new migration on a copy of the production database first:
+       node scripts/migrate.js chemin\vers\copie.sqlite
+   Append new migrations at the end; never edit or reorder one that has already been deployed. */
+
+const hasColumn = (db, table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === col);
+const addColumn = (db, table, col, type) => { if (!hasColumn(db, table, col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`); };
+
+export const MIGRATIONS = [
+  {
+    id: "000-baseline",
+    // the tables of version 1 (all IF NOT EXISTS: a no-op on the production database, which already has them)
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS docs (path TEXT PRIMARY KEY, parent TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS docs_parent ON docs(parent);
+        CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS leases (path TEXT PRIMARY KEY, holder TEXT NOT NULL, expires INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS assets (id TEXT PRIMARY KEY, owner TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, created INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS api_keys (id TEXT PRIMARY KEY, name TEXT NOT NULL, hash TEXT NOT NULL UNIQUE, prefix TEXT NOT NULL, created INTEGER NOT NULL, last_used INTEGER, revoked INTEGER);
+        CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS webhook_log (id TEXT PRIMARY KEY, event TEXT NOT NULL, url TEXT NOT NULL, status TEXT NOT NULL, code INTEGER, attempts INTEGER NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS cand_accounts (email TEXT PRIMARY KEY, uid TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL, created INTEGER NOT NULL, last_login INTEGER);
+      `);
+    },
+  },
+  {
+    id: "001-cand-accounts-verification",
+    // e-mail verification and password reset columns (previously added by ad-hoc ALTER statements)
+    up(db) { for (const [c, t] of [["verified", "INTEGER"], ["vhash", "TEXT"], ["vexp", "INTEGER"], ["rhash", "TEXT"], ["rexp", "INTEGER"]]) addColumn(db, "cand_accounts", c, t); },
+  },
+];
+
+export function migrate(db, { log = () => {}, list = MIGRATIONS } = {}) {
+  db.exec("CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, applied INTEGER NOT NULL)");
+  const done = new Set(db.prepare("SELECT id FROM schema_migrations").all().map(r => r.id));
+  const mark = db.prepare("INSERT INTO schema_migrations(id, applied) VALUES(?, ?)");
+  const applied = [];
+  for (const m of list) {
+    if (done.has(m.id)) continue;
+    db.exec("BEGIN IMMEDIATE");
+    try { m.up(db); mark.run(m.id, Date.now()); db.exec("COMMIT"); }
+    catch (e) { db.exec("ROLLBACK"); throw new Error(`migration ${m.id} échouée : ${e.message}`); }
+    applied.push(m.id); log("migration appliquée : " + m.id);
+  }
+  return applied;
+}

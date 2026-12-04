@@ -1,0 +1,717 @@
+// Matine Consulting · Recrutement IA — self-hosted server.
+// Replaces the claude.ai artifact runtime: document store with access rules, recruiter login,
+// candidate identity, Claude API proxy, video storage. Serves the app page and claude-shim.js.
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import os from "node:os";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { DatabaseSync } from "node:sqlite";
+import { scoreCandidate, RECO, DECISIONS } from "./scoring.js";
+import { migrate } from "./migrations.js";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+if (fs.existsSync(path.join(HERE, ".env"))) process.loadEnvFile(path.join(HERE, ".env"));
+
+const PORT = Number(process.env.PORT) || 3000;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
+const ADMIN_USER = (process.env.ADMIN_USER || "").trim(); // optional recruiter username, checked with the password
+const MODEL = process.env.CLAUDE_MODEL || "claude-opus-5-5";
+const USE_FALLBACKS = process.env.CLAUDE_FALLBACKS !== "off";
+const COOKIE_SECURE = process.env.COOKIE_SECURE !== "false";
+const TRUST_PROXY = process.env.TRUST_PROXY === "true";
+const DATA_DIR = path.resolve(HERE, process.env.DATA_DIR || "data");
+const UPLOADS = path.join(DATA_DIR, "uploads");
+// The page's name contains "·", which some archive tools mangle on the way to a Linux server: find it by pattern if needed.
+const APP_FILE = (() => {
+  const want = "Matine Consulting · Recrutement IA.html";
+  if (fs.existsSync(path.join(HERE, want))) return path.join(HERE, want);
+  const f = fs.readdirSync(HERE).find(n => /^Matine Consulting.*Recrutement IA\.html$/.test(n) && !/original/i.test(n));
+  return path.join(HERE, f || want);
+})();
+const SHIM_FILE = path.join(HERE, "claude-shim.js");
+
+if (ADMIN_PASSWORD.length < 12) { console.error("ADMIN_PASSWORD manquant ou trop court (12 caractères minimum). Voir .env.example."); process.exit(1); }
+if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) console.warn("Attention : ANTHROPIC_API_KEY absent, les fonctions IA renverront une erreur.");
+fs.mkdirSync(UPLOADS, { recursive: true });
+
+/* ------------------------------------------------------------------ storage */
+const db = new DatabaseSync(path.join(DATA_DIR, "recrutement.sqlite"));
+db.exec("PRAGMA journal_mode = WAL;");
+migrate(db, { log: console.log }); // all tables and schema changes: see migrations.js
+const q = {
+  get: db.prepare("SELECT data FROM docs WHERE path = ?"),
+  put: db.prepare("INSERT INTO docs(path, parent, data, updated) VALUES(?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET data = excluded.data, updated = excluded.updated"),
+  del: db.prepare("DELETE FROM docs WHERE path = ?"),
+  list: db.prepare("SELECT path, data FROM docs WHERE parent = ? ORDER BY path"),
+  countPrefix: db.prepare("SELECT COUNT(*) AS n FROM docs WHERE path = ? OR path LIKE ? ESCAPE '\\'"),
+  ownDossiers: db.prepare("SELECT data FROM docs WHERE parent = ?"),
+  sessGet: db.prepare("SELECT expires FROM sessions WHERE token = ?"),
+  sessPut: db.prepare("INSERT INTO sessions(token, expires) VALUES(?, ?)"),
+  sessDel: db.prepare("DELETE FROM sessions WHERE token = ?"),
+  sessGc: db.prepare("DELETE FROM sessions WHERE expires < ?"),
+  leaseGet: db.prepare("SELECT holder, expires FROM leases WHERE path = ?"),
+  leasePut: db.prepare("INSERT INTO leases(path, holder, expires) VALUES(?, ?, ?) ON CONFLICT(path) DO UPDATE SET holder = excluded.holder, expires = excluded.expires"),
+  assetPut: db.prepare("INSERT INTO assets(id, owner, type, size, created) VALUES(?, ?, ?, ?, ?)"),
+  assetGet: db.prepare("SELECT id, owner, type, size, created FROM assets WHERE id = ?"),
+  assetDel: db.prepare("DELETE FROM assets WHERE id = ?"),
+  assetsOf: db.prepare("SELECT id, type, size, created FROM assets WHERE owner = ? ORDER BY created"),
+  assetsAll: db.prepare("SELECT id, type, size, created FROM assets ORDER BY created"),
+  assetCount: db.prepare("SELECT COUNT(*) AS n FROM assets WHERE owner = ?"),
+  allDossiers: db.prepare("SELECT path, data, updated FROM docs WHERE path LIKE 'dossiers/%/c/%' ORDER BY updated DESC"),
+  keyByHash: db.prepare("SELECT id, name FROM api_keys WHERE hash = ? AND revoked IS NULL"),
+  keyTouch: db.prepare("UPDATE api_keys SET last_used = ? WHERE id = ?"),
+  keyPut: db.prepare("INSERT INTO api_keys(id, name, hash, prefix, created) VALUES(?, ?, ?, ?, ?)"),
+  keyList: db.prepare("SELECT id, name, prefix, created, last_used, revoked FROM api_keys ORDER BY created DESC"),
+  keyRevoke: db.prepare("UPDATE api_keys SET revoked = ? WHERE id = ?"),
+  setGet: db.prepare("SELECT v FROM settings WHERE k = ?"),
+  setPut: db.prepare("INSERT INTO settings(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v"),
+  logPut: db.prepare("INSERT INTO webhook_log(id, event, url, status, code, attempts, created, updated) VALUES(?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET status = excluded.status, code = excluded.code, attempts = excluded.attempts, updated = excluded.updated"),
+  logList: db.prepare("SELECT id, event, url, status, code, attempts, created, updated FROM webhook_log ORDER BY created DESC LIMIT 30"),
+  getRow: db.prepare("SELECT data, updated FROM docs WHERE path = ?"),
+  accByEmail: db.prepare("SELECT email, uid, salt, hash FROM cand_accounts WHERE email = ?"),
+  accByUid: db.prepare("SELECT email, uid FROM cand_accounts WHERE uid = ?"),
+  accPut: db.prepare("INSERT INTO cand_accounts(email, uid, salt, hash, created) VALUES(?, ?, ?, ?, ?)"),
+  accPass: db.prepare("UPDATE cand_accounts SET salt = ?, hash = ? WHERE uid = ?"),
+  accLogin: db.prepare("UPDATE cand_accounts SET last_login = ? WHERE uid = ?"),
+  accDel: db.prepare("DELETE FROM cand_accounts WHERE uid = ?"),
+};
+/* candidate accounts: email + password (scrypt, per-account salt) linked to the candidate identity (mc_id),
+   so that a candidate can follow their application and come back from another device */
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+const passHash = (pw, salt) => crypto.scryptSync(String(pw), salt, 32).toString("hex");
+const passOk = (pw, salt, hash) => { const h = Buffer.from(passHash(pw, salt), "hex"), ref = Buffer.from(hash, "hex"); return h.length === ref.length && crypto.timingSafeEqual(h, ref); };
+// e-mail verification and password reset: one-time tokens, only their sha256 is stored
+const qa = {
+  setVerify: db.prepare("UPDATE cand_accounts SET vhash = ?, vexp = ? WHERE uid = ?"),
+  byVerify: db.prepare("SELECT uid, email, vexp FROM cand_accounts WHERE vhash = ?"),
+  verified: db.prepare("UPDATE cand_accounts SET verified = 1, vhash = NULL, vexp = NULL WHERE uid = ?"),
+  setReset: db.prepare("UPDATE cand_accounts SET rhash = ?, rexp = ? WHERE uid = ?"),
+  byReset: db.prepare("SELECT uid, email, rexp FROM cand_accounts WHERE rhash = ?"),
+  resetDone: db.prepare("UPDATE cand_accounts SET salt = ?, hash = ?, rhash = NULL, rexp = NULL, verified = 1 WHERE uid = ?"),
+  state: db.prepare("SELECT email, uid, verified FROM cand_accounts WHERE email = ?"),
+};
+const newToken = () => { const t = crypto.randomBytes(32).toString("base64url"); return [t, sha(t).toString("hex")]; };
+
+/* ---- outgoing e-mail
+   Production (alwaysdata, Linux): the system "sendmail" relays it. Tests: MAIL_OUTBOX=<folder> writes .eml files.
+   Without either, e-mail is off and accounts are activated at once (local use). */
+const SENDMAIL = ["/usr/sbin/sendmail", "/usr/lib/sendmail"].find(f => { try { fs.accessSync(f, fs.constants.X_OK); return true; } catch { return false; } });
+const MAIL_OUTBOX = process.env.MAIL_OUTBOX || "";
+const MAIL_ON = !!(SENDMAIL || MAIL_OUTBOX);
+// alwaysdata relays mail sent as <account>@alwaysdata.net (the address its relay uses for the envelope)
+const MAIL_FROM = process.env.MAIL_FROM || (SENDMAIL ? os.userInfo().username + "@alwaysdata.net" : "noreply@localhost");
+const MAIL_NAME = process.env.MAIL_NAME || "Matine Consulting - Recrutement";
+const PUBLIC_URL = (process.env.PUBLIC_URL || "").replace(/\/+$/, "");
+const publicBase = (req) => PUBLIC_URL || ((TRUST_PROXY && req.headers["x-forwarded-proto"] === "https" ? "https" : "http") + "://" + String(req.headers.host || "localhost"));
+const hdr = (s) => /^[\x20-\x7e]*$/.test(s) ? s : "=?UTF-8?B?" + Buffer.from(s).toString("base64") + "?=";
+function sendMail(to, subject, text) {
+  if (!/^[^\s@<>"]+@[^\s@<>"]+$/.test(to)) return Promise.resolve(false); // no header injection
+  const msg = [`From: ${hdr(MAIL_NAME)} <${MAIL_FROM}>`, `To: <${to}>`, `Subject: ${hdr(subject)}`, `Date: ${new Date().toUTCString()}`,
+    `Message-ID: <${crypto.randomBytes(12).toString("hex")}@${MAIL_FROM.split("@")[1]}>`,
+    ...(process.env.MAIL_REPLY_TO ? [`Reply-To: <${process.env.MAIL_REPLY_TO}>`] : []),
+    "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: 8bit", "", text, ""].join("\r\n");
+  if (MAIL_OUTBOX) { fs.mkdirSync(MAIL_OUTBOX, { recursive: true }); fs.writeFileSync(path.join(MAIL_OUTBOX, Date.now() + "-" + crypto.randomBytes(3).toString("hex") + ".eml"), msg); return Promise.resolve(true); }
+  if (!SENDMAIL) return Promise.resolve(false);
+  return new Promise(resolve => {
+    const p = spawn(SENDMAIL, ["-t", "-i"], { stdio: ["pipe", "ignore", "pipe"] });
+    let err = ""; p.stderr.on("data", d => err += d);
+    p.on("error", () => resolve(false));
+    p.on("close", code => { if (code !== 0) console.error("sendmail:", code, err.slice(0, 300)); resolve(code === 0); });
+    p.stdin.end(msg);
+  });
+}
+async function sendVerify(req, uid, email) {
+  const [t, h] = newToken(); qa.setVerify.run(h, Date.now() + 48 * 3600000, uid);
+  return sendMail(email, "Confirmez votre adresse e-mail - Matine Consulting",
+    `Bonjour,\n\nVous avez créé un compte candidat sur la plateforme de recrutement de Matine Consulting.\nPour l’activer, cliquez sur ce lien (valable 48 heures) :\n\n${publicBase(req)}/api/cand/verify?t=${t}\n\nVous pourrez ensuite suivre votre candidature depuis n’importe quel appareil, dans « Mon espace candidat ».\n\nSi vous n’êtes pas à l’origine de cette demande, ignorez ce message.\n\nL’équipe recrutement de Matine Consulting\n(message automatique, merci de ne pas y répondre)`);
+}
+const getSetting = (k) => { const r = q.setGet.get(k); return r ? JSON.parse(r.v) : null; };
+const docData = (p) => { const r = q.get.get(p); return r ? JSON.parse(r.data) : null; };
+let REV = Date.now(); // bumped on every write; clients poll it to refresh their listeners
+const bump = () => { REV++; };
+
+// The reasoning-test answer key lives server-side only (editors read it through the rules below).
+if (!q.get.get("config/logique")) {
+  const cles = { S1:1,S2:1,S3:1,S4:1,S5:1,S6:0,N1:1,N2:0,N3:1,N4:1,N5:1,N6:0,P1:2,P2:1,P3:0,P4:1,P5:2,P6:1,V1:1,V2:3,V3:1,V4:1,V5:1,V6:1 };
+  q.put.run("config/logique", "config", JSON.stringify({ cles }), Date.now());
+}
+
+/* ------------------------------------------------------------- access rules
+   Same rules as declared for the artifact version:
+   ""                 read admin, write admin
+   campagnes          read everyone, write admin
+   dossiers           read admin, write admin
+   dossiers/{self}    the candidate reads and writes their own subtree */
+const SEG = /^[A-Za-z0-9_\-.~:@+]{1,200}$/;
+function checkPath(p, wantDoc) {
+  if (typeof p !== "string" || p.length > 1000) return false;
+  const s = p.split("/");
+  if (s.length > 16 || s.some(x => !SEG.test(x) || x === "." || x === "..")) return false;
+  return wantDoc ? s.length % 2 === 0 : s.length % 2 === 1;
+}
+const isOwn = (s, who) => !!who.id && s[0] === "dossiers" && s[1] === who.id;
+function canRead(p, who) { if (who.admin) return true; const s = p.split("/"); return s[0] === "campagnes" || isOwn(s, who); }
+function canWrite(p, who) { if (who.admin) return true; return isOwn(p.split("/"), who); }
+
+/* ------------------------------------------------------------------ helpers */
+const MAX_DOC = 256 * 1024;
+const json = (res, code, obj, headers = {}) => { const b = JSON.stringify(obj); res.writeHead(code, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers }); res.end(b); };
+const fail = (res, code, err) => json(res, code, { error: { code: err } });
+function readBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = []; let n = 0;
+    req.on("data", c => { n += c.length; if (n > limit) { reject(Object.assign(new Error("too large"), { status: 413 })); req.destroy(); } else chunks.push(c); });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+async function readJson(req, limit) { const b = await readBody(req, limit); try { return JSON.parse(b.toString("utf8") || "{}"); } catch { throw Object.assign(new Error("bad json"), { status: 400 }); } }
+function cookies(req) { const out = {}; (req.headers.cookie || "").split(";").forEach(c => { const i = c.indexOf("="); if (i > 0) out[c.slice(0, i).trim()] = decodeURIComponent(c.slice(i + 1).trim()); }); return out; }
+function setCookie(name, value, maxAgeSec) {
+  return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}` + (COOKIE_SECURE ? "; Secure" : "");
+}
+// behind a proxy, the LAST X-Forwarded-For entry is the one the proxy added; earlier ones can be forged by the client
+const ipOf = (req) => (TRUST_PROXY && String(req.headers["x-forwarded-for"] || "").split(",").pop().trim()) || req.socket.remoteAddress || "?";
+const ID_RE = /^[a-f0-9]{32}$/;
+function whoOf(req) {
+  const c = cookies(req);
+  const id = ID_RE.test(c.mc_id || "") ? c.mc_id : null;
+  let admin = false;
+  if (c.mc_admin) { const r = q.sessGet.get(c.mc_admin); admin = !!r && r.expires > Date.now(); }
+  return { id, admin };
+}
+// small in-memory rate limiter: key -> timestamps
+const hits = new Map();
+function limited(key, max, windowMs) {
+  const now = Date.now(), arr = (hits.get(key) || []).filter(t => now - t < windowMs);
+  if (arr.length >= max) { hits.set(key, arr); return true; }
+  arr.push(now); hits.set(key, arr); return false;
+}
+setInterval(() => { const now = Date.now(); for (const [k, v] of hits) if (!v.some(t => now - t < 86400000)) hits.delete(k); q.sessGc.run(now); }, 3600000).unref();
+const isPlainObject = (v) => v && typeof v === "object" && !Array.isArray(v);
+// "__proto__", "constructor", "prototype" are never merged: JSON.parse makes "__proto__" an own key, and merging it
+// would modify Object.prototype for the whole process (prototype pollution by any candidate)
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+function merge(a, b) { for (const k of Object.keys(b)) { if (UNSAFE_KEYS.has(k)) continue; const v = b[k]; if (isPlainObject(v) && Object.hasOwn(a, k) && isPlainObject(a[k])) merge(a[k], v); else a[k] = v; } return a; }
+const sha = (s) => crypto.createHash("sha256").update(s).digest();
+
+/* --------------------------------------------------------------------- db api */
+function dbOp(body, who) {
+  const { op, path: p } = body;
+  if (op === "list") {
+    if (!checkPath(p, false)) return [400, "invalid_argument"];
+    const docs = q.list.all(p).filter(r => canRead(r.path, who)).map(r => ({ id: r.path.split("/").pop(), data: JSON.parse(r.data) }));
+    return [200, { docs }];
+  }
+  if (!checkPath(p, true)) return [400, "invalid_argument"];
+  const parent = p.split("/").slice(0, -1).join("/");
+  if (op === "get") {
+    if (!canRead(p, who)) return [200, { exists: false }];
+    const r = q.get.get(p); return [200, r ? { exists: true, data: JSON.parse(r.data) } : { exists: false }];
+  }
+  if (!canWrite(p, who)) return [403, "invalid_argument"];
+  if (op === "delete") {
+    q.del.run(p); bump();
+    // the recruiter deletes a candidate's whole dossier (its index document): the candidate account goes with it (RGPD)
+    const m = /^dossiers\/([a-f0-9]{32})$/.exec(p); if (m && who.admin) q.accDel.run(m[1]);
+    return [200, { ok: true }];
+  }
+  if (op === "acquire") {
+    const now = Date.now(), ttl = Math.min(600000, Math.max(1000, Number(body.ttlMs) || 30000)), holder = String(body.holder || "").slice(0, 100);
+    const l = q.leaseGet.get(p);
+    if (l && l.expires > now && l.holder !== holder) return [200, { acquired: false, expiresAt: new Date(l.expires).toISOString() }];
+    q.leasePut.run(p, holder, now + ttl); return [200, { acquired: true, holder, expiresAt: new Date(now + ttl).toISOString() }];
+  }
+  if (op !== "set" && op !== "update") return [400, "invalid_argument"];
+  if (!isPlainObject(body.data)) return [400, "invalid_argument"];
+  const cur = q.get.get(p);
+  const prev = cur ? JSON.parse(cur.data) : null;
+  let data;
+  if (op === "update") { if (!cur) return [400, "invalid_argument"]; data = merge(JSON.parse(cur.data), body.data); }
+  else data = body.data;
+  const text = JSON.stringify(data);
+  if (text.length > MAX_DOC) return [400, "invalid_argument"];
+  if (!who.admin && !rdvChangeAllowed(prev, data)) return [400, "invalid_argument"];
+  if (!cur && !who.admin) { // a candidate may hold at most 20 documents
+    const base = "dossiers/" + who.id;
+    if (q.countPrefix.get(base, base.replace(/[\\%_]/g, "\\$&") + "/%").n >= 20) return [400, "quota_exceeded"];
+  }
+  q.put.run(p, parent, text, Date.now()); bump();
+  detectEvents(p, prev, data);
+  return [200, { ok: true }];
+}
+
+/* A candidate may only pick one of the slots the recruiter proposed: nothing else in the appointment can change. */
+function rdvChangeAllowed(prev, next) {
+  const a = prev?.rdv ?? null, b = next?.rdv ?? null;
+  if (JSON.stringify(a) === JSON.stringify(b)) return true;
+  if (!a || !b || a.statut !== "propose" || b.statut !== "confirme") return false;
+  const free = new Set(["choisi", "statut", "confirmeAt"]);
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) if (!free.has(k) && JSON.stringify(a[k]) !== JSON.stringify(b[k])) return false;
+  return Array.isArray(a.creneaux) && a.creneaux.includes(b.choisi);
+}
+
+/* ------------------------------------------------------------ candidate view (API + webhooks) */
+function identityStatus(d) {
+  if (d.consentement?.photo === undefined) return { status: "not_applicable" };
+  if (!d.consentement.photo) return { status: "declined" };
+  const n = (d.identite?.photos || []).length;
+  return { status: n ? "photos_to_compare" : d.identite?.cameraIndisponible ? "camera_unavailable" : "pending", photos: n };
+}
+function candidateView(key, opts = {}) {
+  const [uid, campId] = String(key).split("__");
+  if (!uid || !campId || !checkPath(`dossiers/${uid}/c/${campId}`, true)) return null;
+  const d = docData(`dossiers/${uid}/c/${campId}`); if (!d) return null;
+  const ev = docData("evaluations/" + key) || {};
+  const camp = docData("campagnes/" + campId);
+  const cles = docData("config/logique")?.cles || null;
+  const sc = scoreCandidate(d, ev, camp, cles);
+  const out = {
+    id: key,
+    campaign: { id: campId, title: camp?.titre || d.campagne || "" },
+    first_name: d.prenom || "", last_name: d.nom || "", email: d.email || "", phone: d.tel || "",
+    school: d.ecole || "", degree_level: d.niveau || "", specialty: d.specialite || "", subjects: Array.isArray(d.sujets) ? d.sujets : [], source: d.source || "",
+    status: d.statut || null, created_at: d.createdAt || null, applied_at: d.candidatureAt || null, completed_at: d.termineAt || null,
+    score: { global: sc.score, complete: sc.complete, missing: sc.missing, components: sc.components },
+    recommendation: { code: sc.reco, label: RECO[sc.reco] },
+    decision: { status: ev.decision?.statut || "En attente", comment: ev.decision?.commentaire || "", updated_at: ev.decision?.at || null },
+    manager_interview: d.rdv ? { status: d.rdv.statut, slot: d.rdv.choisi || null, proposed: d.rdv.creneaux || [], duration_min: d.rdv.duree || null, mode: d.rdv.mode || "", location: d.rdv.lieu || "" } : null,
+    identity_check: identityStatus(d),
+    integrity: d.integrite || {},
+  };
+  if (ev.eval) out.evaluation = {
+    summary: ev.eval.synthese, strengths: ev.eval.forts, watch_points: ev.eval.vigilance, gaps: ev.eval.lacunes,
+    argument: ev.eval.argumentaire, manager_questions: ev.eval.questions_manager,
+    criteria: (ev.eval.criteres || []).map(c => ({ id: c.id, score: c.note, justification: c.justification })),
+  };
+  if (opts.transcript) out.transcript = (d.transcript || []).map(m => ({ speaker: m.who === "ai" ? "lina" : "candidate", part: m.part, text: m.text, typed: !!m.typed }));
+  return out;
+}
+
+/* ---------------------------------------------------------------- webhooks
+   Signed POST: header X-Matine-Signature = "sha256=" + HMAC-SHA256(secret, timestamp + "." + body),
+   X-Matine-Timestamp = unix seconds (reject old ones to stop replays). Retries after 30 s and 5 min. */
+const WEBHOOK_EVENTS = ["candidate.completed", "candidate.evaluated", "candidate.decision", "interview.scheduled"];
+const RETRY_DELAYS = [30000, 300000];
+function validWebhookUrl(u) {
+  try { const x = new URL(u); return x.protocol === "https:" || (process.env.WEBHOOK_ALLOW_HTTP === "true" && x.protocol === "http:"); } catch { return false; }
+}
+function detectEvents(p, prev, next) {
+  const s = p.split("/");
+  if (s[0] === "dossiers" && s[2] === "c" && s.length === 4) {
+    const key = s[1] + "__" + s[3];
+    if (next.statut === "termine" && prev?.statut !== "termine") emit("candidate.completed", key);
+    if (next.rdv?.statut === "confirme" && prev?.rdv?.statut !== "confirme") emit("interview.scheduled", key);
+  }
+  if (s[0] === "evaluations" && s.length === 2) {
+    if (next.eval?.at && next.eval.at !== prev?.eval?.at) emit("candidate.evaluated", s[1]);
+    if (next.decision?.statut && next.decision.statut !== (prev?.decision?.statut || "En attente")) emit("candidate.decision", s[1]);
+  }
+}
+function emit(event, key, force) {
+  const wh = getSetting("webhook");
+  if (!wh?.url || !(force || (wh.active && (wh.events || []).includes(event)))) return false;
+  const data = key ? candidateView(key) : { message: "Test de webhook Matine Recrutement IA" };
+  if (!data) return false;
+  const id = crypto.randomUUID();
+  deliver({ id, event, url: wh.url, secret: wh.secret || "", body: JSON.stringify({ id, event, created_at: new Date().toISOString(), data }), attempt: 1, created: Date.now() });
+  return true;
+}
+async function deliver(job) {
+  const ts = String(Math.floor(Date.now() / 1000));
+  const sig = crypto.createHmac("sha256", job.secret).update(ts + "." + job.body).digest("hex");
+  let code = null, ok = false;
+  try {
+    const r = await fetch(job.url, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(10000), body: job.body,
+      headers: { "content-type": "application/json", "user-agent": "Matine-Recrutement-Webhook/1.0", "x-matine-event": job.event, "x-matine-delivery": job.id, "x-matine-timestamp": ts, "x-matine-signature": "sha256=" + sig } });
+    code = r.status; ok = r.status >= 200 && r.status < 300;
+  } catch {}
+  const last = job.attempt > RETRY_DELAYS.length;
+  q.logPut.run(job.id, job.event, job.url, ok ? "delivered" : last ? "failed" : "retrying", code, job.attempt, job.created, Date.now());
+  if (!ok && !last) setTimeout(() => deliver({ ...job, attempt: job.attempt + 1 }), RETRY_DELAYS[job.attempt - 1]);
+}
+
+/* -------------------------------------------------------------- REST API v1
+   Authorization: Bearer mk_<40 hex>. Keys are created in the recruiter space (tab Intégrations) and stored hashed. */
+const KEY_RE = /^Bearer\s+(mk_[a-f0-9]{40})$/;
+function apiV1(req, res, url, body) {
+  const m = KEY_RE.exec(String(req.headers.authorization || ""));
+  const k = m ? q.keyByHash.get(sha(m[1]).toString("hex")) : null;
+  if (!k) return fail(res, 401, "unauthorized");
+  if (limited("api:" + k.id, 120, 60000)) return fail(res, 429, "rate_limited");
+  q.keyTouch.run(Date.now(), k.id);
+  const p = url.pathname, sp = url.searchParams;
+  if (req.method === "GET" && p === "/api/v1/campaigns") {
+    const camps = q.list.all("campagnes").map(r => { const c = JSON.parse(r.data); return { id: r.path.split("/")[1], title: c.titre, description: c.description || "", active: c.active !== false, visibility: c.visibilite || "publique", specialties: c.specialites || [], weights: c.poids || null, thresholds: c.seuils || null, created_at: c.createdAt || null, demo: !!c.demo }; });
+    return json(res, 200, { data: camps });
+  }
+  if (req.method === "GET" && p === "/api/v1/candidates") {
+    const since = sp.get("updated_since") ? Date.parse(sp.get("updated_since")) : null;
+    const limit = Math.min(500, Math.max(1, Number(sp.get("limit")) || 100));
+    const out = [];
+    for (const r of q.allDossiers.all()) {
+      const s = r.path.split("/"), key = s[1] + "__" + s[3];
+      const evRow = q.getRow.get("evaluations/" + key);
+      if (since && Math.max(r.updated, evRow?.updated || 0) < since) continue;
+      const v = candidateView(key); if (!v) continue;
+      if (sp.get("campaign") && v.campaign.id !== sp.get("campaign")) continue;
+      if (sp.get("status") && v.status !== sp.get("status")) continue;
+      if (sp.get("recommendation") && v.recommendation.code !== sp.get("recommendation")) continue;
+      out.push(v); if (out.length >= limit) break;
+    }
+    return json(res, 200, { data: out, count: out.length });
+  }
+  const one = /^\/api\/v1\/candidates\/([A-Za-z0-9_\-.~:@+]+)(\/decision)?$/.exec(p);
+  if (one && req.method === "GET" && !one[2]) {
+    const v = candidateView(one[1], { transcript: sp.get("include") === "transcript" });
+    return v ? json(res, 200, { data: v }) : fail(res, 404, "not_found");
+  }
+  if (one && one[2] && (req.method === "PATCH" || req.method === "POST")) {
+    if (!candidateView(one[1])) return fail(res, 404, "not_found");
+    if (!DECISIONS.includes(body?.status)) return json(res, 400, { error: { code: "invalid_argument", allowed: DECISIONS } });
+    const path = "evaluations/" + one[1], prev = docData(path);
+    const next = { ...(prev || { createdAt: new Date().toISOString() }) };
+    next.decision = { ...(prev?.decision || {}), statut: body.status, at: new Date().toISOString(), source: "api:" + k.name };
+    if (typeof body.comment === "string") next.decision.commentaire = body.comment.slice(0, 5000);
+    q.put.run(path, "evaluations", JSON.stringify(next), Date.now()); bump();
+    detectEvents(path, prev, next);
+    return json(res, 200, { data: candidateView(one[1]) });
+  }
+  return fail(res, 404, "not_found");
+}
+
+/* ---------------------------------------------------------------- claude api */
+const HAS_KEY = !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+// short per-request timeout + one SDK retry: the page retries too, then falls back to scripted questions
+// The SDK (about 19 MB) is an optional dependency: it is only installed, and only loaded, when a key is configured.
+let Anthropic = null;
+if (HAS_KEY) {
+  try { Anthropic = (await import("@anthropic-ai/sdk")).default; }
+  catch { console.error("Clé API présente mais le SDK @anthropic-ai/sdk n'est pas installé : lancez npm ci (sans --omit=optional). Mode gratuit en attendant."); }
+}
+const anthropic = Anthropic ? new Anthropic({ timeout: 40000, maxRetries: 1 }) : null;
+const MODEL_INTERVIEW = process.env.CLAUDE_MODEL_INTERVIEW || MODEL; // optional faster model for Lina's turns
+const EFFORT = { quick: "low", default: "medium", complex: "high" };
+const LINA_PREFIX = "Tu es Lina, intervieweuse IA de Matine Consulting";
+// A candidate may only drive the interview (Lina's turns), only while their interview is open, and within limits.
+function candidateMayAsk(who, prompt) {
+  if (!who.id || !prompt.startsWith(LINA_PREFIX) || prompt.length > 60000) return false;
+  return q.ownDossiers.all("dossiers/" + who.id + "/c").some(r => JSON.parse(r.data).statut === "presel");
+}
+function parseJsonText(t) {
+  const s = t.indexOf("{"), e = t.lastIndexOf("}");
+  if (s < 0 || e <= s) return undefined;
+  try { return JSON.parse(t.slice(s, e + 1)); } catch { return undefined; }
+}
+async function sampleOp(body, who) {
+  const prompt = typeof body.prompt === "string" ? body.prompt : "";
+  if (!prompt || prompt.length > 300000) return [400, "invalid_argument"];
+  if (!anthropic) return [503, "not_configured"]; // no API key: say so instead of a vague network error
+  if (!who.admin) {
+    if (!candidateMayAsk(who, prompt)) return [403, "not_granted"];
+    if (limited("sample:" + who.id, 45, 30 * 60000) || limited("sampleday:" + who.id, 150, 86400000)) return [429, "rate_limited"];
+  }
+  const tier = EFFORT[body.tier] ? body.tier : "default";
+  const params = {
+    model: tier === "quick" ? MODEL_INTERVIEW : MODEL,
+    max_tokens: tier === "quick" ? 4000 : 16000,
+    output_config: { effort: EFFORT[tier] },
+    messages: [{ role: "user", content: prompt }],
+  };
+  if (body.json) params.system = "Réponds uniquement avec un objet JSON valide, sans aucun texte avant ou après et sans bloc de code.";
+  let resp;
+  try {
+    resp = USE_FALLBACKS
+      ? await anthropic.beta.messages.create({ ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" })
+      : await anthropic.messages.create(params);
+  } catch (e) {
+    if (e instanceof Anthropic.RateLimitError) return [429, "rate_limited"];
+    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) { console.error("Claude API : clé invalide ou sans droits."); return [503, "unavailable"]; }
+    if (e instanceof Anthropic.BadRequestError) { console.error("Claude API 400 :", e.message); return [502, "unavailable"]; }
+    if (e instanceof Anthropic.APIError) { console.error("Claude API", e.status, e.message); return [502, "unavailable"]; }
+    console.error("Claude API :", e?.message); return [502, "unavailable"];
+  }
+  if (resp.stop_reason === "refusal") return [422, "refusal"];
+  const text = resp.content.filter(b => b.type === "text").map(b => b.text).join("").trim();
+  if (!text) return [502, "empty"];
+  if (!body.json) return [200, { text }];
+  const value = parseJsonText(text);
+  if (value === undefined) return [502, "invalid_json"];
+  return [200, { text, json: value }];
+}
+
+/* ------------------------------------------------------------------- assets */
+const MAX_ASSET = 20 * 1024 * 1024;
+const MEDIA = /^(video|audio)\/[a-z0-9.+-]+$/;
+const IMAGE = /^image\/(jpeg|png|webp)$/; // identity-check photos (no SVG: it could carry scripts)
+const MAX_IMAGE = 5 * 1024 * 1024;
+function sendBlob(req, res, a) {
+  const file = path.join(UPLOADS, a.id);
+  if (!fs.existsSync(file)) return fail(res, 404, "not_found");
+  const size = fs.statSync(file).size, range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");
+  const base = { "content-type": a.type, "accept-ranges": "bytes", "cache-control": "private, max-age=3600", "x-content-type-options": "nosniff" };
+  if (range) {
+    let start = range[1] === "" ? size - Number(range[2]) : Number(range[1]);
+    let end = range[1] === "" || range[2] === "" ? size - 1 : Math.min(Number(range[2]), size - 1);
+    if (!(start >= 0 && start <= end)) { res.writeHead(416, { "content-range": `bytes */${size}` }); return res.end(); }
+    res.writeHead(206, { ...base, "content-range": `bytes ${start}-${end}/${size}`, "content-length": end - start + 1 });
+    return fs.createReadStream(file, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { ...base, "content-length": size });
+  fs.createReadStream(file).pipe(res);
+}
+
+/* ------------------------------------------------------------------- server */
+const SEC_HEADERS = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "same-origin",
+  "permissions-policy": "microphone=(self), camera=(self), geolocation=()",
+  "x-frame-options": "SAMEORIGIN",
+};
+// face-presence detector files, copied into vendor/face by scripts/vendor-face.cjs (MediaPipe itself is a dev dependency)
+const MP = path.join(HERE, "vendor", "face");
+const VENDOR = {
+  "vision_bundle.mjs": [path.join(MP, "vision_bundle.mjs"), "text/javascript; charset=utf-8"],
+  "wasm/vision_wasm_internal.js": [path.join(MP, "wasm", "vision_wasm_internal.js"), "text/javascript; charset=utf-8"],
+  "wasm/vision_wasm_internal.wasm": [path.join(MP, "wasm", "vision_wasm_internal.wasm"), "application/wasm"],
+  "face.tflite": [path.join(HERE, "vendor", "blaze_face_short_range.tflite"), "application/octet-stream"]
+};
+function serveFile(res, file, type) {
+  try { const b = fs.readFileSync(file); res.writeHead(200, { "content-type": type, "cache-control": "no-cache", ...SEC_HEADERS }); res.end(b); }
+  catch { res.writeHead(500); res.end("Fichier introuvable : " + path.basename(file)); }
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, "http://x"); const p = url.pathname;
+  try {
+    if (req.method === "GET" && (p === "/" || p === "/index.html")) return serveFile(res, APP_FILE, "text/html; charset=utf-8");
+    if (req.method === "GET" && p === "/claude-shim.js") return serveFile(res, SHIM_FILE, "text/javascript; charset=utf-8");
+    if (req.method === "GET" && p === "/healthz") return json(res, 200, { ok: true });
+    /* face-presence detection (MediaPipe, open source) served from here: the candidate's browser never calls a third party */
+    if (req.method === "GET" && p.startsWith("/vendor/face/")) {
+      const f = VENDOR[p.slice(13)];
+      if (!f) { res.writeHead(404, SEC_HEADERS); return res.end("Not found"); }
+      try { const b = fs.readFileSync(f[0]); res.writeHead(200, { "content-type": f[1], "cache-control": "public, max-age=86400", ...SEC_HEADERS }); return res.end(b); }
+      catch { res.writeHead(404, SEC_HEADERS); return res.end("Not found"); }
+    }
+    /* Candidate space: every visit starts as a brand-new candidate (new identity), then lands on the offers
+       or on one campaign. The recruiter session of the same browser is kept: closing it silently blinded
+       the recruiter tab left open next to it. */
+    if (req.method === "GET" && p === "/candidat") {
+      const camp = /^[A-Za-z0-9_-]{1,64}$/.test(url.searchParams.get("c") || "") ? url.searchParams.get("c") : "";
+      // "/?candidat": an address no browser has cached (some kept the host's placeholder page cached for "/")
+      res.writeHead(302, { location: "/?candidat" + (camp ? "#c-" + camp : "#postuler"), "cache-control": "no-store", ...SEC_HEADERS,
+        "set-cookie": setCookie("mc_id", "", 0) });
+      return res.end();
+    }
+    if (req.method === "GET" && p === "/api/ai-status") return json(res, 200, { configured: !!anthropic });
+
+    if (p.startsWith("/_blob/")) {
+      const who = whoOf(req), a = q.assetGet.get(p.slice(7));
+      if (!a || !(who.admin || a.owner === who.id)) return fail(res, 404, "not_found");
+      return sendBlob(req, res, a);
+    }
+    if (!p.startsWith("/api/")) { res.writeHead(404, SEC_HEADERS); return res.end("Not found"); }
+    // REST API for ATS / HR tools: bearer key only (cookies are never accepted there, so no CSRF exposure)
+    if (p.startsWith("/api/v1/")) {
+      const body = req.method === "GET" ? null : await readJson(req, 64 * 1024);
+      return apiV1(req, res, url, body);
+    }
+    // CSRF guard: every state-changing call must carry a custom header (forces a CORS preflight cross-site)
+    if (req.method !== "GET" && req.headers["x-mc"] !== "1") return fail(res, 403, "not_granted");
+    const who = whoOf(req);
+
+    /* recruiter-only integration settings */
+    if (p.startsWith("/api/admin/")) {
+      if (!who.admin) return fail(res, 401, "not_granted");
+      if (p === "/api/admin/keys" && req.method === "GET") return json(res, 200, { keys: q.keyList.all() });
+      if (p === "/api/admin/keys" && req.method === "POST") {
+        const { name } = await readJson(req, 4096);
+        const label = String(name || "").trim().slice(0, 60);
+        if (!label) return fail(res, 400, "invalid_argument");
+        const key = "mk_" + crypto.randomBytes(20).toString("hex"), id = crypto.randomBytes(8).toString("hex");
+        q.keyPut.run(id, label, sha(key).toString("hex"), key.slice(0, 7) + "…" + key.slice(-4), Date.now());
+        return json(res, 200, { id, name: label, key }); // shown once, never stored in clear
+      }
+      const del = /^\/api\/admin\/keys\/([a-f0-9]{16})$/.exec(p);
+      if (del && req.method === "DELETE") { q.keyRevoke.run(Date.now(), del[1]); return json(res, 200, { ok: true }); }
+      if (p === "/api/admin/webhook" && req.method === "GET") {
+        const wh = getSetting("webhook") || {};
+        return json(res, 200, { url: wh.url || "", events: wh.events || [], active: !!wh.active, hasSecret: !!wh.secret, allEvents: WEBHOOK_EVENTS });
+      }
+      if (p === "/api/admin/webhook" && req.method === "PUT") {
+        const b = await readJson(req, 8192), cur = getSetting("webhook") || {};
+        const urlv = String(b.url || "").trim();
+        if (urlv && !validWebhookUrl(urlv)) return json(res, 400, { error: { code: "invalid_argument", message: "URL HTTPS requise" } });
+        const next = { url: urlv, events: (Array.isArray(b.events) ? b.events : []).filter(e => WEBHOOK_EVENTS.includes(e)), active: !!b.active && !!urlv, secret: cur.secret };
+        let secret = null;
+        if (!next.secret || b.regenerateSecret) secret = next.secret = "whsec_" + crypto.randomBytes(24).toString("hex");
+        q.setPut.run("webhook", JSON.stringify(next));
+        return json(res, 200, { ok: true, secret }); // a new secret is shown once
+      }
+      if (p === "/api/admin/webhook/test" && req.method === "POST") return json(res, emit("ping", null, true) ? 200 : 400, { ok: true });
+      if (p === "/api/admin/webhook/log" && req.method === "GET") return json(res, 200, { deliveries: q.logList.all() });
+      // candidate account of a dossier, and password reset (no e-mail is sent: the recruiter passes it on)
+      const ra = /^\/api\/admin\/cand-account\/([a-f0-9]{32})(\/reset)?$/.exec(p);
+      if (ra) {
+        const a = q.accByUid.get(ra[1]);
+        if (!ra[2] && req.method === "GET") return json(res, 200, { email: a?.email || null });
+        if (ra[2] && req.method === "POST") {
+          if (!a) return fail(res, 404, "not_found");
+          const pw = crypto.randomBytes(9).toString("base64url"), salt = crypto.randomBytes(16).toString("hex");
+          q.accPass.run(salt, passHash(pw, salt), ra[1]); qa.verified.run(ra[1]); // the recruiter vouches for the address
+          return json(res, 200, { email: a.email, password: pw }); // shown once to the recruiter
+        }
+      }
+      return fail(res, 404, "not_found");
+    }
+
+    if (p === "/api/me" && req.method === "GET") {
+      if (who.id) return json(res, 200, { id: who.id, admin: who.admin });
+      // generous: a whole campus or company can share one public IP address
+      if (limited("newid:" + ipOf(req), 400, 3600000)) return fail(res, 429, "rate_limited");
+      const id = crypto.randomBytes(16).toString("hex");
+      return json(res, 200, { id, admin: who.admin }, { "set-cookie": setCookie("mc_id", id, 180 * 86400) });
+    }
+    /* ---- candidate accounts */
+    if (p === "/api/cand/me" && req.method === "GET") {
+      const a = who.id ? q.accByUid.get(who.id) : null, st = a ? qa.state.get(a.email) : null;
+      return json(res, 200, { id: who.id, email: a?.email || null, verified: a ? (!!st?.verified || !MAIL_ON) : null, mail: MAIL_ON });
+    }
+    // link from the confirmation e-mail: activates the account and logs this browser in
+    if (p === "/api/cand/verify" && req.method === "GET") {
+      const a = qa.byVerify.get(sha(String(url.searchParams.get("t") || "")).toString("hex"));
+      if (!a || a.vexp < Date.now()) { res.writeHead(302, { location: "/?lien-expire#espace", "cache-control": "no-store", ...SEC_HEADERS }); return res.end(); }
+      qa.verified.run(a.uid); q.accLogin.run(Date.now(), a.uid);
+      res.writeHead(302, { location: "/?compte-active#espace", "cache-control": "no-store", ...SEC_HEADERS, "set-cookie": setCookie("mc_id", a.uid, 180 * 86400) });
+      return res.end();
+    }
+    // the replies below never say whether an address has an account (no account enumeration)
+    if (p === "/api/cand/resend" && req.method === "POST") {
+      const b = await readJson(req, 4096), email = String(b.email || "").trim().toLowerCase();
+      if (limited("cmail:" + ipOf(req), 10, 3600000) || limited("cmail:" + email, 3, 3600000)) return fail(res, 429, "rate_limited");
+      const a = qa.state.get(email);
+      if (a && !a.verified && MAIL_ON) await sendVerify(req, a.uid, a.email);
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/api/cand/forgot" && req.method === "POST") {
+      const b = await readJson(req, 4096), email = String(b.email || "").trim().toLowerCase();
+      if (limited("cmail:" + ipOf(req), 10, 3600000) || limited("cmail:" + email, 3, 3600000)) return fail(res, 429, "rate_limited");
+      const a = qa.state.get(email);
+      if (a && MAIL_ON) {
+        const [t, h] = newToken(); qa.setReset.run(h, Date.now() + 2 * 3600000, a.uid);
+        await sendMail(a.email, "Réinitialisation de votre mot de passe - Matine Consulting",
+          `Bonjour,\n\nPour choisir un nouveau mot de passe pour votre compte candidat Matine Consulting, cliquez sur ce lien (valable 2 heures) :\n\n${publicBase(req)}/?nouveau-mdp=${t}#espace\n\nSi vous n’avez rien demandé, ignorez ce message : votre mot de passe actuel reste valable.\n\nL’équipe recrutement de Matine Consulting\n(message automatique, merci de ne pas y répondre)`);
+      }
+      return json(res, 200, { ok: true, mail: MAIL_ON });
+    }
+    if (p === "/api/cand/reset" && req.method === "POST") {
+      if (limited("creset:" + ipOf(req), 20, 3600000)) return fail(res, 429, "rate_limited");
+      const b = await readJson(req, 4096), pw = String(b.password || "");
+      const a = qa.byReset.get(sha(String(b.token || "")).toString("hex"));
+      if (!a || a.rexp < Date.now()) return json(res, 400, { error: { code: "expired", message: "Ce lien a expiré ou a déjà servi. Demandez un nouveau lien." } });
+      if (pw.length < 8 || pw.length > 200) return json(res, 400, { error: { code: "invalid_argument", message: "Le mot de passe doit contenir au moins 8 caractères." } });
+      const salt = crypto.randomBytes(16).toString("hex");
+      qa.resetDone.run(salt, passHash(pw, salt), a.uid); q.accLogin.run(Date.now(), a.uid);
+      return json(res, 200, { ok: true }, { "set-cookie": setCookie("mc_id", a.uid, 180 * 86400) });
+    }
+    if (p === "/api/cand/register" && req.method === "POST") {
+      if (limited("creg:" + ipOf(req), 20, 3600000)) return fail(res, 429, "rate_limited");
+      if (!who.id) return fail(res, 401, "not_granted");
+      const b = await readJson(req, 4096), email = String(b.email || "").trim().toLowerCase(), pw = String(b.password || "");
+      if (!EMAIL_RE.test(email)) return json(res, 400, { error: { code: "invalid_argument", message: "Adresse e-mail invalide." } });
+      if (pw.length < 8 || pw.length > 200) return json(res, 400, { error: { code: "invalid_argument", message: "Le mot de passe doit contenir au moins 8 caractères." } });
+      if (q.accByUid.get(who.id)) return json(res, 409, { error: { code: "already_exists", message: "Un compte est déjà associé à cette candidature." } });
+      if (q.accByEmail.get(email)) return json(res, 409, { error: { code: "already_exists", message: "Cette adresse a déjà un compte : connectez-vous." } });
+      const salt = crypto.randomBytes(16).toString("hex");
+      q.accPut.run(email, who.id, salt, passHash(pw, salt), Date.now());
+      if (!MAIL_ON) { qa.verified.run(who.id); return json(res, 200, { ok: true, email, verified: true }); }
+      const sent = await sendVerify(req, who.id, email);
+      return json(res, 200, { ok: true, email, verified: false, sent });
+    }
+    if (p === "/api/cand/login" && req.method === "POST") {
+      const b = await readJson(req, 4096), email = String(b.email || "").trim().toLowerCase();
+      if (limited("clogin:" + ipOf(req), 15, 15 * 60000) || limited("clogin:" + email, 8, 15 * 60000)) return fail(res, 429, "rate_limited");
+      const a = q.accByEmail.get(email);
+      // the hash is computed even for an unknown address, so the reply time does not reveal which accounts exist
+      const good = passOk(b.password || "", a?.salt || "00", a?.hash || "0".repeat(64)) && !!a;
+      if (!good) return json(res, 401, { error: { code: "not_granted", message: "Adresse e-mail ou mot de passe incorrect." } });
+      if (MAIL_ON && !qa.state.get(email)?.verified) return json(res, 403, { error: { code: "not_verified", message: "Confirmez d’abord votre adresse e-mail en cliquant sur le lien reçu (pensez aux courriers indésirables)." } });
+      q.accLogin.run(Date.now(), a.uid);
+      return json(res, 200, { ok: true }, { "set-cookie": setCookie("mc_id", a.uid, 180 * 86400) });
+    }
+    if (p === "/api/cand/logout" && req.method === "POST") {
+      return json(res, 200, { ok: true }, { "set-cookie": setCookie("mc_id", "", 0) });
+    }
+    if (p === "/api/login" && req.method === "POST") {
+      if (limited("login:" + ipOf(req), 10, 15 * 60000)) return fail(res, 429, "rate_limited");
+      const { password, user } = await readJson(req, 4096);
+      // both checks always run, in constant time, so a reply never tells which of the two was wrong
+      const userOk = !ADMIN_USER || crypto.timingSafeEqual(sha(String(user || "").trim().toLowerCase()), sha(ADMIN_USER.toLowerCase()));
+      const passOk = typeof password === "string" && crypto.timingSafeEqual(sha(password), sha(ADMIN_PASSWORD));
+      if (!(userOk && passOk)) return fail(res, 401, "not_granted");
+      const token = crypto.randomBytes(32).toString("hex");
+      q.sessPut.run(token, Date.now() + 12 * 3600000);
+      return json(res, 200, { ok: true }, { "set-cookie": setCookie("mc_admin", token, 12 * 3600) });
+    }
+    if (p === "/api/logout" && req.method === "POST") {
+      const t = cookies(req).mc_admin; if (t) q.sessDel.run(t);
+      return json(res, 200, { ok: true }, { "set-cookie": setCookie("mc_admin", "", 0) });
+    }
+    if (p === "/api/rev" && req.method === "GET") return json(res, 200, { rev: REV });
+    if (p === "/api/db" && req.method === "POST") {
+      if (!who.id && !who.admin) return fail(res, 401, "not_granted");
+      if (!who.admin && limited("db:" + who.id, 600, 60000)) return fail(res, 429, "resource_exhausted");
+      const body = await readJson(req, MAX_DOC + 4096);
+      const [code, out] = dbOp(body, who);
+      return typeof out === "string" ? fail(res, code, out) : json(res, code, out);
+    }
+    if (p === "/api/sample" && req.method === "POST") {
+      const body = await readJson(req, 1024 * 1024);
+      const [code, out] = await sampleOp(body, who);
+      return typeof out === "string" ? fail(res, code, out) : json(res, code, out);
+    }
+    if (p === "/api/assets" && req.method === "POST") {
+      const owner = who.admin ? "admin" : who.id;
+      if (!owner) return fail(res, 401, "not_granted");
+      const type = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+      const isImage = IMAGE.test(type);
+      if (!MEDIA.test(type) && !isImage) return fail(res, 400, "invalid_argument");
+      if (!who.admin && (q.assetCount.get(owner).n >= 40 || limited("upload:" + owner, 30, 3600000))) return fail(res, 429, "resource_exhausted");
+      const data = await readBody(req, isImage ? MAX_IMAGE : MAX_ASSET);
+      if (!data.length) return fail(res, 400, "invalid_argument");
+      const id = crypto.randomBytes(16).toString("hex");
+      fs.writeFileSync(path.join(UPLOADS, id), data);
+      q.assetPut.run(id, owner, type, data.length, Date.now());
+      return json(res, 200, { id, url: "/_blob/" + id, sizeBytes: data.length, contentType: type });
+    }
+    if (p === "/api/assets" && req.method === "GET") {
+      const rows = who.admin ? q.assetsAll.all() : who.id ? q.assetsOf.all(who.id) : [];
+      return json(res, 200, { assets: rows.map(r => ({ ...r, url: "/_blob/" + r.id })) });
+    }
+    if (p.startsWith("/api/assets/") && req.method === "DELETE") {
+      const a = q.assetGet.get(p.slice(12));
+      if (!a || !(who.admin || a.owner === who.id)) return fail(res, 404, "not_found");
+      try { fs.unlinkSync(path.join(UPLOADS, a.id)); } catch {}
+      q.assetDel.run(a.id);
+      return json(res, 200, { ok: true });
+    }
+    return fail(res, 404, "not_found");
+  } catch (e) {
+    if (e?.status) return fail(res, e.status, e.status === 413 ? "invalid_argument" : "invalid_argument");
+    console.error(e); return fail(res, 500, "unavailable");
+  }
+});
+server.requestTimeout = 180000;
+/* Restart on demand: a deployment touches restart.txt; the process exits cleanly and the host
+   (alwaysdata, systemd) starts it again with the new code. Needed when the deploy user cannot signal the process. */
+const RESTART_FILE = path.join(HERE, "restart.txt"), STARTED = Date.now();
+setInterval(() => {
+  try { if (fs.statSync(RESTART_FILE).mtimeMs > STARTED) { console.log("restart.txt modifié : redémarrage"); server.close(); setTimeout(() => process.exit(0), 300); } } catch {}
+}, 5000).unref();
+// IP: listening address given by hosts such as alwaysdata
+server.listen(PORT, process.env.HOST || process.env.IP || undefined, () => console.log(`Recrutement IA : http://localhost:${PORT}  (modèle ${MODEL}${MODEL_INTERVIEW !== MODEL ? ", entretien : " + MODEL_INTERVIEW : ""})${HAS_KEY ? "" : "  [IA NON CONFIGURÉE : ajoutez ANTHROPIC_API_KEY dans .env]"}`));
