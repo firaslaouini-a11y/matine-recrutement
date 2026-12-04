@@ -69,6 +69,10 @@ h3{font-weight:600;font-size:18px}
 .btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
 .btn.ghost:hover{box-shadow:inset 0 0 0 1.5px var(--brand);filter:none}
 .btn.light{background:#fff;color:var(--m-dark)}
+/* account bar of « Mon espace candidat », on the dark band: white text and buttons */
+#esp-acct, #esp-acct .small{color:#fff}
+#esp-acct .btn.ghost{color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)}
+#esp-acct .btn.ghost:hover{background:rgba(255,255,255,.12)}
 .btn.yellow{background:var(--m-yellow);color:#2E2200}
 .btn.sm{padding:9px 13px;font-size:14px;border-radius:10px}
 .btn.lg{padding:17px 28px;font-size:17px;border-radius:14px}
@@ -600,7 +604,7 @@ table.t.compact{min-width:0}
       </form>
       <div class="alert warn hidden" id="esp-r-err" style="margin-top:10px"></div>
     </section>
-    <div id="esp-acct" class="hidden" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px"></div>
+    <div id="esp-acct" class="hidden" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px;color:#fff"></div>
     <div id="esp-list"></div>
     <section class="card hidden" id="esp-create" style="margin-top:16px">
       <h3>Créez votre compte</h3>
@@ -2108,7 +2112,7 @@ function onSpeakFail(e){
   voiceNote("La question n’a pas pu être lue à voix haute : elle est affichée ci-dessus. « ↻ Répéter » pour réessayer.");
 }
 const cam = { stream:null, ok:false, rec:null, chunks:[], uploads:[] };
-async function initCam(withAudio = true){
+async function initCam(withAudio = false){
   if (cam.stream) return true;
   try {
     cam.stream = await navigator.mediaDevices.getUserMedia({ video:{ width:{ ideal:640 }, height:{ ideal:400 }, facingMode:"user" }, audio:withAudio });
@@ -2298,7 +2302,7 @@ $("b-testmic").addEventListener("click", () => {
   clearTimeout(DICT.testTo);
   DICT.testTo = setTimeout(() => { if (micTest && listening) dict.stop().catch(() => {}); }, 7000);
 });
-$("b-testcam").addEventListener("click", async () => { $("chk-cam").textContent = "…"; const ok = await initCam(!writtenMode()); $("chk-cam").textContent = ok ? "OK" : cam.refused ? "Refusée" : "Indisponible ici"; });
+$("b-testcam").addEventListener("click", async () => { $("chk-cam").textContent = "…"; const ok = await initCam(false); $("chk-cam").textContent = ok ? "OK" : cam.refused ? "Refusée" : "Indisponible ici"; });
 
 const IV = { running:false, spec:"strategie", parts:[], p:0, q:0, relance:0, lastCore:false, qNum:0, partStart:0, t0:0, log:[], busy:false, last:null, aiTurns:0, typed:false, timer:null, ansStart:0 };
 $("b-iv").addEventListener("click", async () => {
@@ -2313,7 +2317,9 @@ $("b-iv").addEventListener("click", async () => {
     okScreen("Revenez demain pour votre entretien", "Le nombre maximal d’entretiens oraux de la journée est atteint. Votre candidature est enregistrée : revenez à partir de demain avec le même lien, ou depuis « Mon espace candidat », pour passer votre entretien.", null, null);
     return;
   }
-  await initCam(!writtenMode()); // camera for the presence check, and the microphone in oral mode
+  // camera only (presence check): the microphone is left to the speech recognition alone; a second capture of the
+  // microphone kept open for the whole interview can starve the recogniser after a few answers
+  await initCam(false);
   const C = J.C, loc = localGet("iv");
   const saved = (loc?.log?.length || 0) > (C.iv?.log?.length || 0) ? loc : C.iv; // the most advanced copy wins
   IV.clock = await ivClock();
@@ -2622,7 +2628,7 @@ $("b-answer").addEventListener("click", () => {
   // from the review: dictation continues after the (possibly corrected) text
   if (IV.reviewing) { finals = $("typed").value.trim(); partial = ""; IV.reviewing = false; IV.reviewEdited = IV.reviewEdited || finals !== IV.reviewOrig; ctrls(); showLive(finals); }
   const cont = !!finals.trim();
-  if (!cont) { finals = ""; partial = ""; $("live").textContent = ""; DICT.heardMs = 0; DICT.segStart = 0; IV.ansStart = Date.now(); IV.reviewEdited = false; }
+  if (!cont) { finals = ""; partial = ""; $("live").textContent = ""; DICT.heardMs = 0; DICT.segStart = 0; IV.ansStart = Date.now(); IV.reviewEdited = false; IV.sttAt = { ...(window.__shimDictStats || {}) }; }
   const want = IV.last?.lang || "fr", lang = DICT.noLang.has(want) ? null : want;
   status(cont ? "Continuez, puis appuyez sur « J’ai terminé »." : "Parlez, puis appuyez sur « J’ai terminé ».");
   dict.start(lang ? { language:lang } : undefined).catch(e => {
@@ -2684,13 +2690,18 @@ async function sendAnswer(text, typed, durMs, how){
 }
 /* one answer: how it was given (dictated, dictated then corrected, typed), the silence before speaking (oral),
    and the text pasted or inserted without typing (written answer or correction of a transcript) */
+// speech-engine diagnostics for one dictated answer (counts only: no audio, no text)
+function sttOf(){
+  const s = window.__shimDictStats, a = IV.sttAt; if (!s || !a) return {};
+  return { stt:{ sessions:(s.sessions || 0) - (a.sessions || 0), restarts:(s.restarts || 0) - (a.restarts || 0), ...(s.lastError ? { err:s.lastError } : {}) } };
+}
 function pushAnswer(text, typed, durMs, how = {}){
   const words = text.split(/\s+/).filter(Boolean).length;
   const silence = !typed && IV.qReadyAt && IV.firstWordAt > IV.qReadyAt ? IV.firstWordAt - IV.qReadyAt : null;
   if (silence != null) IV.silencesAvant.push(Math.round(silence / 1000));
   /* answers are capped at 2 000 characters so that a full dossier stays under the 256 KiB document limit */
   const entry = { who:"cand", text:text.slice(0, 2000), part:IV.parts[IV.p].id, langue:IV.parts[IV.p].langue, typed:!!typed, durMs: durMs || 0, words, hes:(text.match(HES) || []).length, q: IV.last?.text || "",
-    ...(how.dicte ? { dicte:true } : {}), ...(how.corrige ? { corrige:true } : {}), ...(silence != null ? { silenceAvantSec: Math.round(silence / 1000) } : {}),
+    ...(how.dicte ? { dicte:true, ...sttOf() } : {}), ...(how.corrige ? { corrige:true } : {}), ...(silence != null ? { silenceAvantSec: Math.round(silence / 1000) } : {}),
     ...(J.pasteNow ? { colle: Math.min(J.pasteNow, text.length) } : {}), ...(J.insertNow ? { insere: Math.min(J.insertNow, text.length) } : {}) };
   J.pasteNow = 0; J.insertNow = 0; J.typedPrev = 0; IV.firstWordAt = 0;
   IV.log.push(entry); finals = ""; partial = ""; DICT.heardMs = 0; DICT.segStart = 0;
