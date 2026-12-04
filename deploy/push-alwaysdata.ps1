@@ -9,7 +9,8 @@ param(
   [string] $Key = "$HOME\.ssh\matine_oracle",
   [switch] $WithData,
   [switch] $ReplaceServerData,
-  [switch] $CodeOnly   # ancien nom, gardé pour compatibilité : c'est désormais le comportement par défaut
+  [switch] $CodeOnly,  # ancien nom, gardé pour compatibilité : c'est désormais le comportement par défaut
+  [switch] $SkipTests  # à éviter : par défaut, toutes les suites de tests locales passent AVANT l'envoi (pas de préproduction)
 )
 $CodeOnly = -not $WithData
 $ErrorActionPreference = "Stop"
@@ -21,6 +22,13 @@ if (-not (Test-Path "$App\.env.production")) { throw ".env.production manquant d
 if ($WithData -and -not $ReplaceServerData) {
   ssh -n @ssh $Target "test -f recrutement/data/recrutement.sqlite"
   if ($LASTEXITCODE -eq 0) { throw "Le serveur a déjà une base de données (candidatures en ligne). Envoi des données refusé pour ne rien écraser. Relancez sans -WithData (code seulement), ou avec -ReplaceServerData si vous voulez vraiment remplacer la base du serveur par celle du PC." }
+}
+
+if (-not $SkipTests) {
+  Write-Host "== Tests locaux (toutes les suites ; échec = rien n'est envoyé)"
+  if (-not (Test-Path "$App\tests\node_modules")) { Push-Location "$App\tests"; npm ci --no-audit --no-fund --loglevel=error; Pop-Location }
+  node "$App\tests\run-all.js"
+  if ($LASTEXITCODE -ne 0) { throw "Des tests échouent : déploiement annulé." }
 }
 
 Write-Host "== Préparation du paquet"
@@ -50,8 +58,12 @@ if (-not $CodeOnly) {
   if ($LASTEXITCODE -ne 0) { throw "Copie de la base impossible" }
 }
 # production settings: HTTPS cookies, behind alwaysdata's proxy; PORT and IP are given by alwaysdata
-$envText = ((Get-Content "$App\.env.production") | Where-Object { $_ -notmatch '^(PORT|HOST|COOKIE_SECURE|TRUST_PROXY|PUBLIC_URL)=' }) + @("COOKIE_SECURE=true", "TRUST_PROXY=true", "PUBLIC_URL=https://$Account.alwaysdata.net")
+$envText = ((Get-Content "$App\.env.production") | Where-Object { $_ -notmatch '^(PORT|HOST|COOKIE_SECURE|TRUST_PROXY|PUBLIC_URL|BACKUP_DIR)=' }) + @("COOKIE_SECURE=true", "TRUST_PROXY=true", "PUBLIC_URL=https://$Account.alwaysdata.net", "BACKUP_DIR=../backups/quotidien")
 [IO.File]::WriteAllText("$stage\.env", (($envText -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))
+# version shown in the "Système" tab
+$git = @("$env:LOCALAPPDATA\Programs\Git\cmd\git.exe", "git") | Where-Object { Get-Command $_ -ErrorAction SilentlyContinue } | Select-Object -First 1
+$ver = if ($git) { (& $git -C $App describe --always --dirty 2>$null) } else { "" }
+[IO.File]::WriteAllText("$stage\VERSION", ("{0} · {1}" -f ((Get-Content "$App\package.json" -Raw | ConvertFrom-Json).version), ($ver + " · " + (Get-Date -Format "yyyy-MM-dd HH:mm"))), (New-Object Text.UTF8Encoding $false))
 $tgz = Join-Path ([IO.Path]::GetTempPath()) "recrutement.tgz"
 if (Test-Path $tgz) { Remove-Item $tgz }
 tar -czf $tgz -C $stage .
