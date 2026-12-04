@@ -232,9 +232,10 @@ function dbOp(body, who) {
   let data;
   if (op === "update") { if (!cur) return [400, "invalid_argument"]; data = merge(JSON.parse(cur.data), body.data); }
   else data = body.data;
+  if (!who.admin && !rdvChangeAllowed(prev, data)) return [400, "invalid_argument"];
+  if (!who.admin) guardInterview(p, prev, data); // may restore or drop fields: before the document is serialised
   const text = JSON.stringify(data);
   if (text.length > MAX_DOC) return [400, "invalid_argument"];
-  if (!who.admin && !rdvChangeAllowed(prev, data)) return [400, "invalid_argument"];
   if (!cur && !who.admin) { // a candidate may hold at most 20 documents
     const base = "dossiers/" + who.id;
     if (q.countPrefix.get(base, base.replace(/[\\%_]/g, "\\$&") + "/%").n >= 20) return [400, "quota_exceeded"];
@@ -253,6 +254,52 @@ function rdvChangeAllowed(prev, next) {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
   for (const k of keys) if (!free.has(k) && JSON.stringify(a[k]) !== JSON.stringify(b[k])) return false;
   return Array.isArray(a.creneaux) && a.creneaux.includes(b.choisi);
+}
+
+/* ------------------------------------------------------------ interview time limit (enforced here, not by the browser)
+   The interview clock belongs to the server: "ivServeur" = { debut, fin, maxMin } (ms), set once, when the interview
+   starts, and never changed by the candidate (a reload or a network cut does not restart it).
+   After fin + a small network grace, no new answer is accepted: answers beyond those already stored are dropped and
+   counted (reponsesRefusees), and the stored answers cannot be rewritten. Closing the interview stays possible.
+   Settings: campaign field dureeMaxEntretienMin, else INTERVIEW_MAX_MIN (20); INTERVIEW_GRACE_SEC (30). */
+const IV_MAX_MIN = Number(process.env.INTERVIEW_MAX_MIN) || 20;
+const IV_GRACE_MS = (Number(process.env.INTERVIEW_GRACE_SEC) || 30) * 1000;
+const TEST_CLOCK = process.env.TEST_CLOCK === "1"; // automated tests only: lets a test move the server clock forward
+let clockOffset = 0;
+const nowMs = () => Date.now() + clockOffset;
+const DOSSIER_RE = /^dossiers\/([a-f0-9]{32})\/c\/([^/]+)$/;
+function ivMaxMin(campId) {
+  const v = Number(docData("campagnes/" + campId)?.dureeMaxEntretienMin);
+  return v >= 5 && v <= 90 ? v : IV_MAX_MIN;
+}
+const ivStamp = (campId) => { const debut = nowMs(), maxMin = ivMaxMin(campId); return { debut, fin: debut + maxMin * 60000, maxMin }; };
+const ivLog = (d) => Array.isArray(d?.transcript) && d.transcript.length ? d.transcript : Array.isArray(d?.iv?.log) ? d.iv.log : [];
+// candidate answers are replaced by the ones already stored (prevAns, same order); any answer beyond them is dropped
+function freezeAnswers(log, prevAns) {
+  const out = []; let k = 0;
+  for (const m of log) {
+    if (m?.who !== "cand") out.push(m);
+    else if (k < prevAns.length) out.push(prevAns[k++]);
+  }
+  return out;
+}
+function guardInterview(p, prev, data) {
+  const m = DOSSIER_RE.exec(p); if (!m) return;
+  if (prev?.ivServeur) data.ivServeur = { ...prev.ivServeur }; else delete data.ivServeur; // server-owned field
+  if (!data.ivServeur && (data.entretienAt || data.iv || ivLog(data).length)) data.ivServeur = ivStamp(m[2]);
+  const S = data.ivServeur;
+  if (!S || nowMs() <= S.fin + IV_GRACE_MS) return;
+  const prevAns = ivLog(prev).filter(x => x?.who === "cand");
+  let refused = 0;
+  for (const key of ["transcript", "iv"]) {
+    const log = key === "iv" ? data.iv?.log : data.transcript;
+    if (!Array.isArray(log)) continue;
+    const n = log.filter(x => x?.who === "cand").length;
+    refused = Math.max(refused, n - prevAns.length);
+    const out = freezeAnswers(log, prevAns);
+    if (key === "iv") data.iv.log = out; else data.transcript = out;
+  }
+  if (refused > 0) { S.reponsesRefusees = (S.reponsesRefusees || 0) + refused; S.dernierRefusAt = nowMs(); }
 }
 
 /* ------------------------------------------------------------ candidate view (API + webhooks) */
@@ -576,6 +623,18 @@ const server = http.createServer(async (req, res) => {
       if (limited("newid:" + ipOf(req), 400, 3600000)) return fail(res, 429, "rate_limited");
       const id = crypto.randomBytes(16).toString("hex");
       return json(res, 200, { id, admin: who.admin }, { "set-cookie": setCookie("mc_id", id, 180 * 86400) });
+    }
+    /* ---- interview clock: starts it once (or returns the existing one) and gives the server time to the page */
+    if (p === "/api/iv/start" && req.method === "POST") {
+      const b = await readJson(req, 4096), dp = `dossiers/${who.id}/c/${String(b.camp || "")}`;
+      if (!who.id || !checkPath(dp, true)) return fail(res, 400, "invalid_argument");
+      const cur = q.get.get(dp); if (!cur) return fail(res, 404, "not_found");
+      const d = JSON.parse(cur.data);
+      if (!d.ivServeur) { d.ivServeur = ivStamp(String(b.camp)); q.put.run(dp, dp.split("/").slice(0, -1).join("/"), JSON.stringify(d), Date.now()); bump(); }
+      return json(res, 200, { ...d.ivServeur, now: nowMs(), graceMs: IV_GRACE_MS });
+    }
+    if (TEST_CLOCK && p === "/api/test/clock" && req.method === "POST") {
+      const b = await readJson(req, 1024); clockOffset = Number(b.offsetMs) || 0; return json(res, 200, { now: nowMs() });
     }
     /* ---- candidate accounts */
     if (p === "/api/cand/me" && req.method === "GET") {
