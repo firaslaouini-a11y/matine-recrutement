@@ -651,7 +651,6 @@ table.t.compact{min-width:0}
         <h3 style="margin:22px 0 10px">Vos choix</h3>
         <label class="check"><input type="checkbox" id="k-data"> J’accepte que mes réponses soient transcrites automatiquement (reconnaissance vocale) et analysées par une intelligence artificielle pour une première évaluation, consultable uniquement par l’équipe Matine, qui prend seule la décision. Pour garantir l’équité, les sorties de l’onglet, les textes collés dans les réponses et les copies des questions sont comptés (le contenu copié n’est pas lu). En entretien écrit, la caméra vérifie seulement votre présence : aucune image n’est enregistrée ni envoyée.</label>
         <label class="check"><input type="checkbox" id="k-keep"> J’ai compris que mon dossier est conservé le temps du recrutement et que je peux demander sa suppression à tout moment.</label>
-        <label class="check"><input type="checkbox" id="k-video"> <span><b style="color:var(--ink)">Facultatif :</b> j’accepte l’enregistrement vidéo de mes réponses, visionnable par l’équipe Matine. Sans cette case, l’entretien se fait en audio, sans aucun enregistrement vidéo, et sans pénalité.</span></label>
         <label class="check"><input type="checkbox" id="k-photo"> <span><b style="color:var(--ink)">Vérification d’identité :</b> j’accepte qu’une photo soit prise au début de l’entretien et du test, visible uniquement par l’équipe Matine, qui la comparera elle-même lors de l’entretien manager. Aucune reconnaissance faciale automatique. Sans cette case, mon identité sera vérifiée avec une pièce d’identité lors de cet entretien.</span></label>
         <div id="w-err" class="alert warn hidden"></div>
         <button class="btn lg" id="b-begin">Commencer</button>
@@ -734,6 +733,7 @@ table.t.compact{min-width:0}
         <div class="status" id="status" aria-live="polite"></div>
         <div class="status" id="voice-note" aria-live="polite"></div>
         <div id="iv-time" class="alert warn hidden" role="status" style="max-width:880px;margin:14px auto 0"></div>
+        <div id="iv-mode" class="alert hidden" role="status" style="max-width:880px;margin:14px auto 0"></div>
         <div class="minor"><span><span id="timer-lbl">Temps restant</span> <b id="timer">0:00</b></span><button class="link" id="b-totext">Problème de micro ? Répondre par écrit</button></div>
         <div id="iv-err" class="alert warn hidden" style="max-width:880px;margin:14px auto 0"></div>
         <div id="iv-net" class="alert warn hidden" role="status" style="max-width:880px;margin:14px auto 0">Connexion Internet perdue. Vos réponses sont gardées sur cet appareil et l’entretien reprendra automatiquement au retour du réseau. Ne fermez pas cette page.</div>
@@ -790,6 +790,7 @@ table.t.compact{min-width:0}
       <a data-tab="camps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Campagnes</a>
       <a data-tab="audit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M5 7h14M7 7l-3 7h6zM17 7l-3 7h6z"/></svg>Audit de biais</a>
       <a data-tab="integ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5"/></svg>Intégrations</a>
+      <a data-tab="systeme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Système</a>
       <a id="adm-candtest" target="_blank" rel="noopener" title="Ouvre un parcours candidat neuf, séparé de votre session recruteur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Espace candidat (test)</a>
       <div class="sep"></div>
       <label class="demo-tg"><input type="checkbox" id="show-demo" checked style="accent-color:var(--m-primary)"> Données de démo</label>
@@ -801,6 +802,7 @@ table.t.compact{min-width:0}
       <section id="tab-overview">
         <div class="main-head"><div><h2>Vue d’ensemble</h2><p class="muted small" style="margin:4px 0 0" id="ov-sub"></p></div>
           <select id="ov-camp" style="width:auto;min-width:220px"></select></div>
+        <div id="ov-oral" class="card hidden" style="margin-bottom:16px;cursor:pointer" title="Détails et réglages : onglet Système"></div>
         <div class="kpis" id="kpis"></div>
         <div class="charts">
           <div class="card"><div class="chart-title"><h3>Entonnoir de recrutement</h3></div><div class="funnel" id="funnel"></div></div>
@@ -866,6 +868,10 @@ table.t.compact{min-width:0}
       <section id="tab-integ" class="hidden">
         <div class="main-head"><div><h2>Intégrations</h2><p class="muted small" style="margin:4px 0 0">Relier la plateforme à votre ATS : export, API et webhooks.</p></div></div>
         <div id="integ"></div>
+      </section>
+      <section id="tab-systeme" class="hidden">
+        <div class="main-head"><div><h2>Système</h2><p class="muted small" style="margin:4px 0 0">Quotas du jour, réglages, stockage et état de la plateforme.</p></div></div>
+        <div id="systeme" style="display:grid;gap:16px"></div>
       </section>
     </div>
   </div>
@@ -1212,9 +1218,10 @@ const ready = (async () => {
   UID = user ? await user.id().catch(() => null) : null;
   if (tts) tts.onState(({state}) => { if (state === "speaking") setAv("speaking"); else if (state === "idle" && avState === "speaking") setAv(listening ? "listening" : "idle"); });
   if (dict) {
-    dict.onPartial(({text}) => { partial = text || ""; if (listening) showLive(finals + (partial ? (finals ? " " : "") + partial.trim() : "")); });
+    const heard = (t) => { if (t && IV.running && !IV.firstWordAt) IV.firstWordAt = Date.now(); }; // first word: end of the silence before the answer
+    dict.onPartial(({text}) => { partial = text || ""; heard(partial); if (listening) showLive(finals + (partial ? (finals ? " " : "") + partial.trim() : "")); });
     // a final piece already starts with a space when one is needed: append it as is
-    dict.onFinal(({text}) => { finals = finals ? finals + text : String(text || "").trimStart(); partial = ""; showLive(finals); });
+    dict.onFinal(({text}) => { heard(text); finals = finals ? finals + text : String(text || "").trimStart(); partial = ""; showLive(finals); });
     dict.onState(({state, reason}) => onDictState(state, reason));
   }
   return true;
@@ -1259,16 +1266,16 @@ function dictMsg(code, named){
   }
 }
 function onListenCut(reason){
-  if (reason === "not_granted") { IV.typed = true; $("typed").value = finals; finals = ""; ctrls(); status(dictMsg(reason)); stopClip(); return; }
+  if (reason === "not_granted") { IV.typed = true; $("typed").value = finals; finals = ""; ctrls(); status(dictMsg(reason)); return; }
   if (reason === "unavailable") { const l = IV.last?.lang || "fr"; DICT.noLang.add(l); }
   status(dictMsg(reason, true) + (finals.trim() ? " Votre réponse est conservée : « Continuer ma réponse » ou « Envoyer ma réponse »." : " Appuyez sur « Répondre » pour recommencer."));
   updAnswerBtn();
 }
 function updAnswerBtn(){
   const b = $("b-answer"), has = !!finals.trim();
-  b.textContent = listening ? "■ J’ai terminé" : has ? "🎙 Continuer ma réponse" : "🎙 Répondre";
+  b.textContent = listening ? "■ J’ai terminé" : IV.reviewing ? "🎙 Continuer à l’oral" : has ? "🎙 Continuer ma réponse" : "🎙 Répondre";
   b.classList.toggle("rec", listening);
-  $("b-validate").classList.toggle("hidden", IV.typed || listening || !has);
+  $("b-validate").classList.toggle("hidden", IV.typed || IV.reviewing || listening || !has);
   $("b-validate").disabled = IV.busy;
   $("b-repeat").disabled = IV.busy || !IV.last || listening;
 }
@@ -1696,7 +1703,6 @@ async function openJourney(h){
   $("cj-camp").textContent = "Matine Consulting · " + J.camp.titre + (J.camp.demo ? " · DÉMO" : "");
   $("cj-title").textContent = J.C?.prenom ? "Bienvenue " + J.C.prenom : "Votre candidature";
   $("offer-desc").textContent = J.camp.description || TYPE(J.camp).label + " chez Matine Consulting.";
-  J.video = !!J.C?.consentement?.video;
   const st = J.C?.statut;
   if (st === "termine" && J.C.rdv) { showRdv(); return; }
   if (st === "termine") { stepper("done"); okScreen("Votre parcours est déjà terminé", "Merci. L’équipe Matine Consulting étudie votre dossier et reviendra vers vous.", null); return; }
@@ -1712,7 +1718,6 @@ $("b-hear").addEventListener("click", () => say(INTRO, "fr"));
 $("b-begin").addEventListener("click", async () => {
   const e = $("w-err"); e.classList.add("hidden");
   if (!$("k-data").checked || !$("k-keep").checked) { e.textContent = "Cochez les deux premières cases pour continuer."; e.classList.remove("hidden"); return; }
-  J.video = $("k-video").checked;
   if (!J.C) {
     const C = { uid:UID, campagneId:J.campId, campagne:J.camp.titre, statut:"ouvert", createdAt:nowIso(), ouvertAt:nowIso(), source: J.invite ? "invitation" : "lien de campagne", invitation: J.invite || "", demo:false };
     try {
@@ -1728,7 +1733,7 @@ $("b-begin").addEventListener("click", async () => {
       e.classList.remove("hidden"); return;
     }
   }
-  await saveC({ consentement:{ donnees:nowIso(), video: J.video, photo: $("k-photo").checked } });
+  await saveC({ consentement:{ donnees:nowIso(), video:false, photo: $("k-photo").checked } });
   const sel = $("a-spec"); sel.innerHTML = "";
   (J.camp.specialites?.length ? J.camp.specialites : Object.keys(SPECS)).forEach(k => SPECS[k] && sel.append(new Option(SPECS[k].label, k)));
   // the form follows the contract type (or the campaign's own list of fields)
@@ -1889,9 +1894,55 @@ function setAv(s){ avState = s; document.querySelectorAll(".av").forEach(a => a.
 /* Lina's voice. The text is always on screen too; when the voice cannot play, the candidate is told why
    and how to get it back (« Répéter » is a fresh click, which is what the platform needs after a Stop/Escape). */
 const VOICE = { off:false };
-/* Interview mode, chosen per campaign: "ecrit" = Lina does not speak, questions on screen, written answers
-   (pastes counted); "oral" (default for older campaigns) = Lina speaks, spoken answers. */
-const writtenMode = () => J.camp?.modeEntretien === "ecrit";
+/* Interview mode. Campaign setting: "ecrit" (Lina silent, written answers), "oral" (Lina speaks, spoken answers) or
+   "auto" = oral if possible, else written (default of new campaigns; older campaigns without a setting are "oral").
+   The EFFECTIVE mode of one interview (J.ivMode) is decided once, at the start, and kept in the dossier ("entretienMode"):
+   written when the campaign says so, when this browser cannot recognise speech ON THE DEVICE (the voice never goes to a
+   cloud service), when the microphone is refused, or when today's cap of oral interviews is reached; oral otherwise. */
+const campMode = () => ["ecrit","oral","auto"].includes(J.camp?.modeEntretien) ? J.camp.modeEntretien : "oral";
+const writtenMode = () => (J.ivMode || (campMode() === "ecrit" ? "ecrit" : "oral")) === "ecrit";
+const MODE_RAISON = {
+  campagne:"choix de la campagne",
+  dictee_indisponible:"la reconnaissance vocale sur l’appareil n’est pas disponible dans ce navigateur",
+  micro_refuse:"le micro n’est pas accessible",
+  plafond:"le nombre maximal d’entretiens oraux du jour est atteint",
+};
+const sttLangs = () => [...new Set(partsOf(J.camp, J.C?.specialite).map(p => p.langue))];
+// what this browser allows, before the start (nothing is reserved here)
+async function probeMode(){
+  const saved = J.C?.entretienMode;
+  if (saved?.effectif) return { mode:saved.effectif, raison:saved.raison || null, fixed:true };
+  if (campMode() === "ecrit") return { mode:"ecrit", raison:"campagne", fixed:true };
+  if (!window.__SELF_HOSTED) return { mode:"oral" }; // claude.ai version: the platform's own dictation, as before
+  if (!dict?.onDevice) return { mode:"ecrit", raison:"dictee_indisponible" };
+  const a = await dict.onDevice(sttLangs());
+  if (a === "available") return { mode:"oral" };
+  if (a === "downloadable" || a === "downloading") return { mode:"oral", install:true };
+  return { mode:"ecrit", raison:"dictee_indisponible" };
+}
+async function micAllowed(){
+  try { const s = await navigator.mediaDevices.getUserMedia({ audio:true }); s.getTracks().forEach(t => t.stop()); return true; } catch { return false; }
+}
+function setMode(mode, raison, persist){
+  J.ivMode = mode; J.ivModeRaison = raison || null;
+  if (persist) saveC({ entretienMode:{ effectif:mode, raison:raison || null, at:nowIso() } });
+}
+/* at the start (a click): local speech model, microphone, then today's place. Returns "report" when the candidate
+   must come back tomorrow (setting "oral_cap_behavior"). */
+async function decideMode(){
+  const pr = await probeMode();
+  if (pr.mode === "ecrit" || !window.__SELF_HOSTED) { setMode(pr.mode, pr.raison, !pr.fixed); return pr.mode; }
+  if (pr.install && !(await dict.installLocal(sttLangs()))) { setMode("ecrit", "dictee_indisponible", true); return "ecrit"; }
+  if (!(await micAllowed())) { setMode("ecrit", "micro_refuse", true); return "ecrit"; }
+  let r = null;
+  try { const x = await fetch("/api/oral/reserve", { method:"POST", headers:{ "content-type":"application/json", "x-mc":"1" }, body:JSON.stringify({ camp:J.campId }) }); r = x.ok ? await x.json() : null; } catch {}
+  if (r && !r.ok) {
+    if (r.behavior === "report") return "report";
+    setMode("ecrit", "plafond", true); return "ecrit";
+  }
+  if (!r) { setMode("ecrit", "dictee_indisponible", false); return "ecrit"; } // server unreachable: written, decided again next time
+  setMode("oral", null, !pr.fixed); return "oral";
+}
 function voiceNote(t){ $("voice-note").textContent = t || ""; }
 async function say(text, lang){
   text = String(text || "").slice(0, 1900);
@@ -1955,55 +2006,40 @@ function faceTick(){
   voiceNote(s.run >= 5 ? "Votre visage n’est plus visible : placez-vous face à la caméra." : s.runM >= 3 ? "Plusieurs personnes semblent visibles à la caméra : l’entretien se passe seul." : "");
 }
 function faceSummary(){
-  if (!writtenMode()) return null;
   const st = cam.ok ? (FACE.det ? "active" : "detection_indisponible") : cam.refused ? "refusee" : "indisponible";
   const { run, runM, ...s } = FACE.s || faceNew();
   return { etat:st, ...s };
 }
-function startClip(){
-  if (!cam.ok || !J.video || !assets || typeof MediaRecorder === "undefined") return;
-  try {
-    const mime = ["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm","video/mp4"].find(m => MediaRecorder.isTypeSupported?.(m)) || "";
-    cam.chunks = []; cam.rec = new MediaRecorder(cam.stream, { mimeType:mime || undefined, videoBitsPerSecond:300000, audioBitsPerSecond:48000 });
-    cam.rec.ondataavailable = (e) => { if (e.data.size) cam.chunks.push(e.data); };
-    cam.rec.start(1000); $("selfview").classList.add("recording");
-  } catch { cam.rec = null; }
-}
-function stopClip(){
-  $("selfview").classList.remove("recording");
-  return new Promise(res => {
-    const r = cam.rec; if (!r) return res(null);
-    r.onstop = () => { const b = new Blob(cam.chunks, { type: r.mimeType || "video/webm" }); cam.rec = null; res(b.size > 0 && b.size < 19.5e6 ? b : null); };
-    try { r.stop(); } catch { res(null); }
-  });
-}
-function ivIntro(){
+async function ivIntro(){
   $("chk-ai").textContent = sample ? "OK" : "Indisponible";
   // self-hosted: ask the server whether the AI is really configured (otherwise Lina runs in scripted mode)
   if (sample && window.__SELF_HOSTED) {
     $("chk-ai").textContent = "…";
     fetch("/api/ai-status").then(r => r.json()).then(s => { IV.aiDown = !s.configured; $("chk-ai").textContent = s.configured ? "OK" : "Mode secours"; }).catch(() => { $("chk-ai").textContent = "OK"; });
   }
-  const W = writtenMode();
   $("iv-duree").textContent = cfg("dureeMaxEntretienMin") + " minutes au maximum (le temps continue de s’écouler en cas de pause ou de coupure)";
+  $("b-iv").textContent = (J.C?.iv?.log?.length || localGet("iv")?.log?.length) ? "Reprendre l’entretien" : "Démarrer l’entretien";
+  faceLoad(); // download the presence detector while the candidate reads the instructions
+  show("s-iv-intro");
+  setupIdCheck("idc-iv", "entretien", $("b-iv"));
+  $("chk-voice").textContent = $("chk-mic").textContent = "…";
+  const pr = await probeMode(); J.ivMode = null;
+  const W = pr.mode === "ecrit";
   $("chk-voice").textContent = W ? "Questions écrites" : tts && !VOICE.off ? "À tester" : "Texte à l’écran";
   $("b-testvoice").classList.toggle("hidden", W || !tts || VOICE.off);
   $("chk-mic").textContent = W ? "Non utilisé" : dict ? "À tester" : "Écrit seulement";
   $("b-testmic").classList.toggle("hidden", W || !dict);
   const env = $("iv-env"); const notes = [];
-  if (W) notes.push("Entretien écrit : chaque question s’affiche à l’écran et vous répondez par écrit, avec vos propres mots. Prenez le temps de rédiger des réponses complètes et concrètes. Les textes collés dans les réponses et les sorties de la page sont comptés. Votre caméra sert à vérifier votre présence pendant l’entretien : aucune image n’est enregistrée ni envoyée, seul le nombre de secondes sans visage visible est noté.");
-  else if (!dict) notes.push("La dictée n’est pas disponible ici : vous répondrez par écrit, sans pénalité automatique. Pour répondre à l’oral, ouvrez le lien dans Chrome ou Edge sur ordinateur.");
-  if (!W && !tts) notes.push("La voix de Lina n’est pas disponible ici : les questions s’afficheront à l’écran.");
-  if (!W && dict) notes.push("Conseil : testez le son et le micro avant de commencer (casque recommandé, dans un endroit calme). Le navigateur vous demandera une seule fois l’autorisation d’utiliser le micro.");
-  env.textContent = notes.join(" "); env.classList.toggle("hidden", !notes.length);
-  $("chk-cam").textContent = J.video || W ? "À tester" : "Désactivée";
-  $("b-testcam").classList.toggle("hidden", !(J.video || W));
-  if (W) faceLoad(); // download the detector while the candidate reads the instructions
-  $("b-iv").textContent = (J.C?.iv?.log?.length || localGet("iv")?.log?.length) ? "Reprendre l’entretien" : "Démarrer l’entretien";
-  show("s-iv-intro");
-  const oldNote = document.getElementById("cam-note"); if (oldNote) oldNote.remove();
-  if (J.video) { $("chk-cam").textContent = "…"; initCam().then(ok => { $("chk-cam").textContent = ok ? "OK" : "Non accessible"; if (!ok) { const n = el("div","alert","La caméra n’est pas accessible dans cette version de la plateforme : l’entretien se fera en audio, sans enregistrement vidéo et sans pénalité."); n.id = "cam-note"; $("b-iv").before(n); } }); }
-  setupIdCheck("idc-iv", "entretien", $("b-iv"));
+  if (W) notes.push((pr.raison && pr.raison !== "campagne" ? "Entretien écrit, car " + MODE_RAISON[pr.raison] + ". " : "Entretien écrit. ") + "Chaque question s’affiche à l’écran et vous répondez par écrit, avec vos propres mots. Prenez le temps de rédiger des réponses complètes et concrètes. Les textes collés dans les réponses et les sorties de la page sont comptés.");
+  else {
+    notes.push("Entretien oral : Lina pose les questions à voix haute, vous répondez à l’oral, puis vous relisez et corrigez si besoin la transcription avant de l’envoyer. La reconnaissance vocale fonctionne sur votre ordinateur : votre voix n’est ni envoyée ni enregistrée, seule la transcription que vous validez est conservée.");
+    if (pr.install) notes.push("Au démarrage, le navigateur téléchargera une seule fois son module de reconnaissance vocale.");
+    if (!tts) notes.push("La voix de Lina n’est pas disponible ici : les questions s’afficheront à l’écran.");
+    if (dict) notes.push("Conseil : testez le son et le micro avant de commencer (casque recommandé, dans un endroit calme). Si l’oral n’est pas possible au démarrage, l’entretien passe automatiquement à l’écrit.");
+  }
+  notes.push("Votre caméra sert à vérifier votre présence pendant l’entretien : aucune image n’est enregistrée ni envoyée, seul le nombre de secondes sans visage visible est noté.");
+  env.textContent = notes.join(" "); env.classList.remove("hidden");
+  $("chk-cam").textContent = "À tester"; $("b-testcam").classList.remove("hidden");
 }
 function ltIntro(){
   $("lt-rules").textContent = `${cfg("nbQuestionsTest")} questions à choix multiples : suites logiques, calcul, résolution de problèmes, logique verbale. Vous avez ${ltSec()} secondes par question (${ltTotalMin()} minutes au maximum)`;
@@ -2131,7 +2167,13 @@ $("b-iv").addEventListener("click", async () => {
   if (micTest && listening) dict.stop().catch(() => {});
   micTest = false; finals = ""; partial = ""; DICT.heardMs = 0; DICT.segStart = 0; voiceNote(""); status("");
   $("b-iv").disabled = true;
-  if (writtenMode()) await initCam(false); else if (J.video) await initCam();
+  const mode = await decideMode();
+  if (mode === "report") {
+    $("b-iv").disabled = false; stepper("iv");
+    okScreen("Revenez demain pour votre entretien", "Le nombre maximal d’entretiens oraux de la journée est atteint. Votre candidature est enregistrée : revenez à partir de demain avec le même lien, ou depuis « Mon espace candidat », pour passer votre entretien.", null, null);
+    return;
+  }
+  await initCam(!writtenMode()); // camera for the presence check, and the microphone in oral mode
   const C = J.C, loc = localGet("iv");
   const saved = (loc?.log?.length || 0) > (C.iv?.log?.length || 0) ? loc : C.iv; // the most advanced copy wins
   IV.clock = await ivClock();
@@ -2149,11 +2191,13 @@ $("b-iv").addEventListener("click", async () => {
     Object.assign(IV, { running:true, p:0, q:0, relance:0, lastCore:false, qNum:0, log:[], aiTurns:0, last:null, typed:!dict || writtenMode(), t0:Date.now(), partStart:Date.now(), silences:0, reprises:0, fallbacks:0, degraded:false });
     J.hidden = 0; J.hiddenMs = 0; J.collages = 0; J.collageCar = 0; J.copies = 0; J.inserts = 0; J.insertCar = 0;
   }
-  J.camOk = !!(J.video && cam.ok);
-  Object.assign(IV, { timeUp:false, motif:null, warned:{}, maxMin:IV.clock.maxMin });
+  J.camOk = cam.ok;
+  Object.assign(IV, { timeUp:false, motif:null, warned:{}, maxMin:IV.clock.maxMin, reviewing:false, qReadyAt:0, firstWordAt:0, silencesAvant:resume ? (saved.silencesAvant || []) : [] });
   $("iv-time").classList.add("hidden");
-  $("selfview").classList.toggle("hidden", !((J.video || writtenMode()) && cam.ok));
-  if (writtenMode()) faceStart(resume ? saved.visage : null);
+  const mn = $("iv-mode"); mn.classList.toggle("hidden", !(writtenMode() && J.ivModeRaison && J.ivModeRaison !== "campagne"));
+  if (J.ivModeRaison && J.ivModeRaison !== "campagne") mn.textContent = "L’entretien se fait à l’écrit, car " + MODE_RAISON[J.ivModeRaison] + ". Répondez avec vos propres mots ; cela ne vous pénalise pas.";
+  $("selfview").classList.toggle("hidden", !cam.ok);
+  faceStart(resume ? saved.visage : null);
   show("s-iv"); ctrls(); netBanner();
   IV.timer = setInterval(ivTick, 1000); ivTick();
   if (IV.timeUp) return; // came back after the time limit: the interview closes with the answers already given
@@ -2170,7 +2214,7 @@ $("b-iv").addEventListener("click", async () => {
   $("q-part").textContent = IV.parts[IV.p].titre;
   const pc = Math.round(IV.qNum / IV.totalQ * 100); $("pct").textContent = pc + "%"; $("pct").style.setProperty("--p", pc);
   IV.busy = false; ctrls(); setAv("idle");
-  await say(lastMsg.text, lang);
+  await say(lastMsg.text, lang); IV.qReadyAt = Date.now(); IV.firstWordAt = 0;
   if (!listening && !IV.busy) status(IV.typed ? "Tapez votre réponse puis envoyez." : "Appuyez sur « Répondre » quand vous êtes prêt.");
 });
 /* Interview clock. Self-hosted: the server sets the start ONCE and refuses late answers; the page only shows the
@@ -2205,8 +2249,9 @@ async function ivTimeUp(){
   if (IV.timeUp || !IV.running) return;
   IV.timeUp = true; IV.motif = "temps_ecoule"; IV.busy = true; ctrls();
   if (listening) { IV.sending = true; await dict?.stop().catch(() => {}); IV.sending = false; }
-  const pending = (IV.typed ? $("typed").value : finals + (partial ? " " + partial : "")).trim();
-  if (pending && IV.log.at(-1)?.who === "ai") pushAnswer(pending, IV.typed, IV.typed ? 0 : Date.now() - IV.ansStart, null);
+  const pending = (IV.typed || IV.reviewing ? $("typed").value : finals + (partial ? " " + partial : "")).trim();
+  if (pending && IV.log.at(-1)?.who === "ai") pushAnswer(pending, IV.typed, IV.typed ? 0 : Date.now() - IV.ansStart, IV.typed ? {} : { dicte:true, corrige: IV.reviewing && pending !== IV.reviewOrig });
+  IV.reviewing = false;
   const msg = "Le temps de l’entretien est écoulé. Merci pour vos réponses, elles sont enregistrées. Il vous reste un court test de raisonnement.";
   IV.log.push({ who:"ai", text:msg, part:IV.parts[IV.p]?.id || 1, kind:"fin", motif:"temps_ecoule" });
   $("subtitle").textContent = msg; $("iv-time").textContent = "Temps écoulé."; $("iv-time").classList.remove("hidden");
@@ -2217,7 +2262,7 @@ function saveIV(){
   if (!IV.running) return;
   const iv = { log:IV.log, p:IV.p, q:IV.q, relance:IV.relance, lastCore:IV.lastCore, qNum:IV.qNum, aiTurns:IV.aiTurns,
     elapsedSec:Math.round((Date.now() - IV.t0) / 1000), partSec:Math.round((Date.now() - IV.partStart) / 1000),
-    silences:IV.silences || 0, reprises:IV.reprises || 0, secours:IV.fallbacks || 0, hidden:J.hidden, hiddenSec:Math.round(J.hiddenMs / 1000), collages:J.collages, collageCar:J.collageCar, copies:J.copies, inserts:J.inserts, insertCar:J.insertCar, visage:FACE.s || null, at:nowIso() };
+    silences:IV.silences || 0, reprises:IV.reprises || 0, secours:IV.fallbacks || 0, hidden:J.hidden, hiddenSec:Math.round(J.hiddenMs / 1000), collages:J.collages, collageCar:J.collageCar, copies:J.copies, inserts:J.inserts, insertCar:J.insertCar, visage:FACE.s || null, silencesAvant:IV.silencesAvant || [], at:nowIso() };
   localPut("iv", iv);
   saveC({ iv });
 }
@@ -2271,8 +2316,10 @@ function nextCore(){
 function status(t){ $("status").textContent = t; }
 function ctrls(){
   $("b-answer").disabled = IV.busy; $("b-send").disabled = IV.busy;
-  $("b-answer").classList.toggle("hidden", IV.typed); $("b-send").classList.toggle("hidden", !IV.typed);
-  $("typed").classList.toggle("hidden", !IV.typed); $("live").classList.toggle("hidden", IV.typed);
+  const R = IV.reviewing; // oral answer being reviewed: the transcript is editable, then sent
+  $("b-answer").classList.toggle("hidden", IV.typed); $("b-send").classList.toggle("hidden", !IV.typed && !R);
+  $("b-send").textContent = R ? "Envoyer ma réponse" : "Envoyer";
+  $("typed").classList.toggle("hidden", !IV.typed && !R); $("live").classList.toggle("hidden", IV.typed || R);
   $("b-totext").textContent = IV.typed ? (dict ? "Revenir au micro" : "Réponse écrite (dictée indisponible)") : "Problème de micro ? Répondre par écrit";
   $("b-totext").disabled = IV.typed && !dict;
   const W = writtenMode();
@@ -2329,7 +2376,7 @@ Réponds UNIQUEMENT avec ce JSON : {"action":"question"|"relance"|"fin","message
     $("q-part").textContent = IV.parts[IV.p].titre;
     const pc = Math.round(IV.qNum / IV.totalQ * 100); $("pct").textContent = pc + "%"; $("pct").style.setProperty("--p", pc);
     IV.busy = false; ctrls(); setAv("idle");
-    await say(msg, lang);
+    await say(msg, lang); IV.qReadyAt = Date.now(); IV.firstWordAt = 0; // the silence before the answer is counted from here
     if (!listening && !IV.busy) status(IV.typed ? "Tapez votre réponse puis envoyez." : "Appuyez sur « Répondre » quand vous êtes prêt.");
   } catch (e) {
     IV.busy = false; ctrls(); setAv("idle");
@@ -2402,9 +2449,9 @@ $("b-totext").addEventListener("click", () => {
   if (!IV.typed) {
     // switching to writing: keep what was already dictated so it can be corrected
     if (listening) dict.stop().catch(() => {});
-    const kept = (finals + (partial ? " " + partial : "")).trim();
+    const kept = IV.reviewing ? $("typed").value.trim() : (finals + (partial ? " " + partial : "")).trim();
     if (kept) $("typed").value = kept;
-    finals = ""; partial = ""; stopClip();
+    finals = ""; partial = ""; IV.reviewing = false;
     IV.typed = true; ctrls(); $("typed").focus();
     status("Tapez votre réponse puis envoyez.");
   } else if (dict) { IV.typed = false; ctrls(); status("Appuyez sur « Répondre » quand vous êtes prêt."); }
@@ -2416,20 +2463,20 @@ $("b-answer").addEventListener("click", () => {
   // everything below runs synchronously inside the click, as dictation requires
   if (tts?.active?.()) tts.stop().catch(() => {});
   voiceNote("");
+  // from the review: dictation continues after the (possibly corrected) text
+  if (IV.reviewing) { finals = $("typed").value.trim(); partial = ""; IV.reviewing = false; IV.reviewEdited = IV.reviewEdited || finals !== IV.reviewOrig; ctrls(); showLive(finals); }
   const cont = !!finals.trim();
-  if (!cont) { finals = ""; partial = ""; $("live").textContent = ""; DICT.heardMs = 0; DICT.segStart = 0; IV.ansStart = Date.now(); }
+  if (!cont) { finals = ""; partial = ""; $("live").textContent = ""; DICT.heardMs = 0; DICT.segStart = 0; IV.ansStart = Date.now(); IV.reviewEdited = false; }
   const want = IV.last?.lang || "fr", lang = DICT.noLang.has(want) ? null : want;
   status(cont ? "Continuez, puis appuyez sur « J’ai terminé »." : "Parlez, puis appuyez sur « J’ai terminé ».");
   dict.start(lang ? { language:lang } : undefined).catch(e => {
     const code = e?.code;
     if (code === "stopped") return;
     if (code === "unavailable" && lang) DICT.noLang.add(want);
-    if (code === "not_granted" || (code === "unavailable" && !lang)) { IV.typed = true; $("typed").value = finals; finals = ""; stopClip(); ctrls(); }
+    if (code === "not_granted" || (code === "unavailable" && !lang)) { IV.typed = true; $("typed").value = finals; finals = ""; ctrls(); }
     status(dictMsg(code, !!lang));
-    if (!finals.trim()) stopClip();
     updAnswerBtn();
   });
-  if (!cam.rec) startClip();
 });
 $("b-validate").addEventListener("click", () => { if (!IV.busy && !listening && finals.trim()) stopAndSend(); });
 document.addEventListener("keydown", e => {
@@ -2444,7 +2491,6 @@ async function stopAndSend(){
   IV.sending = false;
   const dur = heardMs();
   const text = (finals + (partial ? " " + partial : "")).trim();
-  const clip = await stopClip();
   if (!text) {
     IV.busy = false; ctrls(); setAv("idle");
     if (wasListening) {
@@ -2455,29 +2501,42 @@ async function stopAndSend(){
     return;
   }
   IV.silenceRow = 0;
-  await sendAnswer(text, false, dur || (Date.now() - IV.ansStart), clip);
+  if (!window.__SELF_HOSTED) { await sendAnswer(text, false, dur || (Date.now() - IV.ansStart)); return; } // claude.ai version: sent as before
+  // review: the candidate reads the transcript, corrects it if needed, then sends it (or continues dictating)
+  IV.reviewing = true; IV.reviewOrig = IV.reviewOrig && IV.reviewEdited ? IV.reviewOrig : text; IV.reviewDur = dur || (Date.now() - IV.ansStart);
+  finals = ""; partial = ""; $("typed").value = text; J.typedPrev = text.length; J.pasteNow = 0; J.insertNow = 0;
+  IV.busy = false; ctrls(); setAv("idle"); $("typed").focus();
+  status("Relisez la transcription et corrigez-la si besoin, puis « Envoyer ma réponse ». « Continuer à l’oral » reprend la dictée.");
 }
 $("b-send").addEventListener("click", async () => {
   if (IV.busy) return;
   const t = $("typed").value.trim(); if (!t) { status("Votre réponse est vide."); return; }
   IV.busy = true; ctrls();
-  await stopClip();
-  await sendAnswer(t, true, 0, null);
+  if (IV.reviewing) {
+    const corrige = IV.reviewEdited || t !== IV.reviewOrig;
+    IV.reviewing = false; IV.reviewEdited = false; IV.reviewOrig = "";
+    await sendAnswer(t, false, IV.reviewDur, { dicte:true, corrige });
+  } else await sendAnswer(t, true, 0);
 });
 const HES = /\b(euh+|heu+|hum+|hmm+|um+|uh+|erm+)\b/gi;
-async function sendAnswer(text, typed, durMs, clip){
+async function sendAnswer(text, typed, durMs, how){
   if (IV.timeUp) return;
-  pushAnswer(text, typed, durMs, clip);
+  pushAnswer(text, typed, durMs, how);
   saveIV();
   await aiTurn(false);
 }
-function pushAnswer(text, typed, durMs, clip){
+/* one answer: how it was given (dictated, dictated then corrected, typed), the silence before speaking (oral),
+   and the text pasted or inserted without typing (written answer or correction of a transcript) */
+function pushAnswer(text, typed, durMs, how = {}){
   const words = text.split(/\s+/).filter(Boolean).length;
+  const silence = !typed && IV.qReadyAt && IV.firstWordAt > IV.qReadyAt ? IV.firstWordAt - IV.qReadyAt : null;
+  if (silence != null) IV.silencesAvant.push(Math.round(silence / 1000));
   /* answers are capped at 2 000 characters so that a full dossier stays under the 256 KiB document limit */
-  const entry = { who:"cand", text:text.slice(0, 2000), part:IV.parts[IV.p].id, langue:IV.parts[IV.p].langue, typed:!!typed, durMs: durMs || 0, words, hes:(text.match(HES) || []).length, q: IV.last?.text || "", ...(typed && J.pasteNow ? { colle: Math.min(J.pasteNow, text.length) } : {}), ...(typed && J.insertNow ? { insere: Math.min(J.insertNow, text.length) } : {}) };
-  J.pasteNow = 0; J.insertNow = 0; J.typedPrev = 0;
+  const entry = { who:"cand", text:text.slice(0, 2000), part:IV.parts[IV.p].id, langue:IV.parts[IV.p].langue, typed:!!typed, durMs: durMs || 0, words, hes:(text.match(HES) || []).length, q: IV.last?.text || "",
+    ...(how.dicte ? { dicte:true } : {}), ...(how.corrige ? { corrige:true } : {}), ...(silence != null ? { silenceAvantSec: Math.round(silence / 1000) } : {}),
+    ...(J.pasteNow ? { colle: Math.min(J.pasteNow, text.length) } : {}), ...(J.insertNow ? { insere: Math.min(J.insertNow, text.length) } : {}) };
+  J.pasteNow = 0; J.insertNow = 0; J.typedPrev = 0; IV.firstWordAt = 0;
   IV.log.push(entry); finals = ""; partial = ""; DICT.heardMs = 0; DICT.segStart = 0;
-  if (clip && assets) cam.uploads.push(assets.upload(clip).then(r => { entry.clip = r.id; }).catch(() => {}));
 }
 function discourseStats(log){
   const a = log.filter(m => m.who === "cand" && !m.typed && m.durMs > 3000);
@@ -2489,18 +2548,20 @@ function discourseStats(log){
 }
 async function endInterview(){
   if (listening) { IV.sending = true; await dict?.stop().catch(() => {}); IV.sending = false; }
-  if (cam.rec) await stopClip();
   faceStop(); const visage = faceSummary(); // before the camera is switched off below
   IV.running = false; clearInterval(IV.timer); setAv("idle"); voiceNote("");
-  if (cam.uploads.length) { status("Envoi des vidéos…"); await Promise.race([Promise.allSettled(cam.uploads), new Promise(r => setTimeout(r, 25000))]); }
   if (cam.stream) { cam.stream.getTracks().forEach(t => t.stop()); cam.stream = null; cam.ok = false; }
   const d = discourseStats(IV.log);
   // the transcript must reach the server before the candidate is told the interview is over
   status("Enregistrement de votre entretien…");
   await saveCritical({ transcript: IV.log.slice(0, 80), iv:null, discours:d, entretienFin:nowIso(), dureeEntretienSec: Math.round((Date.now() - IV.t0) / 1000), statut:"entretien",
     entretienFinMotif: IV.motif || "complet", dureeMaxEntretienMin: IV.maxMin,
-    video:{ demandee: !!J.video, cameraAccessible: !!J.camOk, clips: IV.log.filter(m => m.clip).length },
-    integrite:{ sortiesOnglet:J.hidden, tempsHorsOngletSec:Math.round(J.hiddenMs / 1000), reponsesEcrites:d.ecrites, silences:IV.silences || 0, reprisesEntretien:IV.reprises || 0, modeSecours:IV.fallbacks || 0, modeEntretien: writtenMode() ? "ecrit" : "oral", collages:J.collages, collageCar:J.collageCar, copiesQuestion:J.copies,
+    video:{ demandee:false, cameraAccessible: !!J.camOk, clips:0 },
+    integrite:{ sortiesOnglet:J.hidden, tempsHorsOngletSec:Math.round(J.hiddenMs / 1000), reponsesEcrites:d.ecrites, silences:IV.silences || 0, reprisesEntretien:IV.reprises || 0, modeSecours:IV.fallbacks || 0,
+      modeEntretien: writtenMode() ? "ecrit" : "oral", modeCampagne: campMode(), ...(J.ivModeRaison ? { basculeEcrit: J.ivModeRaison } : {}),
+      reponsesDictees: IV.log.filter(m => m.who === "cand" && m.dicte).length, reponsesCorrigees: IV.log.filter(m => m.who === "cand" && m.corrige).length,
+      ...(IV.silencesAvant.length ? { silenceMoyenSec: Math.round(IV.silencesAvant.reduce((a, b) => a + b, 0) / IV.silencesAvant.length), longsSilences: IV.silencesAvant.filter(s => s >= 20).length } : {}),
+      collages:J.collages, collageCar:J.collageCar, copiesQuestion:J.copies,
       insertions:J.inserts || 0, insertionCar:J.insertCar || 0, ...(visage ? { camera: visage } : {}) } },
     () => status("Connexion perdue : votre entretien sera enregistré dès le retour du réseau. Ne fermez pas cette page."));
   localDel("iv"); status("");
@@ -2593,7 +2654,13 @@ async function endLT(){
 }
 
 /* =================== final evaluation =================== */
-function transcriptOf(log){ return (log || []).map(m => (m.who === "ai" ? "LINA" : "CANDIDAT" + (m.typed ? " (écrit" + (m.colle ? ", " + m.colle + " car. collés" : "") + (m.insere ? ", " + m.insere + " car. insérés sans frappe" : "") + ")" : "")) + " [partie " + m.part + "] : " + m.text).join("\n\n"); }
+function transcriptOf(log){
+  const how = (m) => {
+    const t = [m.typed ? "écrit" : m.dicte ? (m.corrige ? "dictée puis corrigée" : "dictée") : "", m.colle ? m.colle + " car. collés" : "", m.insere ? m.insere + " car. insérés sans frappe" : "", m.silenceAvantSec >= 20 ? m.silenceAvantSec + " s de silence avant de répondre" : ""].filter(Boolean);
+    return t.length ? " (" + t.join(", ") + ")" : "";
+  };
+  return (log || []).map(m => (m.who === "ai" ? "LINA" : "CANDIDAT" + how(m)) + " [partie " + m.part + "] : " + m.text).join("\n\n");
+}
 async function evaluate(C, camp){
   if (!sample) throw { code:"unavailable" };
   return parseEval(await sample.json(evalPrompt(C, camp), { modelTier:"default", cache:false }), camp);
@@ -2612,8 +2679,8 @@ Analyse du CV déjà faite : adéquation ${C.cv?.adequation ?? "?"}/100, formati
 Questionnaire de présélection : ${C.questionnaire ? C.questionnaire.score + "/100 — " + C.questionnaire.detail.map(d => d.q + " " + d.r).join(" ; ") : "—"}
 Test de raisonnement : ${lt}
 ${C.integrite?.modeEntretien === "ecrit"
-  ? `Entretien ÉCRIT (choix de la campagne) : toutes les réponses sont rédigées. Évalue l’expression écrite et le fond ; n’évalue ni l’aisance orale ni le débit ; ne pénalise pas l’absence d’oral. Longueur moyenne ${C.discours?.motsMoyens ?? "?"} mots par réponse.${C.integrite?.collages ? ` Du texte a été collé ${C.integrite.collages} fois (réponses marquées « car. collés ») : signale-le dans les points de vigilance, sans conclure à une fraude.` : ""}${C.integrite?.insertions ? ` Du texte est apparu sans frappe au clavier ${C.integrite.insertions} fois (réponses marquées « insérés sans frappe ») : signale-le aussi dans les points de vigilance, sans conclure à une fraude.` : ""}`
-  : `Indicateurs de discours mesurés (transcription) : débit FR ${C.discours?.wpmFr ?? "?"} mots/min, EN ${C.discours?.wpmEn ?? "?"} mots/min, longueur moyenne ${C.discours?.motsMoyens ?? "?"} mots par réponse.`}
+  ? `Entretien ÉCRIT (${C.integrite?.basculeEcrit && C.integrite.basculeEcrit !== "campagne" ? "bascule automatique : " + (MODE_RAISON[C.integrite.basculeEcrit] || C.integrite.basculeEcrit) : "choix de la campagne"}) : toutes les réponses sont rédigées. Évalue l’expression écrite et le fond ; n’évalue ni l’aisance orale ni le débit ; ne pénalise pas l’absence d’oral. Longueur moyenne ${C.discours?.motsMoyens ?? "?"} mots par réponse.${C.integrite?.collages ? ` Du texte a été collé ${C.integrite.collages} fois (réponses marquées « car. collés ») : signale-le dans les points de vigilance, sans conclure à une fraude.` : ""}${C.integrite?.insertions ? ` Du texte est apparu sans frappe au clavier ${C.integrite.insertions} fois (réponses marquées « insérés sans frappe ») : signale-le aussi dans les points de vigilance, sans conclure à une fraude.` : ""}`
+  : `Indicateurs de discours mesurés (transcription) : débit FR ${C.discours?.wpmFr ?? "?"} mots/min, EN ${C.discours?.wpmEn ?? "?"} mots/min, longueur moyenne ${C.discours?.motsMoyens ?? "?"} mots par réponse.${C.integrite?.reponsesCorrigees ? ` Le candidat a relu et corrigé ${C.integrite.reponsesCorrigees} transcription(s) avant l’envoi (réponses marquées « dictée puis corrigée ») : évalue le fond, sans pénaliser la correction.` : ""}${C.integrite?.collages ? ` Du texte a été collé ${C.integrite.collages} fois (réponses marquées « car. collés ») : signale-le dans les points de vigilance, sans conclure à une fraude.` : ""}`}
 
 Structure de l’entretien : ${P_.map(p => "partie " + p.id + " " + p.titre.toLowerCase() + " (" + p.langue.toUpperCase() + ")").join(", ")}.
 Note chaque critère de 1 à 5 (1 insuffisant, 2 fragile, 3 correct, 4 bon, 5 excellent) :
@@ -2848,8 +2915,10 @@ $("show-demo").addEventListener("change", renderAdmin);
 function setTab(t){
   ADM.tab = t; if (t !== "sheet") ADM.sheet = null;
   document.querySelectorAll(".side a[data-tab]").forEach(a => a.classList.toggle("on", a.dataset.tab === (t === "sheet" ? "cands" : t)));
-  ["overview","cands","sheet","camps","audit","integ"].forEach(x => $("tab-" + x).classList.toggle("hidden", x !== t));
+  ["overview","cands","sheet","camps","audit","integ","systeme"].forEach(x => $("tab-" + x).classList.toggle("hidden", x !== t));
   if (t === "integ") renderInteg();
+  if (t === "systeme") renderSysteme();
+  if (t === "overview") ovOralAt = 0; // fresh numbers each time the dashboard is opened
   renderAdmin(); window.scrollTo({ top:0, behavior: REDUCED ? "auto" : "smooth" });
 }
 function fillCampSelect(sel, withAll, label){
@@ -2891,6 +2960,7 @@ $("f-q").addEventListener("input", renderTable);
 /* ---- overview ---- */
 function renderOverview(){
   const cid = $("ov-camp").value; const camp = ADM.camps.find(c => c.id === cid) || null;
+  ovOralGauge();
   const L = visibleCands().filter(c => !cid || c.campagneId === cid);
   const applied = L.filter(c => ["candidature","presel","entretien","termine"].includes(c.statut));
   const done = L.filter(c => c.statut === "termine");
@@ -3124,12 +3194,14 @@ function renderSheet(id, silent){
   const I = c.integrite || {};
   const sig = [];
   if (I.sortiesOnglet) sig.push(`${I.sortiesOnglet} sortie${I.sortiesOnglet > 1 ? "s" : ""} de l’onglet pendant l’entretien ou le test (${I.tempsHorsOngletSec || 0} s au total).`);
-  if (I.modeEntretien === "ecrit") sig.push("Entretien écrit (choix de la campagne) : Lina n’a pas parlé, toutes les réponses sont écrites.");
-  if (I.reponsesEcrites && I.modeEntretien !== "ecrit") sig.push(`${I.reponsesEcrites} réponse${I.reponsesEcrites > 1 ? "s" : ""} donnée${I.reponsesEcrites > 1 ? "s" : ""} par écrit au lieu de l’oral.`);
+  if (I.modeEntretien === "ecrit") sig.push(I.basculeEcrit && I.basculeEcrit !== "campagne" ? `Entretien passé à l’écrit, car ${MODE_RAISON[I.basculeEcrit] || I.basculeEcrit} : Lina n’a pas parlé, toutes les réponses sont écrites.` : "Entretien écrit (choix de la campagne) : Lina n’a pas parlé, toutes les réponses sont écrites.");
+  if (I.reponsesEcrites && I.modeEntretien !== "ecrit") sig.push(`${I.reponsesEcrites} réponse${I.reponsesEcrites > 1 ? "s" : ""} tapée${I.reponsesEcrites > 1 ? "s" : ""} au lieu d’être dictée${I.reponsesEcrites > 1 ? "s" : ""}.`);
+  if (I.modeEntretien === "oral" && I.reponsesDictees != null) sig.push(`${I.reponsesDictees} réponse${I.reponsesDictees > 1 ? "s" : ""} dictée${I.reponsesDictees > 1 ? "s" : ""}, dont ${I.reponsesCorrigees || 0} corrigée${(I.reponsesCorrigees || 0) > 1 ? "s" : ""} par le candidat avant l’envoi.`);
+  if (I.silenceMoyenSec != null) sig.push(`Silence moyen avant de répondre : ${I.silenceMoyenSec} s${I.longsSilences ? ` ; ${I.longsSilences} silence${I.longsSilences > 1 ? "s" : ""} de 20 s ou plus (repérés dans la transcription)` : ""}.`);
   if (I.silences) sig.push(`${I.silences} tentative${I.silences > 1 ? "s" : ""} de réponse sans parole détectée.`);
   if (I.reprisesEntretien) sig.push(`Entretien repris ${I.reprisesEntretien} fois après une interruption (rechargement ou coupure).`);
   if (I.modeSecours) sig.push(`${I.modeSecours} message${I.modeSecours > 1 ? "s" : ""} de Lina en mode secours : l’IA ne répondait pas, les questions prévues ont été posées sans relance personnalisée.`);
-  if (I.collages) { const nb = (c.transcript || []).filter(m => m.colle).length; sig.push(`Texte collé ${I.collages} fois dans les réponses écrites (${I.collageCar || 0} caractères${nb ? ", " + nb + " réponse" + (nb > 1 ? "s" : "") + " concernée" + (nb > 1 ? "s" : "") + ", repérée" + (nb > 1 ? "s" : "") + " « collé » dans la transcription" : ""}).`); }
+  if (I.collages) { const nb = (c.transcript || []).filter(m => m.colle).length; sig.push(`Texte collé ${I.collages} fois dans les réponses écrites ou les corrections de transcription (${I.collageCar || 0} caractères${nb ? ", " + nb + " réponse" + (nb > 1 ? "s" : "") + " concernée" + (nb > 1 ? "s" : "") + ", repérée" + (nb > 1 ? "s" : "") + " « collé » dans la transcription" : ""}).`); }
   if (I.insertions) { const nb = (c.transcript || []).filter(m => m.insere).length; sig.push(`Texte apparu sans frappe au clavier ${I.insertions} fois (${I.insertionCar || 0} caractères insérés d’un bloc : extension, remplissage automatique ou outil externe${nb ? " ; " + nb + " réponse" + (nb > 1 ? "s" : "") + " repérée" + (nb > 1 ? "s" : "") + " dans la transcription" : ""}).`); }
   if (I.copiesQuestion) sig.push(`Texte de la question copié ${I.copiesQuestion} fois pendant l’entretien.`);
   const K = I.camera;
@@ -3374,6 +3446,58 @@ async function adminApi(path, method = "GET", body){
 }
 const EVT_FR = { "candidate.completed":"Parcours terminé", "candidate.evaluated":"Évaluation IA disponible", "candidate.decision":"Décision du recruteur modifiée", "interview.scheduled":"Entretien manager confirmé", "ping":"Test" };
 const DELIV_FR = { delivered:"Livré", retrying:"Nouvelle tentative prévue", failed:"Échec" };
+// dashboard gauge "entretiens oraux aujourd'hui : X / max" (refreshed at most every 15 s)
+let ovOralAt = 0;
+async function ovOralGauge(){
+  if (!window.__SELF_HOSTED || Date.now() - ovOralAt < 15000) return; ovOralAt = Date.now();
+  try {
+    const u = await adminApi("/api/admin/usage"), box = $("ov-oral");
+    box.innerHTML = ""; box.append(gauge("Entretiens oraux aujourd’hui", u.oral.used, u.oral.max));
+    box.append(el("div","small muted", u.providers.length ? "Fournisseurs payants ce mois : " + (u.providers.reduce((a, p) => a + p.cost_cents, 0) / 100).toFixed(2) + " €" : "Fournisseurs payants ce mois : aucun (0 €)"));
+    box.onclick = () => setTab("systeme"); box.classList.remove("hidden");
+  } catch {}
+}
+/* ---- "Système" tab: today's quotas, settings (lot C); storage and status are added below (lot E) */
+const SYS_SECTIONS = []; // extra cards (lot E), each an async function(box)
+function gauge(label, used, max, warnAt = 0.8){
+  const d = el("div","sys-gauge"); const pct = max > 0 ? Math.min(100, Math.round(used / max * 100)) : 100;
+  const head = el("div"); head.style.cssText = "display:flex;justify-content:space-between;gap:10px"; head.append(el("b",null,label), el("span",null,max > 0 ? `${used} / ${max}` : `${used} / désactivé`));
+  const bar = el("div"); bar.style.cssText = "height:10px;border-radius:6px;background:var(--sunk);overflow:hidden;margin-top:6px";
+  const fill = el("i"); fill.style.cssText = `display:block;height:100%;width:${pct}%;background:${pct >= warnAt * 100 ? "#B3261E" : "var(--m-primary)"}`; bar.append(fill);
+  d.append(head, bar); return d;
+}
+async function renderSysteme(){
+  const box = $("systeme"); box.innerHTML = "";
+  if (!window.__SELF_HOSTED) { const c = card("Système"); c.append(el("p","muted","Disponible dans la version hébergée de la plateforme.")); box.append(c); return; }
+  let u, s;
+  try { [u, s] = await Promise.all([adminApi("/api/admin/usage"), adminApi("/api/admin/settings")]); }
+  catch { box.append(el("div","alert warn","Impossible de lire l’état du système. Reconnectez-vous puis réessayez.")); return; }
+  // today's quotas
+  const q = card("Aujourd’hui (" + u.day + ", heure de " + u.timezone.split("/")[1] + ")"); q.id = "sys-quota";
+  q.append(gauge("Entretiens oraux aujourd’hui", u.oral.used, u.oral.max));
+  if (u.oral.byCampaign.length) q.append(el("p","small muted", "Par campagne : " + u.oral.byCampaign.map(x => (ADM.camps.find(c => c.id === x.camp)?.titre || x.camp) + " " + x.n).join(" · ")));
+  const spent = u.providers.reduce((a, p) => a + p.cost_cents, 0) / 100;
+  q.append(el("p","small", u.providers.length ? `Fournisseurs payants ce mois (${u.month}) : ` + u.providers.map(p => `${p.provider} ${(p.cost_cents / 100).toFixed(2)} €`).join(" · ") + ` — total ${spent.toFixed(2)} € / plafond ${u.budgetCapEuros} €`
+    : `Fournisseurs payants ce mois (${u.month}) : aucun appel payant (0 €). Plafond mensuel : ${u.budgetCapEuros ? u.budgetCapEuros + " €" : "0 €, tout appel payant est bloqué"}.`));
+  box.append(q);
+  // settings
+  const st = card("Réglages"); st.id = "sys-settings";
+  st.append(el("p","small muted","Le plafond compte les entretiens oraux démarrés depuis minuit. Un entretien abandonné dans ses 2 premières minutes, sans réponse, libère sa place."));
+  const f = (id, lab, node) => { const d = el("div","field"); const l = el("label","lbl",lab); l.htmlFor = id; node.id = id; d.append(l, node); return d; };
+  const n = (k, min, max) => { const i = el("input"); i.type = "number"; i.min = min; i.max = max; i.step = 1; i.value = s.settings[k]; return i; };
+  const mx = n("oral_interviews_max_per_day", 0, 1000), mc = n("oral_interviews_max_per_campaign_per_day", 0, 1000), bc = n("monthly_budget_cap", 0, 100000);
+  const bh = el("select"); bh.append(new Option("Basculer l’entretien en mode écrit", "ecrit"), new Option("Proposer de revenir le lendemain", "report")); bh.value = s.settings.oral_cap_behavior;
+  const g = el("div","grid2"); g.append(f("set-max","Entretiens oraux par jour (toutes campagnes)",mx), f("set-maxc","Par campagne et par jour (0 = sans limite propre)",mc), f("set-beh","Quand le plafond est atteint",bh), f("set-budget","Plafond mensuel des fournisseurs payants (€, 0 = aucun appel payant)",bc));
+  const msg = el("div","small"); const sv = el("button","btn sm","Enregistrer les réglages");
+  sv.onclick = async () => {
+    sv.disabled = true; msg.textContent = "";
+    try { await adminApi("/api/admin/settings", "PUT", { oral_interviews_max_per_day:+mx.value, oral_interviews_max_per_campaign_per_day:+mc.value, oral_cap_behavior:bh.value, monthly_budget_cap:+bc.value }); msg.textContent = "Réglages enregistrés."; renderSysteme(); }
+    catch { msg.textContent = "Valeurs refusées : vérifiez les bornes."; }
+    sv.disabled = false;
+  };
+  st.append(g, sv, msg); box.append(st);
+  for (const fn of SYS_SECTIONS) { try { await fn(box); } catch {} }
+}
 async function renderInteg(){
   const box = $("integ"); box.innerHTML = "";
   const ex = card("Export pour l’ATS"); ex.style.marginBottom = "16px";
@@ -3678,8 +3802,8 @@ function openCampEditor(c){
     ddLbl.textContent = T_.embauche ? "Prise de poste souhaitée" : "Début du stage";
   };
   ty.onchange = syncType;
-  const me = el("select"); me.append(new Option("Écrit : Lina ne parle pas, questions et réponses écrites (collages détectés)","ecrit"), new Option("Oral : Lina pose les questions à voix haute, réponses à l’oral","oral"));
-  me.value = c ? (v.modeEntretien || "oral") : "ecrit";
+  const me = el("select"); me.append(new Option("Oral si disponible, sinon écrit (recommandé)","auto"), new Option("Écrit : Lina ne parle pas, questions et réponses écrites (collages détectés)","ecrit"), new Option("Oral : Lina pose les questions à voix haute, réponses à l’oral (écrit si l’oral est impossible)","oral"));
+  me.value = c ? (v.modeEntretien || "oral") : "auto";
   const g1 = el("div","grid2"); g1.style.marginTop = "14px"; g1.append(f("ce-t","Titre",ti), f("ce-v","Visibilité",vi)); box.append(g1);
   box.append(f("ce-d","Description",de), f("ce-x","Exigences du poste",ex), jobBox, f("ce-me","Mode de l’entretien",me));
   const ddField = f("ce-dd","Début du stage",dd), ddLbl = ddField.querySelector("label");
