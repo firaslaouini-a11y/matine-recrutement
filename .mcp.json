@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "matine-recrutement": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["mcp/matine-server.mjs"]
+    }
+  }
+}
