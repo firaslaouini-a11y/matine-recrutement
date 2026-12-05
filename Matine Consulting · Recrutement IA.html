@@ -6,7 +6,7 @@
 <title>Matine Consulting · Recrutement IA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600;700;800&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -22,7 +22,10 @@
   --ok:#970048; --mid:#C99400; --low:#8A8287;
   --shadow:0 1px 2px rgba(60,0,30,.06),0 8px 28px rgba(60,0,30,.07);
   --font:"Klavika","Barlow","Segoe UI",system-ui,sans-serif;
-  --r:18px;
+  /* same family, narrower width for headlines and figures: closer to Klavika, the Matine brand face */
+  --font-display:"Klavika","Barlow Semi Condensed","Barlow","Segoe UI",system-ui,sans-serif;
+  --r:16px; --r-sm:10px;
+  --hair:0 1px 0 rgba(60,0,30,.04);
   color-scheme:light; box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
 }
@@ -50,8 +53,10 @@ button{font-family:inherit}
 .muted{color:var(--muted)}
 .small{font-size:14px}
 h1,h2,h3{margin:0;letter-spacing:-.01em;line-height:1.15}
-h1{font-weight:700;font-size:clamp(36px,5vw,62px);letter-spacing:-.025em}
-h2{font-weight:700;font-size:clamp(24px,2.6vw,32px);color:var(--head)}
+h1,h2{font-family:var(--font-display);text-wrap:balance}
+h1{font-weight:700;font-size:clamp(38px,5.4vw,68px);line-height:1.02;letter-spacing:-.015em}
+h2{font-weight:700;font-size:clamp(26px,2.8vw,34px);color:var(--head);letter-spacing:-.005em}
+.kpi b,.gauge .val b,.pfe-stats b,.tier b,.cat b{font-family:var(--font-display)}
 h3{font-weight:600;font-size:18px}
 
 /* top bar */
@@ -71,6 +76,11 @@ h3{font-weight:600;font-size:18px}
 .btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
 .btn.ghost:hover{box-shadow:inset 0 0 0 1.5px var(--brand);filter:none}
 .btn.light{background:#fff;color:var(--m-dark)}
+/* secondary action on the dark bands: outlined, so the yellow button stays the one main action */
+.btn.outline-light{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6)}
+.btn.outline-light:hover{background:rgba(255,255,255,.1);filter:none}
+.link-light{color:rgba(255,255,255,.85);font-weight:500;font-size:16px;text-underline-offset:4px;padding:8px 4px;align-self:center}
+.link-light:hover{color:#fff}
 /* account bar of « Mon espace candidat », on the dark band: white text and buttons */
 #esp-acct, #esp-acct .small{color:#fff}
 #esp-acct .btn.ghost{color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)}
@@ -92,6 +102,8 @@ h3{font-weight:600;font-size:18px}
 .pill.demo{background:var(--yellow-soft);color:#7A5B00;font-size:11px;padding:3px 8px}
 .alert{padding:13px 16px;border-radius:12px;background:var(--soft);color:var(--ink);font-size:15px;margin-bottom:16px}
 .alert.warn{background:#FBE3EA;color:#8E1440}
+/* recruiter notice: information first, not an alarm (a real problem still stands out by its edge) */
+#adm-warn{background:var(--surface);color:var(--muted);border:1px solid var(--line);border-left:4px solid var(--m-primary);font-size:14px;border-radius:var(--r-sm)}
 
 /* forms */
 label.lbl{display:block;font-size:14px;font-weight:600;margin:0 0 6px}
@@ -119,10 +131,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand)}
 /* ===== vitrine ===== */
 .hero{background:radial-gradient(1200px 500px at 80% -10%,rgba(151,0,72,.85),transparent 60%),linear-gradient(180deg,var(--m-dark),#4A0025);color:#fff;padding:72px 0 88px;overflow:hidden}
 .hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
-.hero h1{color:#fff}
-.hero h1 em{font-style:normal;color:var(--m-yellow)}
+.hero .wrap > *{min-width:0}
+.hero h1{color:#fff;font-size:clamp(38px,5vw,62px)}
 .hero p.lede{font-size:19px;color:rgba(255,255,255,.82);max-width:32em;margin:22px 0 30px}
-.hero .cta{display:flex;gap:12px;flex-wrap:wrap}
+.hero .cta{display:flex;gap:12px 16px;flex-wrap:wrap;align-items:center}
 .glass{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:22px;padding:22px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .hero-sheet{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center}
 .hero-sheet .bars{display:grid;gap:10px}
@@ -133,7 +145,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand)}
 .hero-reco b{display:block;color:#fff;font-size:15px;margin-bottom:4px}
 section.band{padding:72px 0}
 .journey{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:34px}
-.journey .card{position:relative;padding-top:56px}
+.journey .card{position:relative;padding-top:56px;box-shadow:var(--hair)}
 .journey .n{position:absolute;top:20px;left:24px;width:28px;height:28px;border-radius:50%;background:var(--m-primary);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
 .journey p{margin:8px 0 0;color:var(--muted);font-size:15px}
 .journey .dur{font-size:13px;font-weight:600;color:var(--m-mid)}
@@ -225,7 +237,7 @@ footer.foot{padding:36px 0 52px;color:var(--muted);font-size:14px;border-top:1px
 .lt-q{font-size:clamp(19px,2.3vw,24px);font-weight:600;line-height:1.35;margin-bottom:22px}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .opts button{appearance:none;text-align:left;font:500 16px var(--font);padding:16px 18px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;display:flex;gap:12px;align-items:center;transition:all .15s}
-.opts button:hover{border-color:var(--m-primary);transform:translateY(-1px)}
+.opts button:hover{border-color:var(--m-primary)}
 .opts button b{width:28px;height:28px;border-radius:8px;background:var(--sunk);display:grid;place-items:center;font-size:13px;flex:none}
 .opts button.picked{border-color:var(--m-primary);background:var(--soft)}
 .opts button.picked b{background:var(--m-primary);color:#fff}
@@ -246,8 +258,8 @@ footer.foot{padding:36px 0 52px;color:var(--muted);font-size:14px;border-top:1px
 .main{padding:28px 32px 64px;min-width:0}
 .main-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
-.kpi{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:var(--shadow);position:relative;overflow:hidden}
-.kpi b{display:block;font-size:36px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:18px 20px;box-shadow:var(--hair);position:relative;overflow:hidden}
+.kpi b{display:block;font-size:40px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
 .kpi span{font-size:14px;color:var(--muted)}
 .kpi.hl{background:linear-gradient(135deg,var(--m-primary),var(--m-dark));color:#fff;border:0}
 .kpi.hl span{color:rgba(255,255,255,.8)}
@@ -389,7 +401,7 @@ table.t.compact{min-width:0}
 .pfe-section-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:40px 0 16px}
 .pfe-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
 .pfe-card{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--line);border-top:5px solid var(--dom,var(--m-primary));border-radius:var(--r);padding:20px;box-shadow:var(--shadow);transition:transform .15s,box-shadow .15s}
-.pfe-card:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(60,0,30,.08),0 14px 34px rgba(60,0,30,.12)}
+.pfe-card:hover{box-shadow:0 2px 4px rgba(60,0,30,.08),0 14px 34px rgba(60,0,30,.12)}
 .pfe-ref{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--head)}
 .pfe-ref span:last-child{color:var(--muted);font-weight:600;letter-spacing:0;text-align:right}
 .pfe-card h3{font-size:19px;line-height:1.25}
@@ -457,7 +469,20 @@ table.t.compact{min-width:0}
   .side .sep,.side .demo-tg{display:none}
   .main{padding:20px 16px 56px}
   .sheet-hero{grid-template-columns:1fr;text-align:center;justify-items:center}
-  .topbar nav a.opt{display:none}
+  /* phones: the logo leads home; the offers and the PFE Book stay one tap away */
+  .topbar nav a[data-nav="accueil"]{display:none}
+  .topbar nav{overflow-x:auto;scrollbar-width:none;min-width:0}
+  .topbar nav a{white-space:nowrap;padding:8px 8px;font-size:13.5px}
+  .topbar .wrap{gap:10px;padding:0 12px}
+  .logo-chip span{display:none}
+  .logo-chip img{height:30px;padding:3px 6px}
+}
+@media (max-width:600px){
+  .nav-long{display:none}
+  .hero-sheet{grid-template-columns:1fr;justify-items:center}
+  .hero-sheet .bars{width:100%}
+  .tier{flex-wrap:wrap}
+  .pill{white-space:normal}
 }
 @media (max-width:600px){
   .grid2,.grid3,.opts,.journey{grid-template-columns:1fr}
@@ -476,9 +501,9 @@ table.t.compact{min-width:0}
     <a class="logo-chip" href="#accueil"><img id="logo" alt="Matine Consulting"><span>Recrutement IA</span></a>
     <nav aria-label="Navigation">
       <a class="opt" href="#accueil" data-nav="accueil">Plateforme</a>
-      <a class="opt" href="#postuler" data-nav="postuler">PFE Book 2027</a>
-      <a class="opt" href="#offres" data-nav="offres">Offres d’emploi</a>
-      <a href="#espace" data-nav="espace">Mon espace candidat</a>
+      <a class="opt" href="#postuler" data-nav="postuler">PFE Book<span class="nav-long"> 2027</span></a>
+      <a class="opt" href="#offres" data-nav="offres">Offres<span class="nav-long"> d’emploi</span></a>
+      <a href="#espace" data-nav="espace">Mon espace<span class="nav-long"> candidat</span></a>
     </nav>
   </div>
 </header>
@@ -488,12 +513,12 @@ table.t.compact{min-width:0}
   <section class="hero">
     <div class="wrap">
       <div>
-        <h1>Repérez en 40 minutes les candidats qui méritent <em>un entretien manager</em>.</h1>
+        <h1>Repérez en 40 minutes les candidats qui méritent un entretien manager.</h1>
         <p class="lede">Candidature, présélection, entretien vidéo avec Lina, test de raisonnement : chaque étape alimente une note sur 100, pondérée selon le poste, et une recommandation argumentée. Le recruteur garde toujours la décision.</p>
         <div class="cta">
           <a class="btn yellow lg" href="#postuler">PFE Book : stages de fin d’études</a>
-          <a class="btn yellow lg" href="#offres">Offres d’emploi</a>
-          <a class="btn light lg" href="#espace">Suivre ma candidature</a>
+          <a class="btn outline-light lg" href="#offres">Offres d’emploi</a>
+          <a class="link-light" href="#espace">Suivre ma candidature</a>
         </div>
       </div>
       <div class="glass">
