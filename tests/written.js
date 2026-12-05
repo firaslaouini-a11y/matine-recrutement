@@ -83,11 +83,8 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     ok("sheet: no misleading 'réponses par écrit au lieu de l’oral'", !/au lieu de l’oral/.test(await sheet()));
     await sleep(800); await A.evaluate(() => [...document.querySelectorAll("#tab-sheet button")].find(b => b.textContent.includes("Évaluer via claude.ai")).click());
     await waitFor(A, () => !!document.getElementById("manual-prompt"));
-    await A.evaluate(() => [...document.querySelectorAll("#manual-dlg button")].find(b => b.textContent.includes("Enregistrer")) && 0);
-    // step 1 (CV) → paste a minimal answer to reach the evaluation instruction
-    await A.$eval("#manual-answer", e => { e.value = '{"adequation":70,"formation_experience":65}'; });
-    await A.evaluate(() => [...document.querySelectorAll("#manual-dlg button")].find(b => b.textContent.includes("Enregistrer")).click());
-    ok("evaluation instruction knows the interview was written", await waitFor(A, () => /Entretien ÉCRIT/.test(document.getElementById("manual-prompt").value) && /collé 1 fois/.test(document.getElementById("manual-prompt").value)));
+    // v3 lot C: one step; the anonymised dossier tells the interview was written and carries the paste counter
+    ok("evaluation instruction knows the interview was written", await waitFor(A, () => /"mode": "ecrit"/.test(document.getElementById("manual-prompt").value) && /"collages": 1/.test(document.getElementById("manual-prompt").value)), await A.$eval("#manual-prompt", e => (e.value.match(/"entretien"[\s\S]{0,120}/) || [""])[0]));
     ok("no JS errors", errors.length === 0, errors.join(" | "));
   } catch (e) { results.push("CRASH " + (e.stack || e)); }
   console.log(results.join("\n")); console.log("\n" + results.filter(r => r.startsWith("PASS")).length + "/" + results.length + " passed");

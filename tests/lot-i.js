@@ -45,7 +45,9 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     // submit: schema refused, then accepted
     r = await call("submit_evaluation", { id: d1.id, result: { score: 300 } });
     ok("submit_evaluation: invalid result refused, nothing sent", r.isError && /non conforme/.test(r.content[0].text), r.content[0].text);
-    const valid = { score: 71, criteres: d1.grille.map(g => ({ id: g.id, note: 3, justification: "Éléments concrets." })), forts: ["Stage en conseil"], vigilance: [], recommandation: "rev", analyse: "Profil intéressant." };
+    const valid = { score: 71, criteres: d1.grille.map(g => ({ id: g.id, note: 3, justification: "Éléments concrets." })), preuves: d1.grille.map(g => ({ critere: g.id, citation: "stage de conseil en stratégie … modèle financier", source: "reponse" })), forts: ["Stage en conseil"], vigilance: [], recommandation: "rev", analyse: "Profil intéressant." };
+    r = await call("submit_evaluation", { id: d1.id, result: { ...valid, preuves: valid.preuves.map((p, i) => i ? p : { ...p, citation: "phrase inventée par le modèle" }) } });
+    ok("submit_evaluation: invented quote refused before sending", r.isError && /introuvable mot pour mot/.test(r.content[0].text), r.content[0].text);
     r = await call("submit_evaluation", { id: d1.id, result: valid });
     ok("submit_evaluation: stored « IA, à valider »", !r.isError && r.structuredContent.statut === "IA, à valider", r.content[0].text);
     r = await call("submit_evaluation", { id: d1.id, result: valid });

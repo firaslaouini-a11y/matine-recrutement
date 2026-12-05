@@ -71,7 +71,10 @@ const CVS = [
     integrite: { modeEntretien: "oral" }, oralBlocages: { n: 2, parCause: { dictee_indisponible: 2 }, derniere: { raison: "dictee_indisponible", navigateur: "Safari", at: new Date().toISOString() } },
     entretienMode: { effectif: "oral", at: new Date().toISOString(), diag: { navigateur: "Chrome 140" } }, termineAt: new Date().toISOString() });
   doc(`dossiers/${U1}`, { etats: { campJ: "termine" } });
-  doc(`evaluations/${U1}__campJ`, { uid: U1, campagneId: "campJ", eval: { entretienScore: 70, criteres: [], origine: "Claude Code (SSH)", statutValidation: "a_valider" } });
+  doc(`evaluations/${U1}__campJ`, { uid: U1, campagneId: "campJ", eval: { entretienScore: 70, origine: "Claude Code (SSH)", statutValidation: "a_valider",
+    criteres: [{ id: "parcours", note: 4, justification: "Stage pertinent.", niveau: "souhaitable", preuve: { citation: "stage de 6 mois chez KPMG", source: "cv" } },
+               { id: "communication", note: 3, justification: "Présente ses travaux.", niveau: "souhaitable", preuve: { citation: "M. [NOM] a présenté ses travaux au comité", source: "cv" } },
+               { id: "anglais", note: 2, justification: "Aucun élément.", niveau: "obligatoire", preuve: { citation: "non trouvé", source: "non_trouve" } }] } });
   doc(`dossiers/${U2}/c/campJ`, { uid: U2, campagneId: "campJ", statut: "termine", prenom: "Lina", nom: "Validee", consentement: { photo: true }, identite: { photos: [{ id: P2, etape: "test", at: new Date().toISOString() }] }, transcript: [], termineAt: new Date().toISOString() });
   doc(`dossiers/${U2}`, { etats: { campJ: "termine" } });
   doc(`evaluations/${U2}__campJ`, { uid: U2, campagneId: "campJ", eval: { entretienScore: 66, criteres: [], statutValidation: "validee" } });
@@ -134,6 +137,13 @@ const CVS = [
     /* sheet: photo hidden, then shown after an explicit, confirmed opening */
     await A.evaluate((k) => __mc.openSheet(k), U1 + "__campJ");
     ok("fiche : photo masquée, bouton « Afficher la photo »", await waitFor(A, () => !!document.getElementById("b-photo-reveal") && !document.querySelector(".photos img"), 8000));
+    /* v3 lot C: evidence on the sheet, highlighted in the CV text (anonymisation markers match the original name) */
+    const pv = await A.$$("#tab-sheet button.preuve");
+    ok("preuves : une par critère cité, « non trouvée » pour le critère obligatoire sans preuve", pv.length === 2 && /non trouvée dans le dossier \(critère obligatoire/.test(await A.$eval("#tab-sheet", e => e.textContent)));
+    await pv[0].click();
+    ok("clic sur une preuve du CV : texte du CV ouvert, passage surligné", await waitFor(A, () => document.getElementById("cv-text-box")?.open && document.querySelector("#cv-text mark.hl")?.textContent === "stage de 6 mois chez KPMG"));
+    await pv[1].click();
+    ok("citation avec marqueur [NOM] retrouvée dans le texte original", await waitFor(A, () => /^M\. Ben Hadj Ali a présenté ses travaux au comité$/.test(document.querySelector("#cv-text mark.hl")?.textContent || "") && document.querySelectorAll("mark.hl").length === 1), await A.evaluate(() => document.querySelector("mark.hl")?.textContent));
     A.once("dialog", d => d.accept());
     await A.click("#b-photo-reveal");
     ok("fiche : photo affichée après confirmation", await waitFor(A, () => !!document.querySelector(".photos img") && document.querySelector(".photos img").naturalWidth > 0, 8000));

@@ -56,6 +56,7 @@ const run = (script, args, input) => spawnSync(process.execPath, [path.join(APP_
     run("eval-export.js", []); ok("export: read-only (database unchanged)", fs.readFileSync(path.join(DATA, "recrutement.sqlite")).length === before);
     /* ---------- import: refusals */
     const valid = { id: d.id, score: 74, criteres: d.grille.map((g, i) => ({ id: g.id, note: 3 + (i % 2), justification: "Réponse structurée sur ce point.", exemple: "j'ai construit un modèle financier" })),
+      preuves: d.grille.map(g => ({ critere: g.id, citation: "j'ai fait un stage en conseil où j'ai construit un modèle financier", source: "reponse" })),
       forts: ["Expérience concrète en conseil"], vigilance: ["Texte collé une fois : à vérifier"], recommandation: "rec", analyse: "Profil solide, réponses factuelles.", cv: { adequation: 70, formation_experience: 65, resume: "Stage en conseil." } };
     let r = run("eval-import.js", [d.id], "{ pas du json");
     ok("import: malformed JSON refused (exit 1)", r.status === 1 && /JSON illisible/.test(r.stderr), r.stderr);
@@ -93,9 +94,9 @@ const run = (script, args, input) => spawnSync(process.execPath, [path.join(APP_
     await A.evaluate(() => document.getElementById("eval-save").click());
     ok("sheet: correction saved (status « corrigée », score recomputed)", await waitFor(A, () => /statut : corrigée par le recruteur/.test(document.getElementById("eval-status")?.textContent || ""), 8000));
     /* ---------- grids in sync with the page */
-    const pageGrids = await A.evaluate(() => [__mc.modeleOf({ typeContrat: "stage_pfe" }).grille, __mc.modeleOf({ typeContrat: "cdi" }).grille].map(g => g.map(x => [x.id, x.label, x.desc])));
+    const pageGrids = await A.evaluate(() => [__mc.modeleOf({ typeContrat: "stage_pfe" }).grille, __mc.modeleOf({ typeContrat: "cdi" }).grille].map(g => g.map(x => [x.id, x.label, x.desc, x.niveau, x.indices])));
     const { GRID9, GRID_CDI } = await import(require("url").pathToFileURL(path.join(APP_DIR, "evaluation.js")).href);
-    ok("evaluation.js grids identical to the page's", JSON.stringify(pageGrids) === JSON.stringify([GRID9, GRID_CDI].map(g => g.map(x => [x.id, x.label, x.desc]))));
+    ok("evaluation.js grids identical to the page's (with mandatory/desirable and hints)", JSON.stringify(pageGrids) === JSON.stringify([GRID9, GRID_CDI].map(g => g.map(x => [x.id, x.label, x.desc, x.niveau, x.indices]))));
     /* ---------- PC side: schema checked before anything is sent */
     const EV = path.join(APP_DIR, "evaluations"); fs.mkdirSync(EV, { recursive: true });
     fs.writeFileSync(path.join(EV, "a-evaluer.json"), JSON.stringify(out));

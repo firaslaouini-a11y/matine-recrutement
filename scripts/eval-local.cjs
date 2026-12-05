@@ -31,8 +31,9 @@ fs.mkdirSync(DIR, { recursive: true });
     const dossier = batch?.dossiers.find(d => d.id === a1);
     if (!dossier) { console.error("Ce dossier n’est pas dans evaluations/a-evaluer.json : relancez fetch."); process.exit(1); }
     let result; try { result = JSON.parse(fs.readFileSync(file, "utf8").replace(/^﻿/, "")); } catch (e) { console.error("JSON illisible : " + e.message); process.exit(1); }
-    const { validateEvaluation } = await import("../evaluation.js");
+    const { validateEvaluation, verifyQuotes } = await import("../evaluation.js");
     const errs = validateEvaluation(result, dossier.grille);
+    if (!errs.length) errs.push(...verifyQuotes(result, dossier));
     if (errs.length) { console.error("Non conforme au schéma (rien n’a été envoyé) :\n  - " + errs.join("\n  - ")); process.exit(1); }
     const r = ssh(`cd ${APP} && node scripts/eval-import.js ${a1}${process.argv.includes("--force") ? " --force" : ""}`, JSON.stringify(result));
     process.stdout.write(r.stdout || ""); process.stderr.write(r.stderr || "");

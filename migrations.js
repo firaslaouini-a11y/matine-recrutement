@@ -6,7 +6,9 @@
        node scripts/migrate.js chemin\vers\copie.sqlite
    Append new migrations at the end; never edit or reorder one that has already been deployed. */
 
-const hasColumn = (db, table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === col);
+import { GRID9, GRID_CDI } from "./evaluation.js";
+
+const hasColumn =(db, table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === col);
 const addColumn = (db, table, col, type) => { if (!hasColumn(db, table, col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`); };
 
 export const MIGRATIONS = [
@@ -64,6 +66,23 @@ export const MIGRATIONS = [
         CREATE TABLE IF NOT EXISTS journal_ecritures (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, par TEXT NOT NULL, outil TEXT NOT NULL, cible TEXT NOT NULL, resume TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS journal_ecritures_at ON journal_ecritures(at);
       `);
+    },
+  },
+  {
+    id: "005-grille-obligatoire-souhaitable",
+    // v3 lot C: the grid copied into each campaign gets « obligatoire / souhaitable » and its hints, from the standard
+    // criterion with the same id; a criterion that already has a level, or an unknown one, is left as it is
+    up(db) {
+      const std = new Map([...GRID9, ...GRID_CDI].map(g => [g.id, g]));
+      const rows = db.prepare("SELECT path, data FROM docs WHERE parent = 'campagnes' OR parent = 'modeles'").all();
+      const put = db.prepare("UPDATE docs SET data = ? WHERE path = ?");
+      for (const r of rows) {
+        const d = JSON.parse(r.data), g = r.path.startsWith("modeles/") ? d.grille : d.modele?.grille;
+        if (!Array.isArray(g)) continue;
+        let changed = false;
+        for (const c of g) { const s = std.get(c?.id); if (s && !c.niveau) { c.niveau = s.niveau; c.indices ??= s.indices; changed = true; } }
+        if (changed) put.run(JSON.stringify(d), r.path);
+      }
     },
   },
 ];

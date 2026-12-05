@@ -11,7 +11,8 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { scoreCandidate, RECO, DECISIONS } from "./scoring.js";
 import { migrate } from "./migrations.js";
-import { opaqueId } from "./evaluation.js";
+import { opaqueId, anonymisedDossier, gridOf, validateEvaluation, verifyQuotes, toStoredEval, ORIGINES } from "./evaluation.js";
+import { scoreLogic } from "./scoring.js";
 import { makeLogger, dirSize, backupNow, listBackups, retentionScan, anonymiseApplication, deleteCandidate } from "./ops.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -810,6 +811,35 @@ const server = http.createServer(async (req, res) => {
         photoReveals.set(uid + "__" + camp, Date.now() + 3600000);
         journal(ADMIN_USER || "recruteur", "afficher_photo", opaqueId(uid + "__" + camp, ADMIN_PASSWORD), scoreValidated(uid, camp) ? "photo d’identité affichée (score validé)" : "photo d’identité affichée AVANT validation du score");
         return json(res, 200, { ok: true, until: new Date(Date.now() + 3600000).toISOString() });
+      }
+      /* « Évaluer via claude.ai » (v3 lot C): the SAME instructions (prompts/evaluation.md) and the SAME anonymised
+         dossier as the batch evaluation; the pasted answer goes through the same schema and quote check */
+      if (p === "/api/admin/eval-dossier" && req.method === "GET") {
+        const [uid, camp] = String(url.searchParams.get("key") || "").split("__"), dp = `dossiers/${uid}/c/${camp}`;
+        if (!uid || !camp || !checkPath(dp, true)) return fail(res, 400, "invalid_argument");
+        const cur = q.get.get(dp); if (!cur) return fail(res, 404, "not_found");
+        const d = JSON.parse(cur.data), cr = q.get.get("campagnes/" + camp), c = cr ? JSON.parse(cr.data) : null, kr = q.get.get("config/logique");
+        let prompt = ""; try { prompt = fs.readFileSync(path.join(HERE, "prompts", "evaluation.md"), "utf8"); } catch { return fail(res, 500, "unavailable"); }
+        const dossier = anonymisedDossier({ key: uid + "__" + camp, d, camp: c, logic: d.logique ? scoreLogic(d.logique, kr ? JSON.parse(kr.data).cles : null) : null, secret: ADMIN_PASSWORD });
+        return json(res, 200, { prompt, dossier });
+      }
+      if (p === "/api/admin/eval-import" && req.method === "POST") {
+        const b = await readJson(req, 256 * 1024), [uid, camp] = String(b.key || "").split("__"), dp = `dossiers/${uid}/c/${camp}`;
+        if (!uid || !camp || !checkPath(dp, true)) return fail(res, 400, "invalid_argument");
+        const cur = q.get.get(dp); if (!cur) return fail(res, 404, "not_found");
+        const d = JSON.parse(cur.data), cr = q.get.get("campagnes/" + camp), c = cr ? JSON.parse(cr.data) : null, grille = gridOf(c);
+        const r = b.result && typeof b.result === "object" ? { ...b.result } : null; if (r) delete r.id;
+        const errs = r ? validateEvaluation(r, grille) : ["le résultat doit être un objet JSON"];
+        if (!errs.length) errs.push(...verifyQuotes(r, anonymisedDossier({ key: uid + "__" + camp, d, camp: c, logic: null, secret: ADMIN_PASSWORD })));
+        if (errs.length) return json(res, 422, { error: "invalid_result", details: errs });
+        const ep = `evaluations/${uid}__${camp}`, er = q.get.get(ep), ev = er ? JSON.parse(er.data) : { uid, campagneId: camp };
+        if (ev.eval && !b.force) return json(res, 409, { error: "exists", details: ["une évaluation existe déjà pour ce dossier"] });
+        ev.eval = toStoredEval(r, grille, ORIGINES.manuel);
+        if (r.cv) ev.cv = { adequation: r.cv.adequation, formation_experience: r.cv.formation_experience, score10: Math.round(r.cv.adequation) / 10, resume: r.cv.resume || "", origine: ORIGINES.manuel, at: new Date().toISOString() };
+        ev.erreur = null; ev.manuel = true;
+        q.put.run(ep, "evaluations", JSON.stringify(ev), Date.now()); bump();
+        journal(ADMIN_USER || "recruteur", "submit_evaluation", opaqueId(uid + "__" + camp, ADMIN_PASSWORD), `évaluation claude.ai « IA, à valider » : score ${r.score}, recommandation ${r.recommandation}${b.force ? " (remplacement)" : ""}`);
+        return json(res, 200, { ok: true });
       }
       /* journal of sensitive actions (MCP writes, photo openings): the last 100, or all as CSV */
       if (p === "/api/admin/journal" && req.method === "GET") {

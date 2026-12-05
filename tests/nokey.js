@@ -88,20 +88,31 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const mbtn = await A.evaluateHandle(() => [...document.querySelectorAll("#tab-sheet button")].find(b => b.textContent.includes("Évaluer via claude.ai")));
     ok("sheet offers the free claude.ai evaluation", !!(await mbtn.evaluate(b => !!b).catch(() => false)));
     await sleep(800); await A.evaluate(() => [...document.querySelectorAll("#tab-sheet button")].find(b => b.textContent.includes("Évaluer via claude.ai")).click());
-    ok("step 1 = CV instruction", await waitFor(A, () => /Analyse du CV/.test(document.querySelector("#manual-dlg h3")?.textContent || "") && /Tu analyses un CV/.test(document.getElementById("manual-prompt").value)));
+    // v3 lot C: one step, the same instructions and anonymised dossier as the batch evaluation, evidence checked
+    ok("one step: prompts/evaluation.md + anonymised dossier", await waitFor(A, () => /Évaluation du dossier/.test(document.querySelector("#manual-dlg h3")?.textContent || "") && /Consignes d'évaluation/.test(document.getElementById("manual-prompt").value) && /"grille"/.test(document.getElementById("manual-prompt").value)));
+    const promptTxt = await A.$eval("#manual-prompt", e => e.value);
+    ok("instruction anonymised (no first name, no e-mail)", !/Amine|@/.test(promptTxt.split("## Dossier à évaluer")[1] || "x@"), (promptTxt.split("## Dossier à évaluer")[1] || "").match(/Amine|@\S+/)?.[0]);
     const pasteSave = async (txt) => { await A.$eval("#manual-answer", (e, t) => { e.value = t; }, txt); await A.evaluate(() => [...document.querySelectorAll("#manual-dlg button")].find(b => b.textContent.includes("Enregistrer")).click()); };
     await pasteSave("pas du json");
     ok("unreadable answer → clear message", await waitFor(A, () => /illisible/.test(document.querySelector("#manual-dlg").textContent)));
-    await pasteSave('Voici :\n```json\n{"adequation":78,"formation_experience":70,"resume":"Profil stratégie.","competences":["Excel"],"langues":["Français","Anglais"]}\n```');
-    ok("step 2 = evaluation instruction, anonymised", await waitFor(A, () => /Évaluation de l’entretien/.test(document.querySelector("#manual-dlg h3").textContent) && /\(anonymisé\)/.test(document.getElementById("manual-prompt").value) && !/Amine/.test(document.getElementById("manual-prompt").value.split("Transcription")[0])));
-    const crit = await A.evaluate(() => [...document.getElementById("manual-prompt").value.matchAll(/^- (\w+) \(/gm)].map(m => ({ id:m[1], note:4, justification:"ok", exemple:"x" })));
-    ok("9 criteria in the instruction", crit.length === 9, crit.length);
-    await pasteSave(JSON.stringify({ criteres:crit, synthese:"Bon profil.", forts:["clarté"], vigilance:["anglais"], argumentaire:"À voir.", questions_manager:["Q?"], fiabilite:"Mode manuel." }));
+    const dos = JSON.parse(promptTxt.split("## Dossier à évaluer")[1].split("```json\n")[1].split("\n```")[0]);
+    const quote = dos.transcription.find(m => m.qui === "candidat" && m.texte.split(" ").length > 6).texte.split(" ").slice(0, 6).join(" ");
+    ok("9 criteria in the dossier's grid", dos.grille.length === 9, dos.grille.length);
+    const res = (q) => ({ score: 80, criteres: dos.grille.map((g, i) => ({ id: g.id, note: i ? 2 : 4, justification: "ok" })), preuves: dos.grille.map((g, i) => i ? { critere: g.id, citation: "non trouvé", source: "non_trouve" } : { critere: g.id, citation: q, source: "reponse" }),
+      forts: ["clarté"], vigilance: ["anglais"], recommandation: "rev", analyse: "Bon profil.", cv: { adequation: 78, formation_experience: 70, resume: "Profil stratégie." } });
+    await pasteSave(JSON.stringify(res("une phrase que le candidat n’a jamais dite")));
+    ok("invented quote refused, nothing stored", await waitFor(A, () => /introuvable mot pour mot/.test(document.querySelector("#manual-dlg").textContent)), await A.$eval("#manual-dlg", e => e.textContent.slice(-300)));
+    await pasteSave(JSON.stringify({ ...res(quote), recommandation: "np" }));
+    ok("mandatory criterion without evidence → « rev » required", await waitFor(A, () => /doit être « rev »/.test(document.querySelector("#manual-dlg").textContent)));
+    await pasteSave("Voici :\n```json\n" + JSON.stringify(res(quote)) + "\n```");
     ok("dialog closes after saving", await waitFor(A, () => !document.getElementById("manual-dlg"), 8000));
     const evs = async () => A.evaluate(async () => { const db = await claude.use("db"); const s = await db.collection("evaluations").get(); return s.docs.map(d => d.data()); });
     let stored = []; for (let k = 0; k < 20; k++) { stored = await evs(); if (stored.some(e => e.eval?.entretienScore === 80 && e.cv?.adequation === 78 && e.manuel)) break; await sleep(300); }
-    ok("evaluation + CV analysis stored (score 80, adequation 78)", stored.some(e => e.eval?.entretienScore === 80 && e.cv?.adequation === 78 && e.manuel), JSON.stringify(stored).slice(0, 300));
+    ok("evaluation + CV analysis stored (score 80, adequation 78, evidence, « à valider »)", stored.some(e => e.eval?.entretienScore === 80 && e.cv?.adequation === 78 && e.manuel && e.eval.statutValidation === "a_valider" && e.eval.criteres[0].preuve?.source === "reponse"), JSON.stringify(stored).slice(0, 300));
     ok("sheet shows the evaluation", await waitFor(A, () => /Bon profil\./.test(document.getElementById("tab-sheet").textContent), 8000));
+    ok("sheet: evidence per criterion, « non trouvée » for the others, mandatory tag", await waitFor(A, () => document.querySelectorAll("#tab-sheet button.preuve").length === 1 && /Preuve : non trouvée dans le dossier \(critère obligatoire/.test(document.getElementById("tab-sheet").textContent) && !!document.querySelector("#tab-sheet .crit-niv"), 8000));
+    await A.click("#tab-sheet button.preuve");
+    ok("click on the evidence highlights the passage in the answers", await waitFor(A, (q) => document.querySelector("#answers-card mark.hl")?.textContent.toLowerCase() === q.toLowerCase(), 4000, quote), await A.evaluate(() => document.querySelector("mark.hl")?.textContent));
     ok("no JS errors", errors.length === 0, errors.join(" | "));
   } catch (e) { results.push("CRASH " + (e.stack || e)); }
   console.log(results.join("\n")); console.log("\n" + results.filter(r => r.startsWith("PASS")).length + "/" + results.length + " passed");

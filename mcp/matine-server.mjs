@@ -18,7 +18,7 @@ import fs from "node:fs";
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HOST = process.env.MATINE_SSH_HOST || "matine-prod", APP = process.env.MATINE_APP_DIR || "recrutement";
 const LOCAL = process.env.MATINE_MCP_LOCAL_APP || "";
-const { validateEvaluation } = await import(pathToFileURL(path.join(ROOT, "evaluation.js")).href);
+const { validateEvaluation, verifyQuotes } = await import(pathToFileURL(path.join(ROOT, "evaluation.js")).href);
 const VERSION = "1.1.0", PROTOCOL = "2025-06-18";
 
 // runs one platform script on the server (or locally in tests); arguments are validated before, never free text
@@ -40,15 +40,16 @@ const TOOLS = [
     annotations: { readOnlyHint: true, openWorldHint: false },
     run: ({ limit = 10, campaign }) => asJson(remote("eval-export.js", ["--limit", Math.min(20, Math.max(1, limit | 0)), ...(campaign ? ["--campaign", campaign] : [])])) },
   { name: "submit_evaluation", title: "Enregistrer une évaluation",
-    description: "Enregistre l’évaluation d’UN dossier sur la plateforme, avec le statut « IA, à valider ». Le résultat est vérifié contre le schéma strict (score 0-100, une note 1-5 par critère de la grille, forts, vigilance, recommandation rec|rev|np, analyse) avant l’envoi. Ne remplace jamais une évaluation existante.",
+    description: "Enregistre l’évaluation d’UN dossier sur la plateforme, avec le statut « IA, à valider ». Le résultat est vérifié contre le schéma strict avant l’envoi : score 0-100, une note 1-5 par critère de la grille, une PREUVE par critère (citation exacte du CV ou d’une réponse, retrouvée mot pour mot, ou « non trouvé »), forts, vigilance, recommandation rec|rev|np (« rev » obligatoire si un critère obligatoire est sans preuve), analyse. Ne remplace jamais une évaluation existante.",
     inputSchema: { type: "object", required: ["id", "result"], properties: { id: { type: "string", pattern: "^d_[a-f0-9]{20}$" }, result: { type: "object", description: "le résultat au format de prompts/evaluation.md" } }, additionalProperties: false },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     run: ({ id, result }) => {
       if (!/^d_[a-f0-9]{20}$/.test(id || "")) return { ok: false, error: "identifiant invalide" };
       const exp = asJson(remote("eval-export.js", ["--limit", 50]));
-      const grille = exp.ok ? exp.data.dossiers.find(d => d.id === id)?.grille : null;
+      const dossier = exp.ok ? exp.data.dossiers.find(d => d.id === id) : null, grille = dossier?.grille;
       if (!grille) return { ok: false, error: exp.ok ? "dossier introuvable parmi ceux à évaluer (déjà évalué ?)" : exp.error };
       const errs = validateEvaluation({ ...result, id }, grille);
+      if (!errs.length) errs.push(...verifyQuotes(result, dossier)); // each quote must be found word for word
       if (errs.length) return { ok: false, error: "non conforme au schéma (rien n’a été envoyé) :\n- " + errs.join("\n- ") };
       const r = remote("eval-import.js", [id], JSON.stringify({ ...result, id }));
       return r.ok ? { ok: true, data: { enregistre: id, statut: "IA, à valider" } } : r;

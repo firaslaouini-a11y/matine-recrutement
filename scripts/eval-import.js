@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import { opaqueId, gridOf, validateEvaluation, toStoredEval, ORIGINES } from "../evaluation.js";
+import { opaqueId, gridOf, validateEvaluation, verifyQuotes, anonymisedDossier, toStoredEval, ORIGINES } from "../evaluation.js";
 import { makeLogger } from "../ops.js";
 
 const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -30,6 +30,8 @@ try {
   const get = db.prepare("SELECT data FROM docs WHERE path = ?");
   const camp = (() => { const r = get.get("campagnes/" + hit.camp); return r ? JSON.parse(r.data) : null; })();
   const grille = gridOf(camp), errs = validateEvaluation(input, grille);
+  // quotes checked against the same anonymised dossier that was exported for the evaluation
+  if (!errs.length) errs.push(...verifyQuotes(input, anonymisedDossier({ key: hit.key, d: hit.d, camp, logic: null, secret: SECRET })));
   if (errs.length) fail(1, "résultat non conforme au schéma :\n  - " + errs.join("\n  - "));
   const p = "evaluations/" + hit.key;
   db.exec("BEGIN IMMEDIATE");

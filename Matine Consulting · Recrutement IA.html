@@ -338,6 +338,12 @@ table.t tr:last-child td{border-bottom:0}
 .crit .top{display:flex;justify-content:space-between;gap:12px;align-items:center;font-weight:600;font-size:15px}
 .crit p{margin:6px 0 0;font-size:14px;color:var(--muted)}
 .crit blockquote{margin:6px 0 0;padding-left:10px;border-left:3px solid var(--m-yellow);font-size:13px;color:var(--muted)}
+.crit-niv{font-size:11px;font-weight:600;color:var(--m-primary);border:1px solid var(--m-rose);border-radius:999px;padding:1px 7px;vertical-align:1px}
+.crit-nf{margin:6px 0 0;font-size:13px;color:#9A7400}
+button.preuve{appearance:none;display:block;width:100%;text-align:left;margin:6px 0 0;padding:6px 10px;border:0;border-left:3px solid var(--m-yellow);background:transparent;font:13px/1.45 var(--font);color:var(--muted);cursor:pointer;border-radius:0 8px 8px 0}
+button.preuve:hover{background:var(--sunk);color:var(--ink)}
+mark.hl{background:var(--yellow-soft);color:var(--ink);border-radius:3px;padding:0 2px;box-shadow:0 0 0 2px var(--m-yellow)}
+.cv-text{white-space:pre-wrap;font-size:14px;line-height:1.6;max-height:420px;overflow:auto;background:var(--sunk);border-radius:var(--r-sm);padding:14px 16px;margin-top:10px}
 .dots5{display:flex;gap:3px}
 .dots5 i{width:13px;height:13px;border-radius:4px;background:var(--sunk)}
 .dots5 i.on{background:var(--m-primary)}
@@ -992,16 +998,17 @@ const PARTS = [
     "Qu’attendez-vous de votre stage de fin d’études ?",
     "À partir de quelle date seriez-vous disponible ?" ]}
 ];
+// KEEP IN SYNC with evaluation.js (a test checks it). niveau: "obligatoire" | "souhaitable" (v3 lot C)
 const GRID9 = [
-  { id:"francais", label:"Niveau de français", short:"Français", desc:"Vocabulaire, syntaxe, fluidité, registre professionnel (parties en français)" },
-  { id:"anglais", label:"Niveau d’anglais", short:"Anglais", desc:"Mêmes exigences, sur la partie English" },
-  { id:"communication", label:"Communication et expression orale", short:"Communication", desc:"Clarté, concision, réponse à la question posée" },
-  { id:"analytique", label:"Capacité analytique", short:"Analyse", desc:"Cas de spécialité : comprendre, décomposer, poser des hypothèses" },
-  { id:"synthese", label:"Esprit de synthèse et structuration", short:"Synthèse", desc:"Plan annoncé, enchaînement logique, conclusion" },
-  { id:"raisonnement", label:"Raisonnement logique", short:"Logique", desc:"Cohérence des arguments, chiffrage, esprit critique" },
-  { id:"motivation", label:"Motivation pour le conseil", short:"Motivation", desc:"Raisons concrètes, connaissance du métier et de Matine" },
-  { id:"parcours", label:"Pertinence du parcours académique", short:"Parcours", desc:"Adéquation formation et projets avec le poste" },
-  { id:"specialite", label:"Connaissance de la spécialité", short:"Spécialité", desc:"Maîtrise des notions de sa spécialité dans les réponses" }
+  { id:"francais", label:"Niveau de français", short:"Français", desc:"Vocabulaire, syntaxe, fluidité, registre professionnel (parties en français)", niveau:"obligatoire", indices:["réponses construites en français professionnel", "vocabulaire précis du métier"] },
+  { id:"anglais", label:"Niveau d’anglais", short:"Anglais", desc:"Mêmes exigences, sur la partie English", niveau:"obligatoire", indices:["réponses complètes en anglais", "niveau déclaré au questionnaire (B2 ou plus)"] },
+  { id:"communication", label:"Communication et expression orale", short:"Communication", desc:"Clarté, concision, réponse à la question posée", niveau:"souhaitable", indices:["répond à la question posée", "idée principale énoncée d’abord"] },
+  { id:"analytique", label:"Capacité analytique", short:"Analyse", desc:"Cas de spécialité : comprendre, décomposer, poser des hypothèses", niveau:"obligatoire", indices:["décompose le cas en sous-questions", "pose des hypothèses chiffrées"] },
+  { id:"synthese", label:"Esprit de synthèse et structuration", short:"Synthèse", desc:"Plan annoncé, enchaînement logique, conclusion", niveau:"souhaitable", indices:["annonce un plan", "conclut par une recommandation"] },
+  { id:"raisonnement", label:"Raisonnement logique", short:"Logique", desc:"Cohérence des arguments, chiffrage, esprit critique", niveau:"obligatoire", indices:["arguments cohérents entre eux", "score au test de raisonnement"] },
+  { id:"motivation", label:"Motivation pour le conseil", short:"Motivation", desc:"Raisons concrètes, connaissance du métier et de Matine", niveau:"souhaitable", indices:["raisons concrètes de choisir le conseil", "connaissance des missions de Matine"] },
+  { id:"parcours", label:"Pertinence du parcours académique", short:"Parcours", desc:"Adéquation formation et projets avec le poste", niveau:"souhaitable", indices:["formation en lien avec le poste (CV)", "projets ou stages pertinents"] },
+  { id:"specialite", label:"Connaissance de la spécialité", short:"Spécialité", desc:"Maîtrise des notions de sa spécialité dans les réponses", niveau:"souhaitable", indices:["notions de la spécialité employées à bon escient"] }
 ];
 const COMPS = [
   { k:"cv", label:"Adéquation du CV avec le poste" },
@@ -1135,8 +1142,8 @@ const PARTS_CDI = [
     "Où vous voyez-vous dans trois ans ?",
     "Quel est votre préavis, et à partir de quand pourriez-vous commencer ?" ]}
 ];
-const GRID_CDI = GRID9.map(g => g.id === "parcours" ? { id:"experience", label:"Pertinence de l’expérience professionnelle", short:"Expérience", desc:"Postes, responsabilités, résultats concrets et progression, au regard du poste" }
-  : g.id === "specialite" ? { id:"expertise", label:"Maîtrise du métier", short:"Expertise", desc:"Profondeur des méthodes et des savoir-faire démontrés dans les réponses" }
+const GRID_CDI = GRID9.map(g => g.id === "parcours" ? { id:"experience", label:"Pertinence de l’expérience professionnelle", short:"Expérience", desc:"Postes, responsabilités, résultats concrets et progression, au regard du poste", niveau:"obligatoire", indices:["postes et responsabilités en lien avec le poste (CV)", "résultats chiffrés obtenus"] }
+  : g.id === "specialite" ? { id:"expertise", label:"Maîtrise du métier", short:"Expertise", desc:"Profondeur des méthodes et des savoir-faire démontrés dans les réponses", niveau:"souhaitable", indices:["méthodes du métier expliquées avec des exemples"] }
   : g.id === "motivation" ? { ...g, label:"Motivation et projet professionnel", desc:"Raisons concrètes de rejoindre Matine, cohérence du projet à trois ans" }
   : g);
 const MODELES_BASE = {
@@ -3118,8 +3125,40 @@ function jsonFrom(text){
   if (a < 0 || b <= a) throw new Error("Aucun objet JSON trouvé dans la réponse collée.");
   return JSON.parse(s.slice(a, b + 1));
 }
+/* hosted platform (v3 lot C): ONE step, the same instructions (prompts/evaluation.md), the same anonymised dossier and
+   the same checks (schema, one exact quote per criterion) as the batch evaluation with Claude Code */
+async function manualEvalUnified(c){
+  let pack; try { pack = await adminApi("/api/admin/eval-dossier?key=" + encodeURIComponent(c.key)); } catch { alert("Dossier indisponible. Réessayez."); return; }
+  const dlg = el("dialog","manual-dlg"); dlg.id = "manual-dlg";
+  dlg.style.cssText = "max-width:760px;width:calc(100% - 32px);border:1px solid var(--line,#ccc);border-radius:14px;padding:20px;background:var(--card,#fff);color:inherit";
+  const h = el("h3",null,"Évaluation du dossier (claude.ai)"), help = el("p","small muted","1. Copiez la consigne. 2. Collez-la dans une nouvelle conversation claude.ai (compte Matine). 3. Copiez la réponse de Claude (le bloc JSON) et collez-la ci-dessous. Le dossier est anonymisé : les données personnelles sont remplacées par des marqueurs comme [NOM] ou [EMAIL], et la photo n’est jamais incluse. Chaque citation donnée en preuve est vérifiée mot pour mot.");
+  const pr = el("textarea"), cp = el("button","btn sm","Copier la consigne"), op = el("a","btn ghost sm","Ouvrir claude.ai");
+  op.href = "https://claude.ai/new"; op.target = "_blank"; op.rel = "noopener";
+  const an = el("textarea"), msg = el("p","small"), save = el("button","btn sm","Enregistrer la réponse"), close = el("button","btn ghost sm","Fermer");
+  pr.readOnly = true; pr.rows = 7; pr.id = "manual-prompt"; an.rows = 7; an.id = "manual-answer"; an.placeholder = "Collez ici la réponse de Claude (le bloc JSON)…";
+  [pr, an].forEach(t => { t.style.width = "100%"; t.style.fontFamily = "ui-monospace,monospace"; t.style.fontSize = "12px"; });
+  pr.value = pack.prompt + "\n\n## Dossier à évaluer\n```json\n" + JSON.stringify(pack.dossier, null, 1) + "\n```\n\nRéponds UNIQUEMENT avec l’objet JSON du format attendu.";
+  const row = (...xs) => { const d = el("div"); d.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"; d.append(...xs); return d; };
+  dlg.append(h, help, pr, row(cp, op), an, row(save, close), msg);
+  cp.onclick = async () => { try { await navigator.clipboard.writeText(pr.value); } catch { pr.select(); document.execCommand("copy"); } cp.textContent = "Copié ✓"; setTimeout(() => cp.textContent = "Copier la consigne", 1800); };
+  close.onclick = () => { dlg.close(); dlg.remove(); };
+  save.onclick = async () => {
+    save.disabled = true; msg.textContent = "";
+    try {
+      const result = jsonFrom(an.value);
+      const send = (force) => fetch("/api/admin/eval-import", { method:"POST", headers:{ "content-type":"application/json", "x-mc":"1" }, body:JSON.stringify({ key:c.key, result, force }) });
+      let r = await send(false);
+      if (r.status === 409 && confirm("Une évaluation existe déjà pour ce dossier. La remplacer ?")) r = await send(true);
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { msg.textContent = r.status === 409 ? "Évaluation existante conservée." : "Réponse refusée : " + (j.details || [j.error || r.status]).join(" ; "); save.disabled = false; return; }
+      msg.textContent = "Enregistré ✓ (statut « IA, à valider »)"; setTimeout(() => close.onclick(), 700);
+    } catch (e) { msg.textContent = "Réponse illisible : " + (e?.message || e) + " Vérifiez que vous avez collé tout le bloc JSON."; save.disabled = false; }
+  };
+  document.body.append(dlg); dlg.showModal();
+}
 async function manualEval(c){
   await reloadDossier(c); c = ADM.cands.find(x => x.key === c.key) || c;
+  if (window.__SELF_HOSTED && c.key && c.statut === "termine") return manualEvalUnified(c);
   const camp = campOf(c) || {};
   const steps = [];
   if (c.cvTexte) steps.push("cv");
@@ -3496,12 +3535,29 @@ function renderSheet(id, silent){
     if (c.cv.resume) { const p = el("p",null,c.cv.resume); p.style.fontSize = "14px"; cc.append(p); }
     listBlock(cc, "Diplômes", c.cv.diplomes); listBlock(cc, "Expériences pertinentes", c.cv.experiences_pertinentes); listBlock(cc, "Langues", c.cv.langues); listBlock(cc, "Informations manquantes", c.cv.manquants, "#9A7400");
   } else cc.append(el("p","muted","Analyse du CV en attente."));
+  // the CV text itself (recruiter only), where the evidence quoted by the evaluation is highlighted
+  if (c.cvTexte) { const dt = el("details"); dt.id = "cv-text-box"; dt.append(el("summary","small","Texte du CV"), el("div","cv-text",c.cvTexte)); dt.lastChild.id = "cv-text"; cc.append(dt); }
   three.append(dc, lc, cc); box.append(three);
 
   // criteria detail + manager questions + integrity
   const two2 = el("div","two");
   const crit = card("Détail des critères d’entretien");
-  if (c.eval) c.eval.criteres.forEach(x => { const gd = gridOf(camp).find(g => g.id === x.id); const r = el("div","crit"); const top = el("div","top"); top.append(el("span",null,gd?.label || x.id), dots5(x.note)); r.append(top, el("p",null,x.justification)); if (x.exemple) r.append(el("blockquote",null,"« " + x.exemple + " »")); crit.append(r); });
+  if (c.eval) c.eval.criteres.forEach(x => {
+    const gd = gridOf(camp).find(g => g.id === x.id), niv = x.niveau || gd?.niveau;
+    const r = el("div","crit"); const top = el("div","top"), lab = el("span",null,gd?.label || x.id);
+    if (niv === "obligatoire") { const t = el("span","crit-niv","obligatoire"); lab.append(" ", t); }
+    top.append(lab, dots5(x.note)); r.append(top, el("p",null,x.justification));
+    // v3 lot C: the evidence (exact quote, or « non trouvé »); a click highlights the passage in the CV or the answers
+    const P = x.preuve;
+    if (P?.source === "non_trouve") r.append(el("p","crit-nf","Preuve : non trouvée dans le dossier" + (niv === "obligatoire" ? " (critère obligatoire : à examiner)" : "")));
+    else if (P?.citation) {
+      const b = el("button","preuve"); b.type = "button"; b.title = P.source === "cv" || P.source === "reponse" ? "Surligner ce passage dans " + (P.source === "cv" ? "le CV" : "les réponses") : "";
+      b.append(el("span","small muted",({ cv:"CV", reponse:"Réponse", test:"Test", questionnaire:"Questionnaire" }[P.source] || P.source) + " · "), "« " + P.citation + " »");
+      if (P.source === "cv" || P.source === "reponse") b.onclick = () => highlightQuote(P.citation, P.source);
+      r.append(b);
+    } else if (x.exemple) r.append(el("blockquote",null,"« " + x.exemple + " »"));
+    crit.append(r);
+  });
   else crit.append(el("p","muted","—"));
   const right2 = el("div"); right2.style.display = "grid"; right2.style.gap = "16px"; right2.style.alignContent = "start";
   const qm = card("Questions pour l’entretien manager");
@@ -3637,6 +3693,29 @@ function evalStatusCard(c, camp){
   act.append(ok, fix); k.append(act);
   return k;
 }
+/* ---- evidence → passage: the quote was taken from the ANONYMISED text ([NOM], [EMAIL]… markers), the sheet shows
+   the original one: markers match any short span, spacing / case / apostrophes do not matter; « … » splits pieces */
+function highlightQuote(citation, source){
+  document.querySelectorAll("mark.hl").forEach(m => { const p = m.parentNode; p.textContent = p.textContent; });
+  const pieces = String(citation).split(/\s*(?:\.\.\.|…)\s*/).map(s => s.replace(/[«»“”"]/g, "").trim()).filter(Boolean);
+  if (!pieces.length) return false;
+  const toRe = (s) => new RegExp(s.split(/(\[(?:NOM|EMAIL|TEL|ADRESSE|NAISSANCE|AGE|NATIONALITE|SITUATION|URL|ID|PHOTO)\])/).map((part, i) => i % 2 ? "[\\s\\S]{1,80}?" :
+    part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+").replace(/['’`´]/g, "['’`´]")).join(""), "i");
+  const targets = source === "cv" ? [$("cv-text")].filter(Boolean) : [...document.querySelectorAll("#answers-card .ans-text")];
+  let first = null;
+  for (const piece of pieces) {
+    const re = toRe(piece);
+    for (const t of targets) {
+      const txt = t.textContent, m = re.exec(txt); if (!m) continue;
+      t.textContent = ""; const mk = el("mark","hl",m[0]); t.append(txt.slice(0, m.index), mk, txt.slice(m.index + m[0].length));
+      first ||= mk; break;
+    }
+  }
+  if (!first) { alert("Passage introuvable dans " + (source === "cv" ? "le texte du CV." : "les réponses.")); return false; }
+  if (source === "cv") $("cv-text-box").open = true;
+  first.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block:"center" });
+  return true;
+}
 /* ---- the candidate's interview answers, question by question, open at the top of the sheet */
 function answersCard(c){
   const k = card("Réponses de l’entretien"); k.id = "answers-card"; k.style.marginBottom = "16px";
@@ -3651,7 +3730,7 @@ function answersCard(c){
     if (m.who === "ai") { q = m; continue; }
     const it = el("div"); it.style.cssText = "border-left:3px solid var(--m-primary);padding:6px 10px;background:var(--sunk);border-radius:8px";
     if (q) it.append(el("div","small muted", (q.kind === "relance" ? "Relance · " : "") + q.text));
-    const a = el("div",null,m.text); a.style.margin = "4px 0";
+    const a = el("div","ans-text",m.text); a.style.margin = "4px 0";
     const meta = [how(m), m.words != null ? m.words + " mots" : "", m.durMs ? Math.round(m.durMs / 1000) + " s de parole" : "", m.colle ? m.colle + " car. collés" : "", m.insere ? m.insere + " car. insérés sans frappe" : ""].filter(Boolean).join(" · ");
     it.append(a, el("div","small muted",meta)); list.append(it); q = null;
   }
@@ -4417,7 +4496,11 @@ function checkModele(m){
     if (p.core !== null && (!Array.isArray(p.core) || !p.core.length || p.core.some(x => typeof x !== "string" || !x.trim()))) bad(`Partie « ${p.titre} » : « core » = liste de questions, ou null pour le cas de la spécialité.`);
   });
   if (!Array.isArray(m.grille) || m.grille.length < 3) bad("« grille » : au moins 3 critères.");
-  m.grille.forEach((g, i) => { if (!g?.id || !g.label || !g.short || !g.desc) bad(`Critère n° ${i + 1} : « id », « label », « short » et « desc » sont obligatoires.`); });
+  m.grille.forEach((g, i) => {
+    if (!g?.id || !g.label || !g.short || !g.desc) bad(`Critère n° ${i + 1} : « id », « label », « short » et « desc » sont obligatoires.`);
+    if (g.niveau !== undefined && !["obligatoire","souhaitable"].includes(g.niveau)) bad(`Critère « ${g.id} » : « niveau » vaut "obligatoire" ou "souhaitable".`);
+    if (g.indices !== undefined && (!Array.isArray(g.indices) || g.indices.some(x => typeof x !== "string"))) bad(`Critère « ${g.id} » : « indices » est une liste de textes.`);
+  });
   if (m.relances != null) {
     if (typeof m.relances !== "object" || Array.isArray(m.relances)) bad("« relances » : un objet { nom de la règle : texte }.");
     const known = Object.keys(window.Relances?.DEFAUTS.textes || {});
