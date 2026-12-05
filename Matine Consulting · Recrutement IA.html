@@ -190,7 +190,8 @@ footer.foot{padding:36px 0 52px;color:var(--muted);font-size:14px;border-top:1px
 /* pre-recorded clips (lot D): two videos cross-faded over the picture, no black frame between clips */
 .av-clip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .25s ease;background:transparent}
 .av-clip.front{opacity:1}
-.av-badge{position:absolute;left:10px;top:10px;font-size:11px;background:rgba(0,0,0,.55);color:#fff;padding:3px 8px;border-radius:999px}
+/* transparency badge sits under the state label (both top-left: they used to overlap) */
+.av-badge{position:absolute;left:14px;top:54px;font-size:11.5px;background:rgba(30,8,18,.55);color:rgba(255,255,255,.9);padding:4px 10px;border-radius:999px;backdrop-filter:blur(6px)}
 .av .halo{position:absolute;inset:0;box-shadow:inset 0 0 0 4px var(--m-primary);opacity:0;transition:opacity .2s}
 .av.listening .halo{opacity:1}
 .tagstate{position:absolute;top:14px;left:14px;display:flex;align-items:center;gap:8px;padding:7px 13px;border-radius:99px;background:rgba(30,8,18,.62);color:#fff;font-size:13px;font-weight:600;backdrop-filter:blur(6px)}
@@ -210,9 +211,13 @@ footer.foot{padding:36px 0 52px;color:var(--muted);font-size:14px;border-top:1px
 .cap-top{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid rgba(255,255,255,.16);gap:10px}
 .cap-top .meta{display:flex;gap:10px;align-items:center;color:rgba(255,255,255,.75)}
 .pct{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:10px;background:radial-gradient(circle at center,#18060E 58%,transparent 60%),conic-gradient(var(--m-yellow) calc(var(--p)*1%),rgba(255,255,255,.22) 0);transition:background .4s}
-.subtitle{font-size:clamp(16px,1.9vw,20px);font-weight:500;line-height:1.4;min-height:1.4em}
-.live{max-width:880px;margin:16px auto 0;padding:14px 16px;border-radius:14px;background:var(--surface);border:1.5px dashed var(--line);min-height:54px;font-size:16px}
+/* the question is the one thing the candidate must read: largest text on the screen */
+.subtitle{font-size:clamp(18px,2.1vw,23px);font-weight:500;line-height:1.38;min-height:1.4em;max-width:62ch}
+.live{max-width:880px;margin:16px auto 0;padding:14px 18px;border-radius:14px;background:var(--surface);border:1.5px dashed var(--line);min-height:54px;font-size:17px;line-height:1.5}
 .live:empty::before{content:attr(data-empty);color:var(--muted)}
+/* once words arrive, the box reads as the candidate's own answer */
+.live:not(:empty){border-style:solid;border-color:var(--line);border-left:4px solid var(--m-primary)}
+.minor #timer{font-family:var(--font-display);font-size:18px;color:var(--ink);font-variant-numeric:tabular-nums}
 .controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;margin-top:18px}
 .status{font-size:14px;color:var(--muted);text-align:center;margin-top:10px;min-height:22px}
 .minor{max-width:880px;margin:10px auto 0;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:14px;color:var(--muted)}
@@ -479,6 +484,14 @@ table.t.compact{min-width:0}
 }
 @media (max-width:600px){
   .nav-long{display:none}
+  .lt-top{flex-wrap:wrap}
+  .lt-top .chip,#lt-num{white-space:nowrap}
+  .lt-dots{order:3;width:100%}
+  .subtitle{font-size:18px}
+  .av-badge{top:auto;bottom:10px;left:10px;font-size:10.5px}
+  /* phones: the badge on the picture already names Lina; the bar keeps the progress on one line */
+  .cap-top > span:first-child{display:none}
+  .cap-top .meta{width:100%;justify-content:space-between;white-space:nowrap}
   .hero-sheet{grid-template-columns:1fr;justify-items:center}
   .hero-sheet .bars{width:100%}
   .tier{flex-wrap:wrap}
@@ -687,7 +700,7 @@ table.t.compact{min-width:0}
         <div id="offer-desc" class="alert" style="margin-top:22px"></div>
         <h3 style="margin:22px 0 10px">Vos choix</h3>
         <label class="check"><input type="checkbox" id="k-data"> J’accepte que mes réponses soient transcrites sur mon ordinateur (reconnaissance vocale locale ; je vois le texte s’afficher pendant que je parle) et analysées automatiquement pour une première évaluation, consultable uniquement par l’équipe Matine, qui prend seule la décision. J’ai compris que Lina est une intervieweuse virtuelle, et que mon entretien est revu par un recruteur humain. Pour garantir l’équité, les sorties de l’onglet, les textes collés dans les réponses et les copies des questions sont comptés (le contenu copié n’est pas lu), et la caméra vérifie seulement ma présence : aucune image ni aucun son n’est enregistré ou envoyé.</label>
-        <label class="check"><input type="checkbox" id="k-keep"> J’ai lu l’information ci-dessous : mes données servent uniquement à ce recrutement ; sans suite favorable, mon dossier est anonymisé <span class="ret-m">12</span> mois après ma dernière activité ; je peux à tout moment y accéder, le faire rectifier, m’y opposer ou le supprimer depuis « Mon espace candidat ».</label>
+        <label class="check"><input type="checkbox" id="k-keep"> <span>J’ai lu l’information ci-dessous : mes données servent uniquement à ce recrutement ; sans suite favorable, mon dossier est anonymisé <span class="ret-m">12</span> mois après ma dernière activité ; je peux à tout moment y accéder, le faire rectifier, m’y opposer ou le supprimer depuis « Mon espace candidat ».</span></label>
         <label class="check"><input type="checkbox" id="k-vivier"> <span><b style="color:var(--ink)">Facultatif :</b> conserver ma candidature pour d’autres offres de Matine Consulting (vivier), pendant <span class="ret-v">24</span> mois au plus.</span></label>
         <details class="small muted" id="k-info" style="margin:6px 0 14px"><summary>Information sur vos données personnelles</summary>
           <p>Responsable du traitement : Matine Consulting. Finalité : sélectionner les candidats à ses offres de stage et d’emploi. Données traitées : identité et coordonnées, CV (seul son texte est conservé, le fichier PDF est lu sur votre ordinateur), réponses au questionnaire, à l’entretien et au test, et des compteurs d’intégrité (sorties de la page, textes collés, présence devant la caméra). Aucune image, aucun son n’est enregistré ; la reconnaissance vocale fonctionne sur votre ordinateur. Destinataires : la seule équipe de recrutement de Matine Consulting ; une analyse automatique aide le recruteur, qui décide seul. Conservation : <span class="ret-m">12</span> mois après votre dernière activité, ou <span class="ret-v">24</span> mois si vous choisissez le vivier ; puis anonymisation. Vos droits (loi organique n° 2004-63 du 27 juillet 2004 sur la protection des données à caractère personnel) : accès, rectification, opposition et suppression, depuis « Mon espace candidat » ou en écrivant à Matine Consulting ; vous pouvez saisir l’Instance nationale de protection des données personnelles (INPDP).</p>
@@ -759,7 +772,7 @@ table.t.compact{min-width:0}
           <div class="tagstate"><span class="dot"></span><span class="wave"><i></i><i></i><i></i><i></i></span><span id="av-label">Lina est prête</span></div>
           <div class="selfview hidden" id="selfview"><video id="selfvid" autoplay muted playsinline></video><span class="rec-dot">REC</span></div>
           <div class="cap">
-            <div class="cap-top"><span>Recruteur IA · Lina</span><span class="meta"><span id="q-num">Question 1 / 14</span><span id="q-part"></span><span class="pct" id="pct" style="--p:0">0%</span></span></div>
+            <div class="cap-top"><span>Lina, intervieweuse virtuelle</span><span class="meta"><span id="q-num">Question 1 / 14</span><span id="q-part"></span><span class="pct" id="pct" style="--p:0">0%</span></span></div>
             <div class="subtitle" id="subtitle" aria-live="polite"></div>
           </div>
         </div>
