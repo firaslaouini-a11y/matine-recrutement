@@ -64,6 +64,8 @@ const CV = "Yasmine Ben Salah\nMaster finance d’entreprise, IHEC Carthage (202
   doc(`dossiers/${U1}`, { etats: { campM: "termine" } });
   doc(`dossiers/${U2}/c/campM`, base(U2, WEAK, { prenom: "Karim", nom: "Test" }));
   doc(`dossiers/${U2}`, { etats: { campM: "termine" } });
+  const U3 = "c9".repeat(16); // finished later: evaluated automatically when the recruiter space opens
+  doc(`dossiers/${U3}/c/campM`, base(U3, STRONG.slice(0, 3), { prenom: "Auto", nom: "Eval", cvTexte: CV }));
   db.close();
   srv = spawn(process.execPath, [path.join(APP_DIR, "server.js")], { cwd: APP_DIR, env: ENV });
   await sleep(1500);
@@ -91,6 +93,30 @@ const CV = "Yasmine Ben Salah\nMaster finance d’entreprise, IHEC Carthage (202
     ok("liste : « 1 dossier à évaluer · 1 à valider » et bouton d’évaluation en lot", await waitFor(A, () => /^1 dossier à évaluer · 1 à valider/.test(document.getElementById("eval-count").textContent) && !document.getElementById("b-eval-all").classList.contains("hidden")), await A.$eval("#eval-count", e => e.textContent));
     await A.click("#b-eval-all");
     ok("évaluation en lot : tous les dossiers évalués", await waitFor(A, () => /^0 dossier à évaluer · 2 à valider/.test(document.getElementById("eval-count").textContent) && document.getElementById("b-eval-all").classList.contains("hidden"), 10000), await A.$eval("#eval-count", e => e.textContent));
+    /* the HR view (as a recruiter sees it by default): nothing technical, assistants as buttons, sheets complete */
+    const H = await browser.newPage(); H.on("pageerror", e => errors.push(e.message));
+    await H.evaluateOnNewDocument(() => { window.__MC_TEST = true; window.__MC_HRVIEW = true; window.__MC_AUTOEVAL = true; });
+    await H.goto(BASE + "#admin"); await waitFor(H, () => !document.getElementById("adm").classList.contains("hidden"), 8000);
+    // the U3 dossier appears in the index only now, as a candidate finishing while the recruiter space is open
+    { const d3 = new DatabaseSync(path.join(DATA, "recrutement.sqlite")); d3.exec("PRAGMA busy_timeout = 5000"); d3.prepare("INSERT OR REPLACE INTO docs(path, parent, data, updated) VALUES(?, 'dossiers', ?, ?)").run(`dossiers/${U3}`, JSON.stringify({ etats: { campM: "termine" }, maj: new Date().toISOString() }), Date.now()); d3.close(); }
+    ok("dossier terminé : pré-évaluation automatique à l’ouverture de l’espace recruteur (fiche complète)", await waitFor(H, async (k) => { const s = await (await claude.use("db")).doc("evaluations/" + k).get(); return s.exists && s.data().eval?.origine === "Pré-évaluation automatique" && (s.data().cv?.diplomes || []).length > 0; }, 12000, U3 + "__campM"));
+    ok("vue RH : ni onglet Intégrations, ni éditeur de modèles (JSON), ni analyse IA", await waitFor(H, () => getComputedStyle(document.querySelector('.side a[data-tab="integ"]')).display === "none" && getComputedStyle(document.getElementById("modele-list").parentElement).display === "none"));
+    await H.evaluate(() => { const t = document.getElementById("adm-tech"); t.click(); });
+    ok("« Mode administrateur » : les réglages techniques réapparaissent", await waitFor(H, () => getComputedStyle(document.querySelector('.side a[data-tab="integ"]')).display !== "none"));
+    await H.evaluate(() => document.getElementById("adm-tech").click());
+    await waitFor(H, (u) => __mc.ADM.cands?.some(c => c.uid === u), 8000, U2);
+    await H.evaluate((k) => __mc.openSheet(k), U2 + "__campM");
+    await H.waitForSelector("#b-guide", { timeout: 8000 }).catch(() => {});
+    await H.evaluate(() => document.getElementById("b-guide")?.click());
+    ok("« Préparer l’entretien manager » : guide avec 8 questions au plus et les points à creuser", await waitFor(H, () => { const d = document.getElementById("guide-dlg"); return d && /À creuser en priorité/.test(d.textContent) && d.querySelectorAll("ol li").length >= 3 && d.querySelectorAll("ol li").length <= 8 && /Questions interdites/.test(d.textContent); }));
+    await H.evaluate(() => document.querySelector("#guide-dlg .dlg-close").click());
+    await H.click('.side a[data-tab="camps"]');
+    await H.waitForSelector('button[data-vivier="campM"]', { timeout: 8000 });
+    await H.evaluate(() => document.querySelector('button[data-vivier="campM"]').click()); // the list re-renders live
+    ok("« Profils du vivier » : liste (vide ici, aucun accord vivier)", await waitFor(H, () => /Aucun profil du vivier/.test(document.getElementById("vivier-dlg")?.textContent || "")));
+    await H.evaluate(() => document.querySelector("#vivier-dlg .dlg-close").click());
+    await H.click('.side a[data-tab="audit"]');
+    ok("« Audit et contrôles » : accord, réponses proches, questions du test", await waitFor(H, () => ["ctl-accord", "ctl-integrite", "ctl-test"].every(id => document.getElementById(id))));
     ok("pas d’erreur JavaScript", errors.length === 0, errors.join(" | "));
   } catch (e) { results.push("CRASH " + (e.stack || e)); }
   console.log(results.join("\n")); console.log("\n" + results.filter(r => r.startsWith("PASS")).length + "/" + results.length + " passed");

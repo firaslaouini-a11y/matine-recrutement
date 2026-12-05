@@ -97,9 +97,14 @@
     if (I.collages) signals.push(`texte collé ${I.collages} fois dans les réponses : à vérifier en entretien`);
     if (I.insertions) signals.push(`texte apparu sans frappe ${I.insertions} fois : à vérifier en entretien`);
     if ((I.sortiesOnglet || 0) > 2) signals.push(`${I.sortiesOnglet} sorties de la page pendant le parcours`);
+    // reading of the CV, as on the AI sheets: degrees, dated experiences, languages, terms of the offer found
     const cv = ctx.cvTexte ? (() => { const ad = Math.round(clamp(overlap(ctx.cvTexte) * 160, 0, 100)), fe = (criteres.find(c => c.id === "parcours" || c.id === "experience")?.note || 3) * 20;
       const common = [...new Set(content(ctx.cvTexte))].filter(w => offerWords.has(stem(w))).slice(0, 6);
-      return { adequation: ad, formation_experience: fe, resume: `Termes de l’offre retrouvés dans le CV : ${common.join(", ") || "aucun"}.` }; })() : undefined;
+      const pick = (re, n) => cvLines.filter(s => re.test(norm(s))).slice(0, n).map(s => quote(s));
+      const lang = cvLines.find(s => /^(langues?|languages?)\b/.test(norm(s)));
+      return { adequation: ad, formation_experience: fe, resume: `Termes de l’offre retrouvés dans le CV : ${common.join(", ") || "aucun"}.`,
+        diplomes: pick(DEGREE, 3), experiences_pertinentes: pick(DATED, 4), langues: lang ? [quote(lang)] : [], manquants: [!cvLines.some(s => DATED.test(norm(s))) ? "dates des expériences" : "", !lang ? "niveau de langues" : ""].filter(Boolean) }; })() : undefined;
+    const lg = (l, nom) => l.length ? `${l.length} réponse${l.length > 1 ? "s" : ""} en ${nom}, ${Math.round(avg(l, a => nWords(a.text)))} mots en moyenne.` : `Aucune réponse en ${nom}.`;
     return {
       score, criteres, preuves, recommandation,
       forts: strong.length ? strong.map(c => label(c.id)) : ["Parcours complet en ligne (candidature, entretien et test)"],
@@ -107,6 +112,7 @@
       lacunes: missingMandatory.map(label),
       questions_manager: weak.slice(0, 3).map(c => `Pouvez-vous donner un exemple concret qui montre : ${label(c.id).toLowerCase()} ?`),
       analyse: `Pré-évaluation calculée par des règles fixes, sans IA, à partir des réponses, du CV, du questionnaire et du test. Points solides : ${strong.map(c => label(c.id).toLowerCase()).join(", ") || "aucun point nettement au-dessus"}. À vérifier : ${weak.map(c => label(c.id).toLowerCase()).join(", ") || "rien de particulier"}.`,
+      langues: { francais: lg(fr, "français"), anglais: lg(en, "anglais") },
       ...(cv ? { cv } : {}),
     };
   }

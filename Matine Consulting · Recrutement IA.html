@@ -340,6 +340,8 @@ table.t tr:last-child td{border-bottom:0}
 .crit .top{display:flex;justify-content:space-between;gap:12px;align-items:center;font-weight:600;font-size:15px}
 .crit p{margin:6px 0 0;font-size:14px;color:var(--muted)}
 .crit blockquote{margin:6px 0 0;padding-left:10px;border-left:3px solid var(--m-yellow);font-size:13px;color:var(--muted)}
+/* HR view by default: technical settings only in « Mode administrateur » */
+body:not(.adm-tech) .tech-only{display:none !important}
 details.adv-ia{display:inline-flex;align-items:center;gap:8px}
 details.adv-ia summary{cursor:pointer;font-weight:500;padding:6px 4px}
 details.adv-ia[open]{display:inline-flex}
@@ -857,12 +859,13 @@ table.t.compact{min-width:0}
       <a data-tab="overview" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Vue d’ensemble</a>
       <a data-tab="cands"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M17 11l2 2 4-4"/></svg>Candidats</a>
       <a data-tab="camps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Campagnes</a>
-      <a data-tab="audit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M5 7h14M7 7l-3 7h6zM17 7l-3 7h6z"/></svg>Audit de biais</a>
-      <a data-tab="integ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5"/></svg>Intégrations</a>
+      <a data-tab="audit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M5 7h14M7 7l-3 7h6zM17 7l-3 7h6z"/></svg>Audit et contrôles</a>
+      <a data-tab="integ" class="tech-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5"/></svg>Intégrations</a>
       <a data-tab="systeme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Système</a>
       <a id="adm-candtest" target="_blank" rel="noopener" title="Ouvre un parcours candidat neuf, séparé de votre session recruteur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Espace candidat (test)</a>
       <div class="sep"></div>
       <label class="demo-tg"><input type="checkbox" id="show-demo" checked style="accent-color:var(--m-primary)"> Données de démo</label>
+      <label class="demo-tg" title="Affiche les réglages techniques : modèles détaillés, intégrations, vidéos de l’avatar, analyse IA"><input type="checkbox" id="adm-tech" style="accent-color:var(--m-primary)"> Mode administrateur</label>
       <a id="adm-logout" class="hidden">Se déconnecter</a>
     </aside>
     <div class="main">
@@ -924,9 +927,11 @@ table.t.compact{min-width:0}
         <div class="main-head"><div><h2>Campagnes</h2><p class="muted small" style="margin:4px 0 0">Offres, pondération, seuils et liens de candidature.</p></div><button class="btn sm" id="b-newcamp">Nouvelle campagne</button></div>
         <div id="camp-edit" class="card hidden" style="margin-bottom:16px"></div>
         <div id="camp-list" style="display:grid;gap:14px"></div>
+        <div class="tech-only">
         <div class="main-head" style="margin-top:28px"><div><h2>Modèles par type de contrat</h2><p class="muted small" style="margin:4px 0 0">Questions de présélection, questions d’entretien et grille d’évaluation. Une campagne copie son modèle à sa création : modifier un modèle ne change pas les campagnes déjà ouvertes.</p></div></div>
         <div id="modele-edit" class="card hidden" style="margin-bottom:16px"></div>
         <div id="modele-list" style="display:grid;gap:14px"></div>
+        </div>
       </section>
 
       <!-- bias audit -->
@@ -3070,7 +3075,7 @@ function rebuild(){
   ADM.invites.filter(i => !out.some(c => c.invitation && c.invitation === i.id))
     .forEach(i => out.push({ ...i, id:"I:" + i.id, inviteId:i.id, invitation:i.id, statut:"invite" }));
   ADM.cands = out;
-  renderAdmin(); runQueue();
+  renderAdmin(); runQueue(); autoEvalRegles();
 }
 const DLOAD = {};
 function onIndex(s){
@@ -3114,11 +3119,23 @@ async function evalRegles(c){
   await BANQUES_READY;
   const camp = campOf(c) || {}, r = evalReglesOf(c), grille = gridOf(camp);
   const E = { criteres:grille.map(g => { const x = r.criteres.find(y => y.id === g.id), p = r.preuves.find(y => y.critere === g.id); return { id:g.id, note:x.note, justification:x.justification, exemple:"", niveau:g.niveau || "souhaitable", preuve:{ citation:p.citation, source:p.source } }; }),
-    entretienScore:r.score, synthese:r.analyse, forts:r.forts, vigilance:r.vigilance, lacunes:r.lacunes, questions_manager:r.questions_manager, argumentaire:"", competences:[], langues:{ francais:"", anglais:"" },
+    entretienScore:r.score, synthese:r.analyse, forts:r.forts, vigilance:r.vigilance, lacunes:r.lacunes, questions_manager:r.questions_manager, argumentaire:r.analyse, competences:[], langues:r.langues || { francais:"", anglais:"" },
     recommandationIA:r.recommandation, origine:ORIG_REGLES, statutValidation:"a_valider", fiabilite:"Pré-évaluation calculée par des règles fixes, sans IA : à valider ou à corriger par un recruteur.", at:nowIso() };
   const patch = { eval:E, uid:c.uid, campagneId:c.campagneId, erreur:null };
-  if (r.cv && !c.cv) patch.cv = { ...r.cv, score10:Math.round(r.cv.adequation) / 10, origine:ORIG_REGLES, at:nowIso() };
+  if (r.cv && (!c.cv || c.cv.origine === ORIG_REGLES)) patch.cv = { ...r.cv, score10:Math.round(r.cv.adequation) / 10, origine:ORIG_REGLES, at:nowIso() };
   await writeEval(c.key, patch);
+}
+/* every finished dossier without an evaluation gets its pre-evaluation automatically when the recruiter space is
+   open (once per dossier and per page load): all sheets are complete, like the demonstration ones */
+const AUTO_EVAL = new Set(); let autoEvalBusy = false;
+async function autoEvalRegles(){
+  if (autoEvalBusy || !window.EvaluationRegles || !window.__SELF_HOSTED || !ADM.clesLoaded) return;
+  if (window.__MC_TEST && !window.__MC_AUTOEVAL) return; // the older tests check the « à évaluer » states themselves
+  await BANQUES_READY;
+  const todo = ADM.cands.filter(c => evalState(c) === "todo" && c.key && !c.demo && !c.legacy && !AUTO_EVAL.has(c.key));
+  if (!todo.length) return;
+  autoEvalBusy = true;
+  try { for (const c of todo) { AUTO_EVAL.add(c.key); try { await evalRegles(c); } catch {} } } finally { autoEvalBusy = false; }
 }
 async function evalReglesTous(btn){
   const todo = visibleCands().filter(c => evalState(c) === "todo" && c.key && !c.demo);
@@ -3305,6 +3322,11 @@ $("adm-logout").addEventListener("click", async () => { try { await window.__cla
 document.querySelectorAll(".side a[data-tab]").forEach(a => a.addEventListener("click", () => setTab(a.dataset.tab)));
 document.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => setTab(b.dataset.goto)));
 $("show-demo").addEventListener("change", renderAdmin);
+// « Mode administrateur »: technical settings (templates in detail, integrations, avatar videos, AI analysis); remembered
+// on this computer only; on in the automated tests, which exercise every screen
+{ let on = false; try { on = localStorage.getItem("mc_adm_tech") === "1"; } catch {} if (window.__MC_TEST && !window.__MC_HRVIEW) on = true;
+  const t = $("adm-tech"); t.checked = on; document.body.classList.toggle("adm-tech", on);
+  t.addEventListener("change", () => { document.body.classList.toggle("adm-tech", t.checked); try { localStorage.setItem("mc_adm_tech", t.checked ? "1" : "0"); } catch {} if (!t.checked && ADM.tab === "integ") setTab("overview"); }); }
 function setTab(t){
   ADM.tab = t; if (t !== "sheet") ADM.sheet = null;
   document.querySelectorAll(".side a[data-tab]").forEach(a => a.classList.toggle("on", a.dataset.tab === (t === "sheet" ? "cands" : t)));
@@ -3682,6 +3704,8 @@ function renderSheet(id, silent){
       box.append(rs);
     }).catch(() => { box.textContent = ""; });
   }
+  // guide for the human interview (manager, partner, RH), from the evaluation: what to check, 8 questions
+  if (c.eval && c.statut === "termine") { const gb = el("button","btn ghost sm","Préparer l’entretien manager"); gb.id = "b-guide"; gb.onclick = () => guideEntretien(c); act.append(gb); }
   // instant pre-evaluation by rules (no AI), in this page
   if (c.key && !c.demo && c.statut === "termine" && window.EvaluationRegles) {
     const validated = c.eval && c.eval.statutValidation !== "a_valider";
@@ -3703,7 +3727,7 @@ function renderSheet(id, silent){
       act.append(rg);
     }
     // AI analysis by copy-paste into claude.ai: kept for the administrator, out of the way
-    const adv = el("details","adv-ia"); adv.append(el("summary","small muted","Analyse IA (administrateur)"));
+    const adv = el("details","adv-ia tech-only"); adv.append(el("summary","small muted","Analyse IA (administrateur)"));
     const mn = el("button","btn ghost sm","Évaluer via claude.ai"); mn.disabled = busy;
     mn.onclick = () => manualEval(c); adv.append(mn); act.append(adv);
   }
@@ -3718,6 +3742,44 @@ function renderSheet(id, silent){
     `Entretien terminé (temps écoulé) : la limite de ${ivS?.maxMin || c.dureeMaxEntretienMin || PARCOURS.dureeMaxEntretienMin} minutes a été atteinte` + (late ? `, ${late} réponse${late > 1 ? "s" : ""} arrivée${late > 1 ? "s" : ""} après la limite refusée${late > 1 ? "s" : ""} par le serveur.` : ".") }));
   if (c.transcript?.length) { const d = el("details"); d.append(el("summary",null,"Transcription complète de l’entretien")); const tr = el("div","transcript",transcriptOf(c.transcript)); tr.style.marginTop = "12px"; d.append(tr); box.append(d); }
   if (c.eval?.fiabilite) box.append(Object.assign(el("p","small muted","Limites : " + c.eval.fiabilite), { style:"margin-top:16px" }));
+}
+/* ---- guide of the human interview (the « préparer l'entretien manager » assistant, without AI): weak or unproven
+   criteria first, the claims of the CV to check, 8 open questions, points of attention; printable, nothing stored */
+const GUIDE_Q = {
+  francais:"Pouvez-vous m’expliquer, comme à un client, un sujet que vous maîtrisez bien ?",
+  anglais:"Could you describe, in English, a project you are proud of and what you learned from it?",
+  communication:"Racontez-moi une situation où vous avez dû expliquer une idée complexe à quelqu’un de non spécialiste.",
+  analytique:"Prenons un cas : un client voit ses ventes baisser de 10 %. Par quoi commencez-vous votre analyse ?",
+  synthese:"En deux minutes, résumez votre parcours et ce qu’il apporte à ce poste.",
+  raisonnement:"Comment vérifiez-vous qu’un chiffre important dans une analyse est juste ?",
+  motivation:"Qu’est-ce qui vous attire concrètement dans les missions de Matine Consulting ?",
+  parcours:"Quel cours ou quel projet de votre formation vous sert le plus pour ce poste, et pourquoi ?",
+  specialite:"Quelle notion de votre spécialité utiliseriez-vous dès votre première mission ?",
+  experience:"Quelle a été votre responsabilité principale dans votre dernier poste, et quel résultat en êtes-vous le plus fier ?",
+  expertise:"Quelle méthode de votre métier appliquez-vous le mieux ? Donnez un exemple récent.",
+};
+function guideEntretien(c){
+  const camp = campOf(c) || {}, G = gridOf(camp), E = c.eval || {}, g = globalOf(c, camp);
+  const crit = (E.criteres || []).map(x => ({ ...x, g:G.find(y => y.id === x.id) })).filter(x => x.g);
+  const prio = crit.filter(x => x.preuve?.source === "non_trouve" || x.note <= 2).sort((a, b) => (b.g.niveau === "obligatoire") - (a.g.niveau === "obligatoire") || a.note - b.note);
+  const qs = [...prio.map(x => GUIDE_Q[x.id] || `Pouvez-vous donner un exemple concret qui montre : ${x.g.label.toLowerCase()} ?`), ...(E.questions_manager || []),
+    ...crit.filter(x => !prio.includes(x)).sort((a, b) => a.note - b.note).map(x => GUIDE_Q[x.id] || `Parlez-moi d’une situation où vous avez montré : ${x.g.label.toLowerCase()}.`)];
+  const uniq = [...new Set(qs)].slice(0, 8);
+  const dlg = el("dialog","pfe-dlg guide-dlg"); dlg.id = "guide-dlg";
+  const head = el("div","dlg-head"); head.append(el("h2",null,"Entretien manager · " + (c.prenom || "") + " " + (c.nom || "")), el("div","en",(camp.titre || c.campagne || "") + (g.score != null ? " · score " + g.score + "/100" : "")));
+  const cl = el("button","dlg-close","×"); cl.setAttribute("aria-label","Fermer"); cl.onclick = () => { dlg.close(); dlg.remove(); }; head.append(cl);
+  const body = el("div"); body.style.padding = "20px 28px";
+  const blk = (t, items) => { if (!items.length) return; const b = el("div","blk"); b.append(el("h4",null,t)); const ul = el(t === "Les 8 questions" ? "ol" : "ul","list"); items.forEach(i => ul.append(el("li",null,i))); b.append(ul); body.append(b); };
+  body.append(el("p",null,(E.synthese || "").replace(/^Pré-évaluation calculée par des règles fixes, sans IA, à partir des réponses, du CV, du questionnaire et du test\. /, "")));
+  blk("À creuser en priorité", prio.map(x => `${x.g.label}${x.g.niveau === "obligatoire" ? " (obligatoire)" : ""} : ${x.preuve?.source === "non_trouve" ? "aucun élément dans le dossier" : "peu démontré (" + x.note + "/5)"}.`));
+  blk("À vérifier dans le CV", [...(c.cv?.experiences_pertinentes || []).slice(0, 3).map(e => "Durée, rôle exact et résultat : « " + e + " »"), ...(c.cv?.manquants || []).map(m => "Information absente du CV : " + m)]);
+  blk("Les 8 questions", uniq);
+  blk("Points de vigilance", (E.vigilance || []).slice(0, 5));
+  blk("Pour conclure", ["Disponibilité et date de démarrage possible.", "Attentes sur la mission et la suite (embauche).", "Prochaines étapes et délai de réponse."]);
+  body.append(el("p","small muted","Questions interdites : âge, situation familiale, origine, religion, santé. Une interruption de parcours n’est pas un défaut."));
+  const foot = el("div","dlg-foot"); const pr = el("button","btn sm","Imprimer"); pr.onclick = () => { const w = window.open("", "_blank"); if (!w) return; w.document.write("<title>Entretien manager</title><style>body{font:14px/1.5 Barlow,Segoe UI,sans-serif;max-width:760px;margin:24px auto;color:#1E171A}h2,h4{color:#640032}</style>" + head.outerHTML.replace(/<button[\s\S]*?<\/button>/, "") + body.innerHTML); w.document.close(); w.print(); };
+  foot.append(el("span","small muted","Rien n’est enregistré : ce guide se recalcule à chaque ouverture."), pr);
+  dlg.append(head, body, foot); document.body.append(dlg); dlg.showModal();
 }
 /* ---- where the evaluation comes from, and the recruiter's validation of an AI evaluation (« IA, à valider ») */
 const EVAL_RECO = { rec:"Entretien manager recommandé", rev:"À examiner selon les besoins", np:"Non prioritaire" };
@@ -4134,7 +4196,7 @@ SYS_SECTIONS.push(async (box) => {
   box.append(c);
 });
 SYS_SECTIONS.push(async (box) => {
-  const c = card("Avatar de Lina : vidéos préenregistrées"); c.id = "sys-avatar";
+  const c = card("Avatar de Lina : vidéos préenregistrées"); c.id = "sys-avatar"; c.classList.add("tech-only");
   let m = null; try { m = await fetch("/clips/manifest.json", { cache:"no-cache" }).then(r => r.ok ? r.json() : null); } catch {}
   const script = avatarScript(), have = new Set((m?.clips || []).map(x => x.hash));
   const missing = script.filter(t => !have.has(t.hash));
@@ -4269,6 +4331,44 @@ function auditGroups(L, dim, fn, avg){
   });
   return rows.map(({ groupe, n, moy, taux, ratio, statut }) => ({ groupe, n, moy, taux, ratio, statut }));
 }
+/* ---- quality checks, without AI (the assistants « calibrer l'évaluation », « intégrité » and « statistiques du test »):
+   computed in this page from the dossiers the recruiter already sees */
+function controlesQualite(box, cid){
+  const all = visibleCands().filter(c => !c.demo && (!cid || c.campagneId === cid));
+  const h = el("div","main-head"); h.style.marginTop = "24px"; h.append(el("div",null,"")); h.firstChild.append(el("h2",null,"Contrôles qualité"), el("p","muted small","Accord entre la pré-évaluation et vos validations, réponses très proches entre candidats, questions du test.")); box.append(h);
+  // 1. agreement: pre-evaluations (or AI evaluations) validated or corrected by a recruiter
+  const ag = card("Accord avec vos validations"); ag.id = "ctl-accord"; ag.style.marginBottom = "16px";
+  const V = all.filter(c => c.eval && ["validee","corrigee"].includes(c.eval.statutValidation));
+  if (!V.length) ag.append(el("p","muted","Pas encore de pré-évaluation validée ou corrigée."));
+  else {
+    const gaps = V.map(c => ({ c, d:(c.eval.entretienScore ?? 0) - (c.eval.ia?.entretienScore ?? c.eval.entretienScore) }));
+    const corr = gaps.filter(x => x.c.eval.statutValidation === "corrigee"), absAvg = Math.round(gaps.reduce((s, x) => s + Math.abs(x.d), 0) / gaps.length * 10) / 10;
+    ag.append(el("p",null,`${V.length} évaluation${V.length > 1 ? "s" : ""} validée${V.length > 1 ? "s" : ""}, dont ${corr.length} corrigée${corr.length > 1 ? "s" : ""}. Écart moyen entre la proposition et votre note : ${absAvg.toLocaleString("fr-FR")} point${absAvg > 1 ? "s" : ""}.`));
+    const per = {}; corr.forEach(x => (x.c.eval.criteres || []).forEach(k => { const a = x.c.eval.ia?.criteres?.find(y => y.id === k.id)?.note; if (typeof a !== "number") return; const p = per[k.id] ||= { n:0, s:0 }; p.n++; p.s += k.note - a; }));
+    const rows = Object.entries(per).filter(([, p]) => Math.abs(p.s / p.n) >= 0.5).map(([id, p]) => `${gridOf(campOf(corr[0].c)).find(g => g.id === id)?.label || id} : vous notez en moyenne ${p.s > 0 ? "plus haut" : "plus bas"} (${(p.s / p.n > 0 ? "+" : "") + (Math.round(p.s / p.n * 10) / 10).toLocaleString("fr-FR")} sur 5)`);
+    if (rows.length) { const ul = el("ul","list"); rows.forEach(r => ul.append(el("li",null,r))); ag.append(el("p","small muted","Critères où vos corrections vont dans le même sens :"), ul); }
+    else ag.append(el("p","small muted","Aucun critère ne s’écarte nettement de vos corrections."));
+  }
+  box.append(ag);
+  // 2. near-identical answers between candidates (possible leak of the questions or prepared answers)
+  const it = card("Réponses très proches entre candidats"); it.id = "ctl-integrite"; it.style.marginBottom = "16px";
+  const byQ = new Map();
+  all.forEach(c => { let q = null; (c.transcript || []).forEach(m => { if (m.who === "ai") { if (m.kind !== "relance") q = m.text; return; } const w = normW(m.text); if (!q || w.length < 15) return; const sh = new Set(); for (let i = 0; i + 2 < w.length; i++) sh.add(w[i] + " " + w[i + 1] + " " + w[i + 2]); (byQ.get(q) || byQ.set(q, []).get(q)).push({ c, sh }); }); });
+  const pairs = [];
+  byQ.forEach((arr, q) => { for (let i = 0; i < arr.length; i++) for (let j = i + 1; j < arr.length; j++) { if (arr[i].c === arr[j].c) continue; let n = 0; arr[i].sh.forEach(s => { if (arr[j].sh.has(s)) n++; }); const sim = n / ((arr[i].sh.size + arr[j].sh.size - n) || 1); if (sim >= 0.5) pairs.push({ q, a:arr[i].c, b:arr[j].c, sim }); } });
+  if (!pairs.length) it.append(el("p","muted","Aucune réponse quasi identique entre deux candidats."));
+  else { it.append(el("p","small muted","Un indice à vérifier en entretien, jamais une preuve de fraude.")); pairs.sort((x, y) => y.sim - x.sim).slice(0, 10).forEach(p => it.append(el("p",null,`${(p.a.prenom || "") + " " + (p.a.nom || "")} et ${(p.b.prenom || "") + " " + (p.b.nom || "")} : réponses proches à ${Math.round(p.sim * 100)} % sur « ${p.q.slice(0, 90)}${p.q.length > 90 ? "…" : ""} »`))); }
+  box.append(it);
+  // 3. questions of the reasoning test: too easy, too hard
+  const lt = card("Questions du test de raisonnement"); lt.id = "ctl-test"; lt.style.marginBottom = "16px";
+  const st = {};
+  all.forEach(c => (c.logique?.reponses || []).forEach(a => { const s = st[a.id] ||= { n:0, ok:0 }; s.n++; if (a.correct) s.ok++; }));
+  const flagged = Object.entries(st).filter(([, s]) => s.n >= 5 && (s.ok / s.n >= 0.9 || s.ok / s.n <= 0.15));
+  lt.append(el("p",null,`${Object.keys(st).length} question${Object.keys(st).length > 1 ? "s" : ""} déjà posée${Object.keys(st).length > 1 ? "s" : ""} sur ${LOGIC.length} dans la banque (6 par candidat).`));
+  if (!flagged.length) lt.append(el("p","small muted","Aucune question trop facile ou trop difficile (à partir de 5 passages)."));
+  else flagged.forEach(([id, s]) => { const q = LOGIC.find(x => x.id === id); lt.append(el("p",null,`${s.ok / s.n >= 0.9 ? "Trop facile" : "Trop difficile"} (${Math.round(s.ok / s.n * 100)} % de réussite, ${s.n} passages) : « ${q?.q || id} »`)); });
+  box.append(lt);
+}
 function renderAudit(){
   fillCampSelect($("au-camp"), true);
   const cid = $("au-camp").value, box = $("audit"); box.innerHTML = "";
@@ -4325,7 +4425,8 @@ function renderAudit(){
     AUD.stab = out.length ? { at: nowIso(), rows: out, moyenne: Math.round(out.reduce((a, r) => a + r.ecart, 0) / out.length * 10) / 10, max: Math.max(...out.map(r => r.ecart)) } : null;
     renderAudit();
   };
-  st.append(sb); box.append(st);
+  st.append(sb); if (ADM.aiConfigured === true) box.append(st); // only meaningful with a built-in AI
+  controlesQualite(box, cid);
 
   // saved audits (documentation trail)
   const hc = card("Audits enregistrés");
@@ -4430,10 +4531,34 @@ function renderCamps(){
     const link = ART_URL + "#c-" + c.id; left.append(linkBox(link, null, c));
     const li = el("a","btn ghost sm","LinkedIn"); li.href = "https://www.linkedin.com/sharing/share-offsite/?url=" + encodeURIComponent(link); li.target = "_blank"; li.rel = "noopener"; li.style.marginTop = "8px";
     const ed = el("button","btn sm","Modifier"); ed.style.margin = "8px 0 0 8px"; ed.onclick = () => openCampEditor(c);
-    left.append(li, ed);
+    // talent pool: earlier candidates who agreed to be contacted for other offers (the « rapprocher le vivier » assistant)
+    const vv = el("button","btn ghost sm","Profils du vivier"); vv.style.margin = "8px 0 0 8px"; vv.dataset.vivier = c.id; vv.onclick = () => vivierDialog(c);
+    left.append(li, ed, vv);
     const qr = el("div","qr"); try { if (window.QRCode) new QRCode(qr, { text:link, width:120, height:120, colorDark:"#640032", colorLight:"#ffffff" }); } catch {}
     cd.append(left, qr); box.append(cd);
   });
+}
+/* ---- talent pool for a campaign, without AI: candidates of OTHER campaigns who checked « vivier », whose consent is
+   still valid (24 months by default), not hired; ranked by the terms of the offer found in their CV and answers */
+const normW = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[’']/g, " ").split(/[^a-z0-9+#]+/).filter(w => w.length >= 4);
+const VIV_STOP = new Set("pour dans avec sans entre selon leur plus tres bien etre avoir fait faire comme mais donc elle elles nous vous ils sont une des les poste stage candidat profil equipe matine consulting mission missions annee annees".split(" "));
+async function vivierDialog(camp){
+  const pc = await PUBLIC_CFG, months = Number(pc?.retention_months_vivier) || 24, now = Date.now();
+  const target = new Map(); normW([camp.titre, camp.description, camp.exigences, camp.missions, camp.profil, camp.experienceRequise, ...gridOf(camp).map(g => g.label)].join(" ")).filter(w => !VIV_STOP.has(w)).forEach(w => target.set(w.slice(0, 6), w));
+  const L = ADM.cands.filter(c => c.campagneId !== camp.id && c.consentement?.vivier && c.statut === "termine" && !c.anonymiseAt && c.decision?.statut !== "Embauché" && !c.demo
+      && now - Date.parse(c.termineAt || c.candidatureAt || 0) < months * 30.44 * 864e5)
+    .map(c => { const w = new Set(normW([c.cvTexte, ...(c.transcript || []).filter(m => m.who === "cand").map(m => m.text)].join(" ")).map(x => x.slice(0, 6)));
+      const common = [...target.keys()].filter(k => w.has(k)); return { c, n: target.size ? Math.round(common.length / target.size * 100) : 0, terms: common.slice(0, 8).map(k => target.get(k)) }; })
+    .sort((a, b) => b.n - a.n || (globalOf(b.c, campOf(b.c)).score ?? 0) - (globalOf(a.c, campOf(a.c)).score ?? 0)).slice(0, 15);
+  const dlg = el("dialog","pfe-dlg"); dlg.id = "vivier-dlg";
+  const head = el("div","dlg-head"); head.append(el("h2",null,"Profils du vivier"), el("div","en","Pour : " + camp.titre));
+  const cl = el("button","dlg-close","×"); cl.setAttribute("aria-label","Fermer"); cl.onclick = () => { dlg.close(); dlg.remove(); }; head.append(cl);
+  const body = el("div"); body.style.padding = "20px 28px";
+  body.append(el("p","small muted",`Candidats d’autres offres qui ont accepté d’être recontactés (accord valable ${months} mois), classés selon les termes de l’offre retrouvés dans leur CV et leurs réponses. À confirmer en ouvrant leur fiche ; proposez-leur cette offre avant toute suite.`));
+  if (!L.length) body.append(el("p","muted","Aucun profil du vivier pour l’instant."));
+  L.forEach(x => { const r = el("div","rank"); r.style.gridTemplateColumns = "1fr auto"; const t = el("div"); t.append(el("div","nm",(x.c.prenom || "") + " " + (x.c.nom || "")), el("div","sub",`${x.c.campagne || campOf(x.c)?.titre || ""} · correspondance ${x.n} %${x.terms.length ? " · " + x.terms.join(", ") : ""}`));
+    const o = el("button","btn ghost sm","Ouvrir la fiche"); o.onclick = () => { dlg.close(); dlg.remove(); openSheet(x.c.id); }; r.append(t, o); body.append(r); });
+  dlg.append(head, body); document.body.append(dlg); dlg.showModal();
 }
 function openCampEditor(c){
   const box = $("camp-edit"); box.innerHTML = ""; box.classList.remove("hidden");
