@@ -83,7 +83,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     ok("recruiter: paste signal on the sheet", await waitFor(A, () => /Texte collé 1 fois dans les réponses écrites[^(]*\(\d+ caractères, 1 réponse concernée/.test(document.getElementById("tab-sheet").textContent), 8000), await A.$eval("#tab-sheet", e => e.textContent.match(/Signaux à examiner.{0,400}/)?.[0]));
     ok("recruiter: question-copy signal on the sheet", /Texte de la question copié 1 fois/.test(await A.$eval("#tab-sheet", e => e.textContent)));
     ok("consent screen mentions the counters", /textes collés dans les réponses et les copies des questions sont comptés/.test(await C.$eval("#k-data", e => e.parentElement.textContent)));
-    ok("recruiter: top banner names the missing key", await waitFor(A, () => /clé ANTHROPIC_API_KEY manquante/.test(document.getElementById("adm-warn").textContent) && !document.getElementById("adm-warn").classList.contains("hidden"), 8000), await A.$eval("#adm-warn", e => e.textContent));
+    ok("recruiter: banner announces guided mode and the evaluation options", await waitFor(A, () => /mode guidé/.test(document.getElementById("adm-warn").textContent) && !/ANTHROPIC/.test(document.getElementById("adm-warn").textContent) && !document.getElementById("adm-warn").classList.contains("hidden"), 8000), await A.$eval("#adm-warn", e => e.textContent));
     // free evaluation through claude.ai copy-paste
     const mbtn = await A.evaluateHandle(() => [...document.querySelectorAll("#tab-sheet button")].find(b => b.textContent.includes("Évaluer via claude.ai")));
     ok("sheet offers the free claude.ai evaluation", !!(await mbtn.evaluate(b => !!b).catch(() => false)));
