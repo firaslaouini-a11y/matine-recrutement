@@ -39,6 +39,8 @@ const recv = http.createServer((req, res) => { let b = ""; req.on("data", c => b
     await waitFor(A, () => document.getElementById("camp-list").textContent.includes("Stage Conseil 2027"));
     const campId = await A.evaluate(async () => (await (await claude.use("db")).collection("campagnes").get()).docs[0].id);
 
+    // integrations are a technical setting: shown in « Mode administrateur » (remembered on this browser)
+    await A.evaluate(() => { const t = document.getElementById("adm-tech"); if (!t.checked) t.click(); });
     await A.click('.side a[data-tab="integ"]');
     ok("integ: tab shows keys, webhook and docs", await waitFor(A, () => /Clés d’API/.test(document.getElementById("integ").textContent) && document.getElementById("wh-url")));
     await A.type("#wh-url", "http://127.0.0.1:4022/hook");
@@ -122,6 +124,9 @@ const recv = http.createServer((req, res) => { let b = ""; req.on("data", c => b
     /* ---------- sheet: identity photos, appointment, PDF */
     for (let k = 0; k < 4; k++) { try { await A.click("#tbody tr"); break; } catch { await sleep(300); } }
     await waitFor(A, () => /Vérification d’identité/.test(document.getElementById("tab-sheet").textContent));
+    // identity photos are hidden until the score is validated (v3): opened here on purpose, the opening is journaled
+    A.once("dialog", d => d.accept());
+    await A.evaluate(() => document.getElementById("b-photo-reveal")?.click());
     await A.evaluate(() => document.querySelector("#tab-sheet .photos")?.scrollIntoView());
     const photoOk = await waitFor(A, () => { const im = [...document.querySelectorAll("#tab-sheet .photos img")]; return im.length === 2 && im.every(i => i.complete && i.naturalWidth > 0); });
     const photoDiag = await A.evaluate(async () => { const im = [...document.querySelectorAll("#tab-sheet .photos img")]; return JSON.stringify(await Promise.all(im.map(async i => ({ src: i.getAttribute("src"), w: i.naturalWidth, status: (await fetch(i.src)).status, type: (await fetch(i.src)).headers.get("content-type") })))); });

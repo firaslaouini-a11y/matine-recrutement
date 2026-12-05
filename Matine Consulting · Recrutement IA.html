@@ -340,6 +340,9 @@ table.t tr:last-child td{border-bottom:0}
 .crit .top{display:flex;justify-content:space-between;gap:12px;align-items:center;font-weight:600;font-size:15px}
 .crit p{margin:6px 0 0;font-size:14px;color:var(--muted)}
 .crit blockquote{margin:6px 0 0;padding-left:10px;border-left:3px solid var(--m-yellow);font-size:13px;color:var(--muted)}
+.pager{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.pager .pg-nums{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.pager .pg-nums .btn{min-width:38px}
 /* HR view by default: technical settings only in « Mode administrateur » */
 body:not(.adm-tech) .tech-only{display:none !important}
 details.adv-ia{display:inline-flex;align-items:center;gap:8px}
@@ -915,6 +918,7 @@ table.t.compact{min-width:0}
         <div class="tablewrap"><table class="t">
           <thead><tr><th></th><th data-sort="rank">#</th><th data-sort="nom">Candidat</th><th>Contrat</th><th>Spécialité</th><th data-sort="global">Score global</th><th>Détail</th><th>Recommandation</th><th>Décision</th><th data-sort="date">Date</th></tr></thead>
           <tbody id="tbody"></tbody></table></div>
+        <div class="pager hidden" id="c-pages" aria-label="Pages de la liste des candidats"></div>
         <div class="empty hidden" id="c-empty"></div>
         <div class="card hidden" id="compare" style="margin-top:16px"></div>
       </section>
@@ -3131,6 +3135,7 @@ const AUTO_EVAL = new Set(); let autoEvalBusy = false;
 async function autoEvalRegles(){
   if (autoEvalBusy || !window.EvaluationRegles || !window.__SELF_HOSTED || !ADM.clesLoaded) return;
   if (window.__MC_TEST && !window.__MC_AUTOEVAL) return; // the older tests check the « à évaluer » states themselves
+  if (ADM.aiConfigured !== false) return; // with a built-in AI (never in production) its own queue evaluates; unknown yet: wait
   await BANQUES_READY;
   const todo = ADM.cands.filter(c => evalState(c) === "todo" && c.key && !c.demo && !c.legacy && !AUTO_EVAL.has(c.key));
   if (!todo.length) return;
@@ -3287,7 +3292,7 @@ async function initAdmin(){
   if (ADM.init) { renderAdmin(); return; }
   ADM.init = true;
   if (selfHosted) watchSession();
-  if (window.__SELF_HOSTED) fetch("/api/ai-status").then(r => r.json()).then(s => { ADM.aiConfigured = !!s.configured; renderAdmin(); if (s.configured) runQueue(); }).catch(() => {});
+  if (window.__SELF_HOSTED) fetch("/api/ai-status").then(r => r.json()).then(s => { ADM.aiConfigured = !!s.configured; renderAdmin(); if (s.configured) runQueue(); else autoEvalRegles(); }).catch(() => {});
   const to = setTimeout(() => { $("ov-sub").textContent = "Chargement plus long que prévu… vérifiez votre connexion."; }, 10000);
   const fail = (what) => () => { clearTimeout(to); $("ov-sub").textContent = "Impossible de lire " + what + "."; };
   db.collection("campagnes").onSnapshot(s => { clearTimeout(to); ADM.camps = s.docs.map(d => ({ id:d.id, ...d.data() })).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))); rebuild(); }, fail("les campagnes"));
@@ -3445,7 +3450,21 @@ function renderTable(){
   const all = visibleCands(), todo = all.filter(c => evalState(c) === "todo").length, av = all.filter(c => evalState(c) === "avalider").length;
   $("eval-count").textContent = `${todo} dossier${todo > 1 ? "s" : ""} à évaluer` + (av ? ` · ${av} à valider` : "");
   const be = $("b-eval-all"); be.classList.toggle("hidden", !todo || !window.EvaluationRegles); if (!be.onclick) be.onclick = () => evalReglesTous(be);
-  L.forEach(x => {
+  // pagination: 25 candidates per page (a long list made the page heavy to scroll); back to page 1 on a new filter
+  const fkey = ["f-camp","f-type","f-reco","f-dec","f-sujet","f-eval","f-q"].map(id => $(id)?.value || "").join("|") + "|" + ADM.sortKey + ADM.sortDir;
+  if (fkey !== ADM.pageKey) { ADM.page = 1; ADM.pageKey = fkey; }
+  const PER = 25, pages = Math.max(1, Math.ceil(L.length / PER)); ADM.page = Math.min(Math.max(1, ADM.page || 1), pages);
+  const shown = L.slice((ADM.page - 1) * PER, ADM.page * PER);
+  const pg = $("c-pages"); pg.innerHTML = ""; pg.classList.toggle("hidden", pages < 2);
+  if (pages > 1) {
+    const go = (p) => { ADM.page = p; renderTable(); $("tab-cands").scrollIntoView({ block:"start", behavior: REDUCED ? "auto" : "smooth" }); };
+    const prev = el("button","btn ghost sm","‹ Précédent"); prev.disabled = ADM.page === 1; prev.onclick = () => go(ADM.page - 1);
+    const next = el("button","btn ghost sm","Suivant ›"); next.disabled = ADM.page === pages; next.onclick = () => go(ADM.page + 1);
+    const nums = el("span","pg-nums");
+    for (let p = 1; p <= pages; p++) { if (pages > 7 && p > 2 && p < pages - 1 && Math.abs(p - ADM.page) > 1) { if (!nums.lastChild || nums.lastChild.textContent !== "…") nums.append(el("span","small muted","…")); continue; } const b = el("button","btn sm " + (p === ADM.page ? "" : "ghost"), String(p)); b.setAttribute("aria-current", p === ADM.page ? "page" : "false"); b.onclick = () => go(p); nums.append(b); }
+    pg.append(prev, nums, next, el("span","small muted",`${(ADM.page - 1) * PER + 1}–${Math.min(ADM.page * PER, L.length)} sur ${L.length} candidats`));
+  }
+  shown.forEach(x => {
     const c = x.c, tr = el("tr");
     const tdS = el("td"); const cb = el("input"); cb.type = "checkbox"; cb.disabled = !x.g.complete; cb.checked = ADM.sel.has(c.id); cb.setAttribute("aria-label","Comparer"); cb.onclick = (e) => { e.stopPropagation(); cb.checked ? ADM.sel.add(c.id) : ADM.sel.delete(c.id); updCompare(); }; tdS.append(cb);
     const who = el("td"); const nm = el("div"); nm.style.fontWeight = "600"; nm.textContent = (c.prenom || "—") + " " + (c.nom || ""); if (c.demo) nm.append(" ", el("span","pill demo","DÉMO")); who.append(nm, el("div","small muted",(c.ecole || "") + (c.niveau ? " · " + NIVEAUX[c.niveau] : "")));
