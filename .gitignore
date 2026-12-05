@@ -31,3 +31,7 @@ tests/*.png
 # local copies
 *(original)*
 restart.txt
+
+# batch evaluation: candidate data transits here and is deleted after sending
+evaluations/
+.claude/settings.local.json

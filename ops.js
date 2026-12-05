@@ -8,9 +8,12 @@ import { DatabaseSync } from "node:sqlite";
 /* ------------------------------------------------------------------ logs
    One JSON object per line: { t, level, event, ...fields }. Fields must never hold personal data (no name, e-mail,
    answer…): identifiers and counts only. app.log rotates at 512 KB, 3 files kept (about 2 MB at most). */
-export function makeLogger(dir, { maxBytes = 512 * 1024, keep = 3 } = {}) {
+export function makeLogger(dir, { maxBytes = 512 * 1024, keep = 3, quiet = false } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, "app.log");
+  // shared with the deployment account (same group): the SSH evaluation scripts append their own line
+  try { fs.chmodSync(dir, 0o2770); } catch {}
+  try { if (fs.existsSync(file)) fs.chmodSync(file, 0o660); } catch {}
   function rotate() {
     try {
       if (fs.statSync(file).size < maxBytes) return;
@@ -21,7 +24,7 @@ export function makeLogger(dir, { maxBytes = 512 * 1024, keep = 3 } = {}) {
   }
   function log(level, event, fields = {}) {
     const line = JSON.stringify({ t: new Date().toISOString(), level, event, ...fields });
-    (level === "error" ? console.error : console.log)(line);
+    if (!quiet) (level === "error" ? console.error : console.log)(line); // quiet: command-line scripts whose stdout is data
     try { rotate(); fs.appendFileSync(file, line + "\n"); } catch {}
   }
   // events of the last `ms` milliseconds (current file and the previous one)

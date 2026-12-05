@@ -36,6 +36,7 @@ const SHIM_FILE = path.join(HERE, "claude-shim.js");
 
 if (ADMIN_PASSWORD.length < 12) { console.error("ADMIN_PASSWORD manquant ou trop court (12 caractères minimum). Voir .env.example."); process.exit(1); }
 if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) console.warn("Attention : ANTHROPIC_API_KEY absent, les fonctions IA renverront une erreur.");
+process.umask(0o007); // files written by the site stay readable and writable by its group (the deployment account)
 fs.mkdirSync(UPLOADS, { recursive: true });
 const LOG = makeLogger(path.join(DATA_DIR, "logs")); // structured logs, rotated, without personal data (ops.js)
 // version shown in the "Système" tab: VERSION is written by the deployment script (commit and date)
@@ -44,7 +45,7 @@ const BACKUP_DIR = process.env.BACKUP_DIR ? path.resolve(HERE, process.env.BACKU
 
 /* ------------------------------------------------------------------ storage */
 const db = new DatabaseSync(path.join(DATA_DIR, "recrutement.sqlite"));
-db.exec("PRAGMA journal_mode = WAL;");
+db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;"); // WAL: the SSH evaluation import writes while the site runs
 migrate(db, { log: console.log }); // all tables and schema changes: see migrations.js
 const q = {
   get: db.prepare("SELECT data FROM docs WHERE path = ?"),
@@ -406,6 +407,9 @@ function runRetention() {
   if (r.due.length) bump();
   return r;
 }
+/* writes made by another process (scripts/eval-import.js over SSH) are noticed within 2 s: the open pages refresh */
+let dataVersion = db.prepare("PRAGMA data_version").get().data_version;
+setInterval(() => { try { const v = db.prepare("PRAGMA data_version").get().data_version; if (v !== dataVersion) { dataVersion = v; bump(); } } catch {} }, 2000).unref();
 setTimeout(() => { runBackup(); runRetention(); }, 5000).unref();
 setInterval(() => { runBackup(); runRetention(); }, 3600000).unref(); // a backup per day (the first check after midnight), retention hourly
 
@@ -688,6 +692,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === "GET" && (p === "/" || p === "/index.html")) return servePage(res);
     if (req.method === "GET" && p === "/claude-shim.js") return serveFile(res, SHIM_FILE, "text/javascript; charset=utf-8");
+    if (req.method === "GET" && p === "/relances.js") return serveFile(res, path.join(HERE, "relances.js"), "text/javascript; charset=utf-8");
     if (req.method === "GET" && p === "/healthz") return json(res, 200, { ok: true });
     if (req.method === "GET" && p === "/health") {
       let dbOk = false; try { dbOk = db.prepare("SELECT 1 AS x").get().x === 1; } catch {}
