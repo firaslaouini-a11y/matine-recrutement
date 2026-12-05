@@ -12,6 +12,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <!-- self-hosted mode: provides window.claude (db, IA, voix, dictée) when served by server.js; absent and harmless inside claude.ai -->
 <script src="claude-shim.js"></script>
+<!-- follow-up rules of the guided interview (no AI), shared with the unit tests -->
+<script src="relances.js"></script>
 <style>
 :root{
   --m-primary:#970048; --m-dark:#640032; --m-mid:#8C2850; --m-rose:#B28492; --m-grey:#D9D9D9; --m-yellow:#FFC000;
@@ -849,7 +851,9 @@ table.t.compact{min-width:0}
           <select id="f-reco"><option value="">Toutes recommandations</option><option value="rec">Manager Interview Recommended</option><option value="rev">Further Review</option><option value="np">Not Prioritized</option><option value="na">Évaluation incomplète</option></select>
           <select id="f-dec"><option value="">Toutes décisions</option></select>
           <select id="f-sujet" aria-label="Filtrer par sujet de PFE"><option value="">Tous les sujets</option></select>
+          <select id="f-eval" aria-label="Filtrer par évaluation"><option value="">Toutes évaluations</option><option value="todo">À évaluer</option><option value="avalider">IA, à valider</option><option value="validee">Évaluation validée</option></select>
           <input type="text" id="f-q" placeholder="Rechercher un nom, une école…">
+          <span class="pill" id="eval-count" title="Dossiers terminés sans évaluation"></span>
         </div>
         <div class="tablewrap"><table class="t">
           <thead><tr><th></th><th data-sort="rank">#</th><th data-sort="nom">Candidat</th><th>Contrat</th><th>Spécialité</th><th data-sort="global">Score global</th><th>Détail</th><th>Recommandation</th><th>Décision</th><th data-sort="date">Date</th></tr></thead>
@@ -1100,7 +1104,7 @@ const MODELES_BASE = {
 // the template used by a campaign: its own copy if it has one, else the standard template of its type
 function modeleOf(camp){
   const base = MODELES_BASE[TYPE(camp).modele], m = camp?.modele || {};
-  return { nom: m.nom || base.nom, quest: m.quest?.length ? m.quest : base.quest, parts: m.parts?.length ? m.parts : base.parts, grille: m.grille?.length ? m.grille : base.grille };
+  return { nom: m.nom || base.nom, quest: m.quest?.length ? m.quest : base.quest, parts: m.parts?.length ? m.parts : base.parts, grille: m.grille?.length ? m.grille : base.grille, relances: m.relances || base.relances || null };
 }
 const gridOf = (camp) => modeleOf(camp).grille;
 // interview parts; a part without its own questions ("core": null) uses the case studies of the candidate's specialty
@@ -2128,6 +2132,8 @@ function avatarScript(){
   const EN_FIXE = ["thanks", "versEn", "enAnglais"];
   Object.entries(LINA_FIXE).forEach(([k, t]) => add(t, "phrase fixe : " + k, EN_FIXE.includes(k) ? "en" : "fr"));
   Object.entries(RELANCES).forEach(([k, a]) => a.forEach(t => add(t, "relance " + k, k === "en" ? "en" : "fr")));
+  // follow-ups of the rule engine (fixed texts only: not the rephrasing, which repeats the question, nor {mots})
+  Object.entries(window.Relances?.DEFAUTS.textes || {}).filter(([k, t]) => !/horsSujet|motsCles/.test(k) && !/\{/.test(t)).forEach(([k, t]) => add(t, "relance " + k, /_en$|^anglais$/.test(k) ? "en" : "fr"));
   const camps = [...(ADM.camps || []), { typeContrat:"stage_pfe" }, { typeContrat:"cdi" }];
   camps.forEach(c => modeleOf(c).parts.forEach(p => (p.core?.length ? p.core : []).forEach(t => add(t, "question · " + TYPE(c).label + " · " + p.titre, p.langue))));
   Object.values(SPECS).forEach(s => s.cas.forEach(t => add(t, "cas · " + s.label)));
@@ -2627,14 +2633,20 @@ async function askLina(prompt){
    or (English part) given in French. Returns null when the answer is fine. */
 const FR_WORDS = /\b(je|j’|j'|le|la|les|des|est|et|une|dans|pour|avec|mon|ma|mes|que|qui|pas|nous|suis|ai)\b/gi;
 const EN_WORDS = /\b(i|the|and|is|my|in|to|of|a|with|for|that|this|have|am|was|we|it)\b/gi;
+/* the rule engine (relances.js): too short, STAR, expected keywords, off topic, English part. Texts: the template's
+   "relances" (editable per contract type), keywords: the campaign's « mots-clés attendus » (by question number) */
 function localRelance(){
   const last = [...IV.log].reverse().find(m => m.who === "cand"); if (!last) return null;
-  const P = IV.parts[IV.p], en = P.langue === "en", words = last.words || last.text.split(/\s+/).length;
-  if (en && words >= 4 && (last.text.match(FR_WORDS) || []).length > (last.text.match(EN_WORDS) || []).length + 1)
-    return LINA_FIXE.enAnglais;
-  if (words >= 25) return null;
-  const pool = en ? RELANCES.en : P.id === 4 ? RELANCES.cas : RELANCES.fr;
-  return pool[IV.qNum % pool.length];
+  const P = IV.parts[IV.p], question = P.core[IV.q - 1] || IV.last?.text || "";
+  if (!window.Relances) { // relances.js not loaded: the former minimal rule
+    if ((last.words || last.text.split(/\s+/).length) >= 25) return null;
+    const pool = P.langue === "en" ? RELANCES.en : P.id === 4 ? RELANCES.cas : RELANCES.fr; return pool[IV.qNum % pool.length];
+  }
+  const mc = J.camp?.motsCles?.[IV.qNum] || null;
+  const r = Relances.decide({ question, reponse:last.text, langue:P.langue, motsCles:mc?.mots || mc || [], relanceCiblee:mc?.relance || null,
+    config:{ minMots:Number(J.camp?.relanceMinMots) || undefined, textes:modeleOf(J.camp).relances || {} } });
+  if (r) IV.lastRelance = r.regle;
+  return r?.texte || null;
 }
 /* Scripted wording of the next planned question (used only when the AI did not answer). Built from fixed phrases
    (LINA_FIXE) and the questions of the template, so that each piece can have its own pre-recorded clip (lot D).
@@ -3080,7 +3092,7 @@ async function manualEval(c){
     try {
       const r = jsonFrom(an.value);
       if (steps[i] === "cv") { cv = parseCV(r); await writeEval(c.key, { cv, uid:c.uid, campagneId:c.campagneId, manuel:true }); }
-      else await writeEval(c.key, { ...(cv ? { cv } : {}), uid:c.uid, campagneId:c.campagneId, eval:{ ...parseEval(r, camp), manuel:true }, erreur:null, manuel:true });
+      else await writeEval(c.key, { ...(cv ? { cv } : {}), uid:c.uid, campagneId:c.campagneId, eval:{ ...parseEval(r, camp), manuel:true, origine:"claude.ai (manuel)" }, erreur:null, manuel:true });
       i++;
       if (i < steps.length) { render(); msg.textContent = "Analyse du CV enregistrée. Passez à l’évaluation."; }
       else { msg.textContent = "Enregistré ✓"; setTimeout(() => close.onclick(), 700); }
@@ -3175,7 +3187,7 @@ function renderAdmin(){
     const warn = [];
     if (ADM.clesLoaded && !ADM.cles) warn.push("La clé de correction du test de raisonnement (document « config/logique ») est absente : les tests sont enregistrés mais ne peuvent pas être notés.");
     if (!sample) warn.push("L’IA n’est pas accessible dans cette vue : l’analyse des CV et l’évaluation des entretiens sont en attente.");
-    else if (ADM.aiConfigured === false) warn.push("L’IA n’est pas configurée sur le serveur (clé ANTHROPIC_API_KEY manquante dans le fichier .env) : les entretiens se déroulent en mode gratuit (questions et relances préparées) ; évaluez chaque dossier terminé avec le bouton « Évaluer via claude.ai (gratuit) » de sa fiche.");
+    else if (ADM.aiConfigured === false) warn.push("Entretiens en mode guidé (questions et relances préparées). Évaluez les dossiers terminés avec « Évaluer via claude.ai » sur chaque fiche, ou en lot avec Claude Code (voir docs/EVALUATION-SSH.md).");
     if (ADM.pending.size) warn.push("Évaluation IA en cours pour " + ADM.pending.size + " dossier" + (ADM.pending.size > 1 ? "s" : "") + "… Gardez cet onglet ouvert.");
     $("adm-warn").textContent = warn.join(" "); $("adm-warn").classList.toggle("hidden", !warn.length);
     fillCampSelect($("ov-camp"), true); fillCampSelect($("f-camp"), true); fillCampSelect($("i-camp"), false);
@@ -3189,7 +3201,9 @@ function renderAdmin(){
 }
 ["ov-camp"].forEach(id => $(id).addEventListener("change", renderOverview));
 $("au-camp").addEventListener("change", renderAudit);
-["f-camp","f-type","f-reco","f-dec","f-sujet"].forEach(id => $(id).addEventListener("change", renderTable));
+["f-camp","f-type","f-reco","f-dec","f-sujet","f-eval"].forEach(id => $(id).addEventListener("change", renderTable));
+// evaluation state of a candidate: to evaluate (finished, no evaluation), AI to validate, validated
+const evalState = (c) => !c.eval ? (c.statut === "termine" ? "todo" : "") : c.eval.statutValidation === "a_valider" ? "avalider" : "validee";
 Object.entries(TYPES).filter(([, t]) => t.actif).forEach(([k, t]) => $("f-type").append(new Option(t.label, k)));
 PFE.forEach(s => $("f-sujet").append(new Option(s.ref + " · " + s.fr, s.id)));
 $("f-q").addEventListener("input", renderTable);
@@ -3250,6 +3264,7 @@ function rows(){
   const byCamp = {}; L.filter(x => x.g.complete).forEach(x => (byCamp[x.c.campagneId] ||= []).push(x));
   Object.values(byCamp).forEach(a => a.sort((p, r) => r.g.score - p.g.score).forEach((x, i) => x.rank = i + 1));
   if (tf) L = L.filter(x => typeOf(x.camp) === tf);
+  const evf = $("f-eval").value; if (evf) L = L.filter(x => evalState(x.c) === evf);
   if (rf) L = L.filter(x => x.reco === rf);
   if (df) L = L.filter(x => (x.c.decision?.statut || "En attente") === df);
   if (sf) L = L.filter(x => (x.c.sujets || []).includes(sf));
@@ -3261,6 +3276,8 @@ document.querySelectorAll("table.t th[data-sort]").forEach(th => th.addEventList
 const STATUT_FR = { invite:"Invité", ouvert:"Lien ouvert", candidature:"Candidature reçue", presel:"Présélection faite", entretien:"Entretien terminé", termine:"Parcours terminé" };
 function renderTable(){
   const tb = $("tbody"); tb.innerHTML = ""; const L = rows();
+  const all = visibleCands(), todo = all.filter(c => evalState(c) === "todo").length, av = all.filter(c => evalState(c) === "avalider").length;
+  $("eval-count").textContent = `${todo} dossier${todo > 1 ? "s" : ""} à évaluer` + (av ? ` · ${av} IA à valider` : "");
   L.forEach(x => {
     const c = x.c, tr = el("tr");
     const tdS = el("td"); const cb = el("input"); cb.type = "checkbox"; cb.disabled = !x.g.complete; cb.checked = ADM.sel.has(c.id); cb.setAttribute("aria-label","Comparer"); cb.onclick = (e) => { e.stopPropagation(); cb.checked ? ADM.sel.add(c.id) : ADM.sel.delete(c.id); updCompare(); }; tdS.append(cb);
@@ -3358,6 +3375,7 @@ function renderSheet(id, silent){
   right.append(lab, sel, el("div","small muted",c.decision?.at ? "Mise à jour le " + fmtDate(c.decision.at) : "Aucune décision enregistrée"));
   hero.append(mid, right); box.append(hero);
   if (c.key && !c.legacy) box.append(etapeCard(c, camp));
+  if (c.eval && c.key) box.append(evalStatusCard(c, camp));
   box.append(answersCard(c));
 
   // recommendation
@@ -3523,6 +3541,42 @@ function renderSheet(id, silent){
     `Entretien terminé (temps écoulé) : la limite de ${ivS?.maxMin || c.dureeMaxEntretienMin || PARCOURS.dureeMaxEntretienMin} minutes a été atteinte` + (late ? `, ${late} réponse${late > 1 ? "s" : ""} arrivée${late > 1 ? "s" : ""} après la limite refusée${late > 1 ? "s" : ""} par le serveur.` : ".") }));
   if (c.transcript?.length) { const d = el("details"); d.append(el("summary",null,"Transcription complète de l’entretien")); const tr = el("div","transcript",transcriptOf(c.transcript)); tr.style.marginTop = "12px"; d.append(tr); box.append(d); }
   if (c.eval?.fiabilite) box.append(Object.assign(el("p","small muted","Limites : " + c.eval.fiabilite), { style:"margin-top:16px" }));
+}
+/* ---- where the evaluation comes from, and the recruiter's validation of an AI evaluation (« IA, à valider ») */
+const EVAL_RECO = { rec:"Entretien manager recommandé", rev:"À examiner selon les besoins", np:"Non prioritaire" };
+function evalStatusCard(c, camp){
+  const E = c.eval, k = card("Évaluation de l’entretien"); k.id = "eval-status"; k.style.marginBottom = "16px";
+  const orig = E.origine || (E.manuel ? "claude.ai (manuel)" : "IA intégrée");
+  const st = E.statutValidation === "a_valider" ? "IA, à valider" : E.statutValidation === "corrigee" ? "corrigée par le recruteur" : E.statutValidation === "validee" ? "validée par le recruteur" : "enregistrée";
+  k.append(el("p",null,`Origine : ${orig} · statut : ${st}${E.valideeAt ? " (" + fmtDate(E.valideeAt) + ")" : ""}${E.recommandationIA ? " · proposition de l’IA : " + (EVAL_RECO[E.recommandationIA] || E.recommandationIA) : ""}.`));
+  if (E.statutValidation !== "a_valider") return k;
+  k.append(el("p","small muted","Relisez les notes, les justifications et l’analyse ci-dessous, puis validez-les ou corrigez-les. Les signaux d’intégrité restent des indices."));
+  const act = el("div"); act.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
+  const ok = el("button","btn sm","Valider l’évaluation"); ok.id = "eval-valider";
+  ok.onclick = async () => { ok.disabled = true; try { await writeEval(c.key, { eval:{ ...E, statutValidation:"validee", valideeAt:nowIso() } }); } catch { ok.disabled = false; alert("Validation impossible. Réessayez."); } };
+  const fix = el("button","btn ghost sm","Corriger les notes"); fix.id = "eval-corriger";
+  fix.onclick = () => {
+    fix.disabled = true;
+    const form = el("div"); form.style.cssText = "display:grid;gap:8px;margin-top:12px";
+    const grid = gridOf(camp), sels = {};
+    E.criteres.forEach(x => {
+      const row = el("div"); row.style.cssText = "display:flex;gap:10px;align-items:center";
+      const s = el("select"); for (let n = 1; n <= 5; n++) s.append(new Option(n + " / 5", String(n))); s.value = String(x.note); sels[x.id] = s;
+      row.append(el("span",null,grid.find(g => g.id === x.id)?.label || x.id), s); form.append(row);
+    });
+    const syn = el("textarea"); syn.value = E.synthese || ""; syn.style.minHeight = "90px"; syn.setAttribute("aria-label", "Analyse");
+    const save = el("button","btn sm","Enregistrer la correction"); save.id = "eval-save";
+    save.onclick = async () => {
+      save.disabled = true;
+      const criteres = E.criteres.map(x => ({ ...x, note:Number(sels[x.id].value) }));
+      const entretienScore = Math.round(criteres.reduce((a, x) => a + x.note, 0) / criteres.length / 5 * 100);
+      try { await writeEval(c.key, { eval:{ ...E, criteres, entretienScore, synthese:syn.value.trim(), statutValidation:"corrigee", valideeAt:nowIso() } }); }
+      catch { save.disabled = false; alert("Enregistrement impossible. Réessayez."); }
+    };
+    form.append(el("b",null,"Analyse"), syn, save); k.append(form);
+  };
+  act.append(ok, fix); k.append(act);
+  return k;
 }
 /* ---- the candidate's interview answers, question by question, open at the top of the sheet */
 function answersCard(c){
@@ -3692,6 +3746,7 @@ function printReport(c){
   sc.append(tb);
   if (E) {
     const cr = sec("Critères d’entretien (sur 5)");
+    cr.append(el("p","muted","Origine de l’évaluation : " + (E.origine || (E.manuel ? "claude.ai (manuel)" : "IA intégrée")) + " · statut : " + (E.statutValidation === "a_valider" ? "IA, à valider" : E.statutValidation === "corrigee" ? "corrigée par le recruteur" : E.statutValidation === "validee" ? "validée par le recruteur" : "enregistrée")));
     const t2 = el("table"); const h2 = el("tr"); ["Critère","Note","Justification et extrait"].forEach(h => h2.append(el("th",null,h))); t2.append(h2);
     E.criteres.forEach(x => { const gd = gridOf(camp).find(gg => gg.id === x.id); const tr = el("tr"); tr.append(el("td",null,gd?.label || x.id), el("td",null,String(x.note)), el("td",null, x.justification + (x.exemple ? " « " + x.exemple + " »" : ""))); t2.append(tr); });
     cr.append(t2);
@@ -4191,6 +4246,11 @@ function openCampEditor(c){
   rl.append(rli, document.createTextNode(" Oral : faire relire et corriger la transcription par le candidat avant l’envoi (sinon, la réponse dictée est enregistrée dès « J’ai terminé »)")); box.append(rl);
   const et = el("textarea"); et.value = etapesOf(v).join("\n"); et.style.minHeight = "110px";
   box.append(f("ce-etapes","Étapes du recrutement après le parcours en ligne (une par ligne ; le recruteur y fait avancer le candidat, qui les suit dans son espace)",et));
+  // guided interview: follow-up rules (relances.js); keywords per question number « 3: chiffre, client, résultat | relance ciblée »
+  const mm = el("input"); mm.type = "number"; mm.min = 5; mm.max = 120; mm.value = v.relanceMinMots || 25;
+  const kw = el("textarea"); kw.style.minHeight = "90px"; kw.placeholder = "Une ligne par question : numéro: mot-clé, mot-clé | relance ciblée (facultative)\nEx. 3: projet, rôle, résultat | Quel a été votre rôle exact dans ce projet ?";
+  kw.value = Object.entries(v.motsCles || {}).map(([n, x]) => n + ": " + (x.mots || x).join(", ") + (x.relance ? " | " + x.relance : "")).join("\n");
+  const gk = el("div","grid2"); gk.append(f("ce-minmots","Réponse trop courte en dessous de (mots)",mm), f("ce-motscles","Mots-clés attendus par question (relance ciblée s’ils manquent)",kw)); box.append(gk);
   syncType();
   // journey durations (lot A): empty or out of range = the default value
   const num = (k) => { const i = el("input"); i.type = "number"; i.min = LIMITS[k][0]; i.max = LIMITS[k][1]; i.step = 1; i.value = cfg(k, v); return i; };
@@ -4225,13 +4285,16 @@ function openCampEditor(c){
     const poids = {}; raw.forEach(r => poids[r.k] = r.f);
     const data = { titre:ti.value.trim(), description:de.value.trim(), exigences:ex.value.trim(), visibilite:vi.value, niveauTest:nt.value, modeEntretien:me.value, dateDebut:dd.value || "", specialites:specs, poids, seuils:{ haut:hi, moyen:mi },
       nbQuestionsTest:cfg("nbQuestionsTest", { nbQuestionsTest:nq.value }), secParQuestion:cfg("secParQuestion", { secParQuestion:sq.value }), dureeMaxEntretienMin:cfg("dureeMaxEntretienMin", { dureeMaxEntretienMin:dm.value }),
+      relanceMinMots:Math.min(120, Math.max(5, Math.round(+mm.value) || 25)),
+      motsCles:Object.fromEntries(kw.value.split("\n").map(l => /^\s*(\d+)\s*:\s*([^|]+?)\s*(?:\|\s*(.+))?$/.exec(l)).filter(Boolean)
+        .map(([, n, m, r]) => [n, { mots:m.split(",").map(s => s.trim()).filter(Boolean).slice(0, 8), ...(r && !/prénom|prenom/i.test(r) ? { relance:r.trim().slice(0, 300) } : {}) }])),
       relectureTranscription:rli.checked, etapesRecrutement:et.value.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 12),
       champs:[...ch.querySelectorAll("input:checked")].map(i => i.value), lieu:lieu.value.trim(), experienceRequise:xpr.value.trim(), missions:mi_.value.trim(), profil:pr.value.trim() };
     if (!c) {
       const m = modelesFor(ty.value).find(x => x.id === mo.value);
       if (!m) { err.textContent = "Choisissez un modèle."; err.classList.remove("hidden"); return; }
       data.typeContrat = ty.value;
-      data.modele = JSON.parse(JSON.stringify({ id:m.id, nom:m.nom, quest:m.quest, parts:m.parts, grille:m.grille })); // a copy: later template edits do not change this campaign
+      data.modele = JSON.parse(JSON.stringify({ id:m.id, nom:m.nom, quest:m.quest, parts:m.parts, grille:m.grille, ...(m.relances ? { relances:m.relances } : {}) })); // a copy: later template edits do not change this campaign
     }
     save.disabled = true;
     try { if (c) await db.doc("campagnes/" + c.id).update(data); else await db.collection("campagnes").add({ ...data, active:true, createdAt:nowIso() }); box.classList.add("hidden"); }
@@ -4264,6 +4327,15 @@ function checkModele(m){
   });
   if (!Array.isArray(m.grille) || m.grille.length < 3) bad("« grille » : au moins 3 critères.");
   m.grille.forEach((g, i) => { if (!g?.id || !g.label || !g.short || !g.desc) bad(`Critère n° ${i + 1} : « id », « label », « short » et « desc » sont obligatoires.`); });
+  if (m.relances != null) {
+    if (typeof m.relances !== "object" || Array.isArray(m.relances)) bad("« relances » : un objet { nom de la règle : texte }.");
+    const known = Object.keys(window.Relances?.DEFAUTS.textes || {});
+    for (const [k, v] of Object.entries(m.relances)) {
+      if (known.length && !known.includes(k)) bad(`Relance « ${k} » inconnue (règles : ${known.join(", ")}).`);
+      if (typeof v !== "string" || !v.trim() || v.length > 300) bad(`Relance « ${k} » : un texte de 300 caractères au plus.`);
+      if (/prénom|prenom|\{(?!mots\})/i.test(v)) bad(`Relance « ${k} » : les relances restent génériques (pas de prénom ni d’autre variable que {mots}).`);
+    }
+  }
   if (new Set(m.grille.map(g => g.id)).size !== m.grille.length) bad("Grille : chaque « id » doit être unique.");
   m.parts = m.parts.map((p, i) => ({ ...p, id: i + 1 }));
   return m;
@@ -4295,9 +4367,9 @@ function openModeleEditor(m){
   const nm = el("input"); nm.type = "text"; nm.value = m.nom || "";
   const ty = el("select"); Object.entries(TYPES).forEach(([k, t]) => ty.append(new Option(t.label + (t.actif ? "" : " (non ouvert)"), k))); ty.value = TYPES[m.type] ? m.type : "stage_pfe";
   const area = (val) => { const t = el("textarea"); t.value = JSON.stringify(val || [], null, 2); t.style.cssText = "min-height:180px;font-family:ui-monospace,monospace;font-size:12px"; t.spellcheck = false; return t; };
-  const qa = area(m.quest), pa = area(m.parts), ga = area(m.grille);
+  const qa = area(m.quest), pa = area(m.parts), ga = area(m.grille), ra = area(m.relances || window.Relances?.DEFAUTS.textes || {});
   const g = el("div","grid2"); g.append(f("mo-nom","Nom",nm), f("mo-type","Type de contrat",ty)); box.append(g);
-  box.append(f("mo-quest","Questions de présélection",qa), f("mo-parts","Parties de l’entretien",pa), f("mo-grille","Grille d’évaluation",ga));
+  box.append(f("mo-quest","Questions de présélection",qa), f("mo-parts","Parties de l’entretien",pa), f("mo-grille","Grille d’évaluation",ga), f("mo-relances","Textes de relance de l’entretien (génériques, sans prénom ; {mots} = mots-clés manquants)",ra));
   const err = el("div","alert warn hidden"); box.append(err);
   const save = el("button","btn","Enregistrer le modèle"), cancel = el("button","link","Annuler"); cancel.onclick = () => box.classList.add("hidden");
   save.onclick = async () => {
@@ -4305,7 +4377,7 @@ function openModeleEditor(m){
     try {
       if (!nm.value.trim()) throw new Error("Donnez un nom au modèle.");
       const parse = (t, k) => { try { return JSON.parse(t.value); } catch { throw new Error("Bloc « " + k + " » : JSON invalide."); } };
-      data = checkModele({ nom:nm.value.trim(), type:ty.value, quest:parse(qa, "présélection"), parts:parse(pa, "entretien"), grille:parse(ga, "grille") });
+      data = checkModele({ nom:nm.value.trim(), type:ty.value, quest:parse(qa, "présélection"), parts:parse(pa, "entretien"), grille:parse(ga, "grille"), relances:parse(ra, "relances") });
     } catch (x) { err.textContent = x.message; err.classList.remove("hidden"); return; }
     save.disabled = true;
     try { if (m.id && !MODELES_BASE[m.id]) await db.doc("modeles/" + m.id).set({ ...data, majAt:nowIso() }); else await db.collection("modeles").add({ ...data, createdAt:nowIso() }); box.classList.add("hidden"); }
