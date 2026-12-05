@@ -2692,7 +2692,10 @@ function localRelance(){
     const pool = P.langue === "en" ? RELANCES.en : P.id === 4 ? RELANCES.cas : RELANCES.fr; return pool[IV.qNum % pool.length];
   }
   const mc = J.camp?.motsCles?.[IV.qNum] || null;
-  const r = Relances.decide({ question, reponse:last.text, langue:P.langue, motsCles:mc?.mots || mc || [], relanceCiblee:mc?.relance || null,
+  // keywords + their synonyms; a follow-up may come in 2-3 variants (one drawn at random)
+  const mots = Array.isArray(mc) ? mc : [...(mc?.mots || []), ...(mc?.synonymes || [])];
+  const relC = Array.isArray(mc?.relance) ? mc.relance[Math.floor(Math.random() * mc.relance.length)] : mc?.relance || null;
+  const r = Relances.decide({ question, reponse:last.text, langue:P.langue, motsCles:mots, relanceCiblee:relC,
     config:{ minMots:Number(J.camp?.relanceMinMots) || undefined, textes:modeleOf(J.camp).relances || {} } });
   if (r) IV.lastRelance = r.regle;
   return r?.texte || null;
@@ -3624,7 +3627,9 @@ function evalStatusCard(c, camp){
       save.disabled = true;
       const criteres = E.criteres.map(x => ({ ...x, note:Number(sels[x.id].value) }));
       const entretienScore = Math.round(criteres.reduce((a, x) => a + x.note, 0) / criteres.length / 5 * 100);
-      try { await writeEval(c.key, { eval:{ ...E, criteres, entretienScore, synthese:syn.value.trim(), statutValidation:"corrigee", valideeAt:nowIso() } }); }
+      // what Claude proposed is kept (first correction only): evaluation_agreement measures the gap with the recruiter
+      const ia = E.ia || { entretienScore:E.entretienScore, criteres:E.criteres.map(x => ({ id:x.id, note:x.note })), recommandation:E.recommandationIA || null };
+      try { await writeEval(c.key, { eval:{ ...E, criteres, entretienScore, synthese:syn.value.trim(), statutValidation:"corrigee", valideeAt:nowIso(), ia } }); }
       catch { save.disabled = false; alert("Enregistrement impossible. Réessayez."); }
     };
     form.append(el("b",null,"Analyse"), syn, save); k.append(form);
@@ -3965,6 +3970,23 @@ SYS_SECTIONS.unshift(async (box) => {
   box.append(et, st, bk, rt);
 });
 /* "Avatar" card: the clip library (lot D) */
+/* journal of sensitive actions (v3): writes made with Claude Code (MCP), photos opened before validation */
+const JOURNAL_OUTILS = { submit_evaluation:"Évaluation enregistrée", move_stage:"Changement d’étape", campaign_config_update:"Campagne modifiée", afficher_photo:"Photo d’identité affichée" };
+SYS_SECTIONS.push(async (box) => {
+  const c = card("Journal des actions sensibles"); c.id = "sys-journal";
+  const j = await adminApi("/api/admin/journal");
+  c.append(el("p","small muted","Écritures faites avec Claude Code (outils MCP) et ouvertures d’une photo d’identité avant la validation du score. Les candidats y sont désignés par leur identifiant opaque (d_…). Les 100 dernières entrées :"));
+  if (!j.entries?.length) c.append(el("p","muted","Aucune entrée pour l’instant."));
+  else {
+    const w = el("div","tablewrap"); w.style.maxHeight = "360px"; w.style.overflow = "auto";
+    const t = el("table","t compact"), hd = el("tr"); ["Date","Par","Action","Cible","Résumé"].forEach(h => hd.append(el("th",null,h)));
+    const th = el("thead"); th.append(hd); const tb = el("tbody");
+    j.entries.forEach(e => { const tr = el("tr"); tr.style.cursor = "default"; [fmtDate(e.at) + " " + e.at.slice(11, 16), e.par, JOURNAL_OUTILS[e.outil] || e.outil, e.cible, e.resume].forEach(v => tr.append(el("td",null,v))); tb.append(tr); });
+    t.append(th, tb); w.append(t); c.append(w);
+  }
+  const a = el("a","btn ghost sm","Exporter tout le journal (CSV)"); a.href = "/api/admin/journal?format=csv"; a.download = "journal-ecritures.csv"; a.style.marginTop = "12px"; c.append(a);
+  box.append(c);
+});
 SYS_SECTIONS.push(async (box) => {
   const c = card("Avatar de Lina : vidéos préenregistrées"); c.id = "sys-avatar";
   let m = null; try { m = await fetch("/clips/manifest.json", { cache:"no-cache" }).then(r => r.ok ? r.json() : null); } catch {}
@@ -4316,7 +4338,8 @@ function openCampEditor(c){
   // guided interview: follow-up rules (relances.js); keywords per question number « 3: chiffre, client, résultat | relance ciblée »
   const mm = el("input"); mm.type = "number"; mm.min = 5; mm.max = 120; mm.value = v.relanceMinMots || 25;
   const kw = el("textarea"); kw.style.minHeight = "90px"; kw.placeholder = "Une ligne par question : numéro: mot-clé, mot-clé | relance ciblée (facultative)\nEx. 3: projet, rôle, résultat | Quel a été votre rôle exact dans ce projet ?";
-  kw.value = Object.entries(v.motsCles || {}).map(([n, x]) => n + ": " + (x.mots || x).join(", ") + (x.relance ? " | " + x.relance : "")).join("\n");
+  // one line per question: "n: mots, … | relance" (variants separated by " || "); synonyms are kept as they are
+  kw.value = Object.entries(v.motsCles || {}).map(([n, x]) => n + ": " + (x.mots || x).join(", ") + (x.relance ? " | " + [].concat(x.relance).join(" || ") : "")).join("\n");
   const gk = el("div","grid2"); gk.append(f("ce-minmots","Réponse trop courte en dessous de (mots)",mm), f("ce-motscles","Mots-clés attendus par question (relance ciblée s’ils manquent)",kw)); box.append(gk);
   syncType();
   // journey durations (lot A): empty or out of range = the default value
@@ -4354,7 +4377,8 @@ function openCampEditor(c){
       nbQuestionsTest:cfg("nbQuestionsTest", { nbQuestionsTest:nq.value }), secParQuestion:cfg("secParQuestion", { secParQuestion:sq.value }), dureeMaxEntretienMin:cfg("dureeMaxEntretienMin", { dureeMaxEntretienMin:dm.value }),
       relanceMinMots:Math.min(120, Math.max(5, Math.round(+mm.value) || 25)),
       motsCles:Object.fromEntries(kw.value.split("\n").map(l => /^\s*(\d+)\s*:\s*([^|]+?)\s*(?:\|\s*(.+))?$/.exec(l)).filter(Boolean)
-        .map(([, n, m, r]) => [n, { mots:m.split(",").map(s => s.trim()).filter(Boolean).slice(0, 8), ...(r && !/prénom|prenom/i.test(r) ? { relance:r.trim().slice(0, 300) } : {}) }])),
+        .map(([, n, m, r]) => { const vs = String(r || "").split("||").map(s => s.trim().slice(0, 300)).filter(s => s && !/prénom|prenom/i.test(s)).slice(0, 3);
+          return [n, { mots:m.split(",").map(s => s.trim()).filter(Boolean).slice(0, 30), ...(v.motsCles?.[n]?.synonymes ? { synonymes:v.motsCles[n].synonymes } : {}), ...(vs.length ? { relance: vs.length === 1 ? vs[0] : vs } : {}) }]; })),
       relectureTranscription:rli.checked, etapesRecrutement:et.value.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 12),
       champs:[...ch.querySelectorAll("input:checked")].map(i => i.value), lieu:lieu.value.trim(), experienceRequise:xpr.value.trim(), missions:mi_.value.trim(), profil:pr.value.trim() };
     if (!c) {

@@ -6,12 +6,22 @@
 //   node scripts/mcp-remote.js oral-diag [--days 7]      speech-recognition diagnostics per interview (counts only)
 //   node scripts/mcp-remote.js retention                 applications anonymised within 30 days
 //   node scripts/mcp-remote.js move-stage <id> <stage>   WRITE: recruitment stage (number from 0, or "non_retenu")
+//   v3, lot B:
+//   node scripts/mcp-remote.js dossier <id>                       one anonymised application (CV, answers, test, signals, grid)
+//   node scripts/mcp-remote.js agreement [--campaign] [--days]    Claude's score vs the recruiter's validated/corrected one
+//   node scripts/mcp-remote.js vivier --campaign <id> [--limit]   talent-pool profiles (24-month consent) matched to a campaign
+//   node scripts/mcp-remote.js integrity --campaign <id>          integrity signals + near-identical answers across dossiers
+//   node scripts/mcp-remote.js grids                              evaluation grid of each campaign (MCP resources)
+//   node scripts/mcp-remote.js config-get --campaign <id>         editable configuration of a campaign
+//   node scripts/mcp-remote.js config-update --campaign <id> [--apply] [--force] < patch.json
+//                                                                 diff preview; WRITE only with --apply (journaled)
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import { opaqueId } from "../evaluation.js";
-import { scoreCandidate } from "../scoring.js";
+import { opaqueId, anonymisedDossier, gridOf, redact } from "../evaluation.js";
+import { scoreCandidate, scoreLogic } from "../scoring.js";
+import { configOf, applyPatch, diffLines } from "../campaign-config.js";
 import { makeLogger, dirSize, listBackups, retentionScan } from "../ops.js";
 
 const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -23,7 +33,7 @@ const TZ = process.env.TZ_REF || "Africa/Tunis";
 const out = (o) => { process.stdout.write(JSON.stringify(o, null, 1) + "\n"); };
 const fail = (code, msg) => { console.error("REFUSÉ : " + msg); process.exit(code); };
 if (!SECRET) fail(2, "ADMIN_PASSWORD absent du .env");
-const write = action === "move-stage";
+const write = action === "move-stage" || (action === "config-update" && process.argv.includes("--apply"));
 const db = new DatabaseSync(path.join(DATA, "recrutement.sqlite"), write ? {} : { readOnly: true });
 db.exec("PRAGMA busy_timeout = 5000");
 const get = db.prepare("SELECT data FROM docs WHERE path = ?");
@@ -43,6 +53,19 @@ function applications(only) {
   }).filter(Boolean);
 }
 const log = (event, f) => { try { makeLogger(path.join(DATA, "logs"), { quiet: true }).log("info", event, f); } catch {} };
+// journal of writes (shown in the Système tab): when, who, which tool, which target, a short summary — no content
+const journal = (outil, cible, resume) => { try { db.prepare("INSERT INTO journal_ecritures(at, par, outil, cible, resume) VALUES(?, ?, ?, ?, ?)").run(Date.now(), "Claude Code (MCP)", outil, String(cible).slice(0, 80), String(resume).slice(0, 300)); } catch (e) { log("journal_failed", { msg: e.message }); } };
+const byId = (id) => {
+  if (!/^d_[a-f0-9]{20}$/.test(id || "")) fail(1, "identifiant attendu : d_ suivi de 20 caractères hexadécimaux");
+  const hit = applications().find(x => opaqueId(x.key, SECRET) === id);
+  if (!hit) fail(2, "aucune candidature ne correspond à cet identifiant");
+  return hit;
+};
+const campArg = () => { const c = arg("campaign", null); if (!c || !/^[A-Za-z0-9_-]{1,64}$/.test(c)) fail(1, "--campaign <identifiant de campagne> requis"); const camp = json("campagnes/" + c); if (!camp) fail(2, "campagne inconnue : " + c); return [c, camp]; };
+const answersOf = (d) => (d.transcript?.length ? d.transcript : d.iv?.log || []);
+const NORM = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const STOP = new Set("les des une pour dans avec sur par que qui est sont aux ces ses son mon mes vos nos leur plus pas tout tous etre avoir fait faire comme mais donc car elle elles nous vous ils the and for with that this from have has are was were you your our their will can not its into about poste stage candidat profil equipe matine consulting mission missions".split(" "));
+const words = (s) => NORM(s).split(/[^a-z0-9+#]+/).filter(w => w.length >= 4 && !STOP.has(w));
 
 if (action === "stats") {
   const cles = json("config/logique")?.cles || null, only = arg("campaign", null), by = {};
@@ -120,8 +143,126 @@ if (action === "stats") {
     db.exec("COMMIT");
   } catch (e) { try { db.exec("ROLLBACK"); } catch {} fail(2, "base de données : " + e.message); }
   log("mcp_move_stage", { etape: index });
+  journal("move_stage", a1, `étape « ${label} » (${hit.d.etape?.label || "Dossier en cours d’étude"} auparavant)`);
   out({ ok: true, id: a1, etape: label });
+} else if (action === "dossier") {
+  const x = byId(a1), cles = json("config/logique")?.cles || null;
+  const sc = scoreCandidate(x.d, x.ev, x.c, cles), E = x.ev.eval;
+  log("mcp_dossier", {});
+  out({ ...anonymisedDossier({ key: x.key, d: x.d, camp: x.c, logic: x.d.logique ? scoreLogic(x.d.logique, cles) : null, secret: SECRET }),
+    statut: x.d.statut || null, etape: x.d.etape?.label || null,
+    evaluation: E ? { statut: E.statutValidation === "a_valider" ? "IA, à valider" : E.statutValidation === "corrigee" ? "corrigée par le recruteur" : "validée", scoreEntretien: E.entretienScore ?? null, recommandationIA: E.recommandationIA || null, origine: E.origine || null } : null,
+    scoreGlobal: sc.score, recommandation: sc.reco, complet: sc.complete });
+} else if (action === "agreement") {
+  const only = arg("campaign", null), since = arg("days", null) ? Date.now() - Math.max(1, Number(arg("days"))) * 864e5 : 0, cles = json("config/logique")?.cles || null;
+  const rows = [], crit = {};
+  for (const x of applications(only)) {
+    const E = x.ev.eval;
+    if (!E || !["validee", "corrigee"].includes(E.statutValidation) || !E.origine) continue;
+    if (since && Date.parse(E.valideeAt || 0) < since) continue;
+    const ia = E.ia || { entretienScore: E.entretienScore, criteres: E.criteres, recommandation: E.recommandationIA };
+    // recommendation from the global score over the parts available (an application may lack its CV analysis or test)
+    const t = { haut: 80, moyen: 60, ...(x.c?.seuils || {}) }, recoOf = (s) => s == null ? "na" : s >= t.haut ? "rec" : s >= t.moyen ? "rev" : "np";
+    const recoFinal = recoOf(scoreCandidate(x.d, x.ev, x.c, cles).score);
+    const recoIA = recoOf(scoreCandidate(x.d, { ...x.ev, eval: { ...E, entretienScore: ia.entretienScore } }, x.c, cles).score);
+    const diffs = [];
+    for (const c of E.criteres || []) {
+      const a = (ia.criteres || []).find(y => y.id === c.id)?.note; if (typeof a !== "number") continue;
+      const s = crit[c.id] ??= { n: 0, somme: 0, sommeAbs: 0 }; s.n++; s.somme += c.note - a; s.sommeAbs += Math.abs(c.note - a);
+      if (c.note !== a) diffs.push({ critere: c.id, claude: a, recruteur: c.note });
+    }
+    rows.push({ id: opaqueId(x.key, SECRET), campagne: x.camp, statut: E.statutValidation, scoreClaude: ia.entretienScore, scoreValide: E.entretienScore, ecart: E.entretienScore - ia.entretienScore, recoClaude: recoIA, recoValidee: recoFinal, criteresDifferents: diffs });
+  }
+  const n = rows.length, avg = (f) => n ? +(rows.reduce((a, r) => a + f(r), 0) / n).toFixed(1) : null;
+  const known = rows.filter(r => r.recoClaude !== "na" && r.recoValidee !== "na");
+  out({ dossiers: n, corriges: rows.filter(r => r.statut === "corrigee").length, ecartMoyen: avg(r => r.ecart), ecartAbsoluMoyen: avg(r => Math.abs(r.ecart)),
+    tauxAccordRecommandation: known.length ? Math.round(known.filter(r => r.recoClaude === r.recoValidee).length / known.length * 100) : null,
+    parCritere: Object.fromEntries(Object.entries(crit).map(([k, s]) => [k, { dossiers: s.n, ecartMoyen: +(s.somme / s.n).toFixed(2), ecartAbsoluMoyen: +(s.sommeAbs / s.n).toFixed(2) }])),
+    lesPlusDivergents: [...rows].sort((a, b) => Math.abs(b.ecart) - Math.abs(a.ecart) || b.criteresDifferents.length - a.criteresDifferents.length).slice(0, 10),
+    lecture: "ecart = score validé − score de Claude (positif : Claude a sous-noté). Sans « ia » enregistré, un dossier validé sans correction compte comme un accord parfait." });
+} else if (action === "vivier") {
+  const [cid, camp] = campArg(), limit = Math.min(50, Math.max(1, Number(arg("limit", 10)) || 10)), cles = json("config/logique")?.cles || null;
+  const monthsPool = setting("retention_months_vivier", 24), now = Date.now();
+  const target = [camp.titre, camp.description, camp.exigences, camp.missions, camp.profil, camp.experienceRequise, ...gridOf(camp).map(g => g.label + " " + g.desc)].join(" ");
+  const tw = new Map(); for (const w of words(target)) tw.set(w, (tw.get(w) || 0) + 1);
+  const res = [];
+  for (const x of applications()) {
+    if (x.camp === cid || !x.d.consentement?.vivier || x.d.anonymiseAt || x.d.statut !== "termine") continue;
+    if (x.ev.decision?.statut === "Embauché") continue;
+    const last = Math.max(Date.parse(x.d.termineAt || 0) || 0, x.updated || 0);
+    if (now - last > monthsPool * 30.44 * 864e5) continue; // consent expired
+    const who = { prenom: x.d.prenom, nom: x.d.nom };
+    const text = redact([x.d.cvTexte, ...answersOf(x.d).filter(m => m.who === "cand").map(m => m.text), x.d.specialite, x.d.poste].join(" "), who);
+    const cw = new Set(words(text));
+    const common = [...tw.keys()].filter(w => cw.has(w));
+    const weight = [...tw.values()].reduce((a, b) => a + b, 0) || 1;
+    const sc = scoreCandidate(x.d, x.ev, x.c, cles);
+    res.push({ id: opaqueId(x.key, SECRET), campagneOrigine: x.c?.titre || x.camp, termineLe: (x.d.termineAt || "").slice(0, 10),
+      profil: { niveau: x.d.niveau || null, specialite: x.d.specialite || null, experience: x.d.experience || null },
+      scoreOrigine: sc.score, recommandationOrigine: sc.reco, correspondance: Math.round(common.reduce((a, w) => a + tw.get(w), 0) / weight * 100),
+      termesCommuns: common.sort((a, b) => tw.get(b) - tw.get(a)).slice(0, 15), cvExtrait: redact(x.d.cvTexte || "", who).slice(0, 1500) });
+  }
+  log("mcp_vivier", { profils: res.length });
+  out({ campagne: { id: cid, titre: camp.titre }, consentement: `vivier accepté, actif (${monthsPool} mois au plus après la dernière activité)`, profils: res.sort((a, b) => b.correspondance - a.correspondance || (b.scoreOrigine ?? 0) - (a.scoreOrigine ?? 0)).slice(0, limit),
+    lecture: "correspondance = part des termes de l’offre et de sa grille présents dans le CV et les réponses (indicatif) ; à confirmer par une lecture du dossier (get_dossier)." });
+} else if (action === "integrity") {
+  const [cid] = campArg(), list = applications(cid).filter(x => ["entretien", "termine"].includes(x.d.statut));
+  const tot = { dossiers: list.length, avecCollages: 0, avecInsertions: 0, avecSortiesOnglet: 0, avecCopiesQuestion: 0, cameraRefusee: 0, cameraIndisponible: 0, absencesVisage: 0 }, per = [];
+  const byQ = new Map();
+  for (const x of list) {
+    const I = x.d.integrite || {}, id = opaqueId(x.key, SECRET);
+    if (I.collages) tot.avecCollages++; if (I.insertions) tot.avecInsertions++; if (I.sortiesOnglet) tot.avecSortiesOnglet++; if (I.copiesQuestion) tot.avecCopiesQuestion++;
+    if (I.camera?.etat === "refusee") tot.cameraRefusee++; if (I.camera?.etat === "indisponible") tot.cameraIndisponible++; if (I.camera?.absencesSec || I.camera?.sansVisageSec) tot.absencesVisage++;
+    const s = { collages: I.collages || 0, caracteresColles: I.collageCar || 0, insertions: I.insertions || 0, sortiesOnglet: I.sortiesOnglet || 0, tempsHorsOngletSec: I.tempsHorsOngletSec || 0, copiesQuestion: I.copiesQuestion || 0, camera: I.camera?.etat || null };
+    if (Object.values(s).some(v => v && v !== "active" && v !== "ok")) per.push({ id, ...s });
+    let q = null;
+    for (const m of answersOf(x.d)) {
+      if (m.who === "ai") { if (m.kind !== "relance") q = NORM(m.text).replace(/\s+/g, " ").trim(); continue; }
+      const w = NORM(m.text).split(/[^a-z0-9]+/).filter(Boolean);
+      if (!q || w.length < 15) continue;
+      const sh = new Set(); for (let i = 0; i + 2 < w.length; i++) sh.add(w[i] + " " + w[i + 1] + " " + w[i + 2]);
+      (byQ.get(q) || byQ.set(q, []).get(q)).push({ id, sh });
+    }
+  }
+  const pairs = []; let qi = 0;
+  for (const [q, arr] of byQ) {
+    qi++;
+    for (let i = 0; i < arr.length; i++) for (let j = i + 1; j < arr.length; j++) {
+      if (arr[i].id === arr[j].id) continue;
+      let inter = 0; for (const s of arr[i].sh) if (arr[j].sh.has(s)) inter++;
+      const sim = inter / (arr[i].sh.size + arr[j].sh.size - inter || 1);
+      if (sim >= 0.5) pairs.push({ question: q.slice(0, 160), dossiers: [arr[i].id, arr[j].id], similarite: +sim.toFixed(2) });
+    }
+  }
+  log("mcp_integrity", { dossiers: list.length, paires: pairs.length });
+  out({ campagne: cid, totaux: tot, dossiersAvecSignaux: per, reponsesQuasiIdentiques: pairs.sort((a, b) => b.similarite - a.similarite).slice(0, 50),
+    lecture: "Indices, jamais des preuves. Des réponses quasi identiques entre dossiers (similarité ≥ 0,5 sur des suites de 3 mots) peuvent signaler une fuite des questions ou une réponse préparée en commun : à vérifier en entretien." });
+} else if (action === "grids") {
+  const rows = db.prepare("SELECT path, data FROM docs WHERE parent = 'campagnes'").all();
+  out({ campagnes: rows.map(r => { const c = JSON.parse(r.data); return { id: r.path.split("/")[1], titre: c.titre || "", typeContrat: c.typeContrat || "stage_pfe", active: c.active !== false, grille: gridOf(c) }; }) });
+} else if (action === "config-get" || action === "config-update") {
+  const [cid, camp] = campArg();
+  // interviews in progress: an application of this campaign in its interview, active within the last 2 hours
+  const enCours = applications(cid).filter(x => x.d.statut === "entretien" || (x.d.entretienAt && !x.d.termineAt && ["presel", "candidature"].includes(x.d.statut))).filter(x => Date.now() - (x.updated || 0) < 2 * 3600e3).length;
+  if (action === "config-get") { out({ id: cid, entretiensEnCours: enCours, config: configOf(camp) }); }
+  else {
+    let patch; try { patch = JSON.parse(fs.readFileSync(0, "utf8").replace(/^﻿/, "")); } catch (e) { fail(1, "patch JSON illisible (" + e.message + ")"); }
+    const { errors, next } = applyPatch(camp, patch);
+    if (errors.length) fail(1, "patch refusé (rien n’a été modifié) :\n  - " + errors.join("\n  - "));
+    const lines = diffLines(configOf(camp), configOf(next));
+    if (!process.argv.includes("--apply")) out({ id: cid, apercu: lines.length ? lines : ["aucun changement"], entretiensEnCours: enCours, applique: false });
+    else {
+      if (!lines.length) fail(1, "aucun changement à appliquer");
+      if (enCours && !process.argv.includes("--force")) fail(1, `${enCours} entretien(s) en cours sur cette campagne : modification refusée (relancez avec force si c’est voulu)`);
+      db.exec("BEGIN IMMEDIATE");
+      try { db.prepare("UPDATE docs SET data = ?, updated = ? WHERE path = ?").run(JSON.stringify({ ...next, majConfigAt: new Date().toISOString() }), Date.now(), "campagnes/" + cid); db.exec("COMMIT"); }
+      catch (e) { try { db.exec("ROLLBACK"); } catch {} fail(2, "base de données : " + e.message); }
+      journal("campaign_config_update", cid, `${lines.length} modification(s) : ${[...new Set(lines.map(l => l.split(/[ .:]/)[0]))].join(", ")}${enCours ? " (forcé, entretiens en cours)" : ""}`);
+      log("mcp_config_update", { lignes: lines.length });
+      out({ id: cid, applique: true, modifications: lines });
+    }
+  }
 } else {
-  fail(1, "action inconnue. Actions : stats, status, oral-diag, retention, move-stage");
+  fail(1, "action inconnue. Actions : stats, status, oral-diag, retention, move-stage, dossier, agreement, vivier, integrity, grids, config-get, config-update");
 }
 db.close();

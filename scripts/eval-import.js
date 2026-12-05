@@ -40,6 +40,8 @@ try {
     if (input.cv && (!ev.cv || force)) ev.cv = { adequation: input.cv.adequation, formation_experience: input.cv.formation_experience, score10: Math.round(input.cv.adequation) / 10, resume: input.cv.resume || "", origine: ORIGINES.ssh, at: new Date().toISOString() };
     ev.erreur = null;
     db.prepare("INSERT INTO docs(path, parent, data, updated) VALUES(?, 'evaluations', ?, ?) ON CONFLICT(path) DO UPDATE SET data = excluded.data, updated = excluded.updated").run(p, JSON.stringify(ev), Date.now());
+    // journal of writes (Système tab): who, which tool, which application (opaque id), a summary without content
+    try { db.prepare("INSERT INTO journal_ecritures(at, par, outil, cible, resume) VALUES(?, ?, ?, ?, ?)").run(Date.now(), "Claude Code", "submit_evaluation", id, `évaluation « IA, à valider » : score ${input.score}, recommandation ${input.recommandation}${force ? " (remplacement forcé)" : ""}`); } catch {}
     db.exec("COMMIT");
   } catch (e) { try { db.exec("ROLLBACK"); } catch {} throw e; }
   console.log("ENREGISTRÉ : " + id + " (statut « IA, à valider »)");

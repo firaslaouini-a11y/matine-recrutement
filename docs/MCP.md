@@ -18,10 +18,25 @@ Rien n'est installé sur alwaysdata en dehors de ces scripts. Aucune clé API et
 | `oral_diagnostics` | lecture | Par entretien : mode oral ou écrit et raison d'un passage à l'écrit, navigateur, installation de la dictée, redémarrages du moteur (compteurs seulement) |
 | `retention_preview` | lecture | Candidatures à anonymiser maintenant et dans les 30 jours |
 | `move_stage` | **écriture** | Fait passer un candidat à une étape (manager, partner, RH…) ou le marque « non retenu » ; le candidat le voit dans son espace |
+| `get_dossier` | lecture | Un dossier complet **anonymisé** : CV avec marqueurs ([NOM], [EMAIL]…), réponses, transcription, test, signaux, grille, évaluation existante. Jamais de photo |
+| `evaluation_agreement` | lecture | Écart entre le score de Claude et celui que vous avez validé ou corrigé : écart moyen et absolu, taux d'accord sur la recommandation, écart par critère, dossiers les plus divergents |
+| `match_vivier` | lecture | Profils du vivier (consentement de 24 mois **actif** seulement), anonymisés, classés par correspondance avec une campagne |
+| `integrity_overview` | lecture | Signaux d'intégrité d'une campagne regroupés, et réponses quasi identiques entre dossiers (possible fuite des questions). Des indices, pas des preuves |
+| `campaign_config_get` | lecture | Configuration modifiable d'une campagne (textes, questions, grille, mots-clés et synonymes, relances, pondérations, seuils, étapes) et entretiens en cours |
+| `campaign_config_preview` | lecture | Vérifie un patch partiel et montre l'**aperçu des différences**, sans rien modifier |
+| `campaign_config_update` | **écriture** | Applique le patch (schéma strict). Refusé si des entretiens sont en cours sur la campagne, sauf `force` |
+
+**Fonctions MCP natives :**
+- chaque grille de campagne est une **ressource** `matine://grilles/<campagne>` ;
+- `prompts/evaluation.md` est le **prompt** MCP `evaluation`.
+
+**Journal des écritures :** chaque `submit_evaluation`, `move_stage` et `campaign_config_update` est inscrit sur le serveur avec la date, l'outil, la cible (identifiant opaque ou campagne) et un résumé, sans contenu. Les ouvertures d'une photo d'identité avant la validation du score y figurent aussi. Consultation : onglet **Système**, carte « Journal des actions sensibles » (les 100 dernières entrées), avec un export CSV complet.
 
 **Permissions** (`.claude/settings.json`) :
-- les **outils de lecture** sont autorisés ;
-- les **outils d'écriture** (`submit_evaluation`, `move_stage`) vous demandent confirmation à chaque appel.
+- les 5 **outils de lecture** de la version 1 sont autorisés (`list_pending_evaluations`, `campaign_stats`, `system_status`, `oral_diagnostics`, `retention_preview`) ;
+- les 6 nouveaux outils de lecture (`get_dossier`, `evaluation_agreement`, `match_vivier`, `integrity_overview`, `campaign_config_get`, `campaign_config_preview`) demandent une confirmation tant que vous ne les avez pas ajoutés vous-même à la liste `allow` (préfixe `mcp__matine-recrutement__`) ;
+- les **outils d'écriture** (`submit_evaluation`, `move_stage`, `campaign_config_update`) vous demandent confirmation à chaque appel.
+- Pour modifier une campagne, Claude appelle d'abord `campaign_config_preview` et vous montre l'aperçu ; la confirmation porte ensuite sur `campaign_config_update`.
 - Pour ne plus confirmer chaque évaluation, ajoutez vous-même `"mcp__matine-recrutement__submit_evaluation"` à la liste `allow`.
 
 ## Mise en route

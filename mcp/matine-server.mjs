@@ -4,19 +4,22 @@
      scripts/eval-export.js, scripts/eval-import.js (batch evaluation) and scripts/mcp-remote.js (stats, status…).
    No API key, no Claude subscription and no candidate data are stored anywhere by this server; applications are
    designated by opaque ids (d_…) and every export is anonymised on the server side.
-   Read tools carry readOnlyHint; write tools (submit_evaluation, move_stage) are left to the user's confirmation
-   in Claude Code (see .claude/settings.json).
+   Read tools carry readOnlyHint; write tools (submit_evaluation, move_stage, campaign_config_update) are left to the
+   user's confirmation in Claude Code at each call (see .claude/settings.json); each write is journaled on the server.
+   v1.1 (v3 lot B): get_dossier, evaluation_agreement, match_vivier, integrity_overview, campaign_config_get/preview/
+   update; resources matine://grilles/<campaign>; prompt "evaluation".
    Tests: MATINE_MCP_LOCAL_APP=<app folder> runs the scripts locally with node instead of SSH. */
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import readline from "node:readline";
+import fs from "node:fs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HOST = process.env.MATINE_SSH_HOST || "matine-prod", APP = process.env.MATINE_APP_DIR || "recrutement";
 const LOCAL = process.env.MATINE_MCP_LOCAL_APP || "";
 const { validateEvaluation } = await import(pathToFileURL(path.join(ROOT, "evaluation.js")).href);
-const VERSION = "1.0.0", PROTOCOL = "2025-06-18";
+const VERSION = "1.1.0", PROTOCOL = "2025-06-18";
 
 // runs one platform script on the server (or locally in tests); arguments are validated before, never free text
 function remote(script, args = [], input) {
@@ -75,7 +78,62 @@ const TOOLS = [
     inputSchema: { type: "object", required: ["id", "stage"], properties: { id: { type: "string", pattern: "^d_[a-f0-9]{20}$" }, stage: { oneOf: [{ type: "integer", minimum: 0, maximum: 11 }, { type: "string", enum: ["non_retenu"] }] } }, additionalProperties: false },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     run: ({ id, stage }) => asJson(remote("mcp-remote.js", ["move-stage", id, stage])) },
+  /* ---- v3, lot B */
+  { name: "get_dossier", title: "Dossier anonymisé",
+    description: "Un dossier complet, ANONYMISÉ, désigné par son identifiant opaque : CV anonymisé (marqueurs [NOM], [EMAIL]…), réponses et transcription, test de raisonnement, signaux d’intégrité, grille de la campagne, statut, étape et évaluation existante. Aucune photo.",
+    inputSchema: { type: "object", required: ["id"], properties: { id: { type: "string", pattern: "^d_[a-f0-9]{20}$" } }, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: ({ id }) => asJson(remote("mcp-remote.js", ["dossier", id])) },
+  { name: "evaluation_agreement", title: "Accord Claude / recruteur",
+    description: "Écart entre le score proposé par Claude et le score validé ou corrigé par le recruteur : écart moyen et absolu, taux d’accord sur la recommandation, écart par critère, dossiers les plus divergents (identifiants opaques).",
+    inputSchema: { type: "object", properties: { campaign_id: { type: "string" }, days: { type: "integer", minimum: 1, maximum: 730 } }, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: ({ campaign_id, days }) => asJson(remote("mcp-remote.js", ["agreement", ...(campaign_id ? ["--campaign", campaign_id] : []), ...(days ? ["--days", days | 0] : [])])) },
+  { name: "match_vivier", title: "Rapprocher le vivier",
+    description: "Profils du vivier (consentement de 24 mois actif uniquement), anonymisés, classés par correspondance avec les critères d’une campagne : termes communs, score d’origine, extrait de CV anonymisé.",
+    inputSchema: { type: "object", required: ["campaign_id"], properties: { campaign_id: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 50, default: 10 } }, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: ({ campaign_id, limit = 10 }) => asJson(remote("mcp-remote.js", ["vivier", "--campaign", campaign_id, "--limit", Math.min(50, Math.max(1, limit | 0))])) },
+  { name: "integrity_overview", title: "Vue d’ensemble de l’intégrité",
+    description: "Signaux d’intégrité d’une campagne regroupés (textes collés, insertions, sorties d’onglet, caméra) et réponses quasi identiques entre dossiers (similarité de texte), pour repérer une fuite des questions. Des indices, jamais des preuves.",
+    inputSchema: { type: "object", required: ["campaign_id"], properties: { campaign_id: { type: "string" } }, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: ({ campaign_id }) => asJson(remote("mcp-remote.js", ["integrity", "--campaign", campaign_id])) },
+  { name: "campaign_config_get", title: "Configuration d’une campagne",
+    description: "Configuration modifiable d’une campagne : textes de l’offre, mode d’entretien, questions (modele.quest, modele.parts), grille et critères, mots-clés et synonymes, relances, pondérations, seuils, étapes du recrutement ; et le nombre d’entretiens en cours.",
+    inputSchema: { type: "object", required: ["campaign_id"], properties: { campaign_id: { type: "string" } }, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: ({ campaign_id }) => asJson(remote("mcp-remote.js", ["config-get", "--campaign", campaign_id])) },
+  { name: "campaign_config_preview", title: "Aperçu d’une modification de campagne",
+    description: "Vérifie un patch PARTIEL de configuration (mêmes règles que campaign_config_update) et rend l’aperçu lisible des différences, SANS rien modifier. À montrer à l’utilisateur avant campaign_config_update.",
+    inputSchema: { type: "object", required: ["campaign_id", "patch"], properties: { campaign_id: { type: "string" }, patch: { type: "object" } }, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: ({ campaign_id, patch }) => asJson(remote("mcp-remote.js", ["config-update", "--campaign", campaign_id], JSON.stringify(patch ?? null))) },
+  { name: "campaign_config_update", title: "Modifier une campagne",
+    description: "Applique un patch PARTIEL de configuration (seules les clés données changent), validé par un schéma strict ; rend la liste des modifications et l’inscrit au journal. Refusé si des entretiens sont en cours sur la campagne, sauf force: true. Montrez d’abord l’aperçu (campaign_config_preview).",
+    inputSchema: { type: "object", required: ["campaign_id", "patch"], properties: { campaign_id: { type: "string" }, patch: { type: "object" }, force: { type: "boolean", default: false } }, additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: ({ campaign_id, patch, force }) => asJson(remote("mcp-remote.js", ["config-update", "--campaign", campaign_id, "--apply", ...(force ? ["--force"] : [])], JSON.stringify(patch ?? null))) },
 ];
+
+/* ---- MCP resources (grids of the campaigns) and prompts (evaluation instructions) */
+const GRID_URI = /^matine:\/\/grilles\/([A-Za-z0-9_-]{1,64})$/;
+function resourcesList() {
+  const r = asJson(remote("mcp-remote.js", ["grids"]));
+  if (!r.ok) throw new Error(r.error);
+  return r.data.campagnes.map(c => ({ uri: "matine://grilles/" + c.id, name: "grille-" + c.id, title: "Grille d’évaluation · " + (c.titre || c.id), description: `${c.grille.length} critères (${c.typeContrat}${c.active ? "" : ", campagne fermée"})`, mimeType: "application/json" }));
+}
+function resourceRead(uri) {
+  const m = GRID_URI.exec(uri || ""); if (!m) throw new Error("ressource inconnue : " + uri);
+  const r = asJson(remote("mcp-remote.js", ["grids"])); if (!r.ok) throw new Error(r.error);
+  const c = r.data.campagnes.find(x => x.id === m[1]); if (!c) throw new Error("campagne inconnue : " + m[1]);
+  return [{ uri, mimeType: "application/json", text: JSON.stringify({ campagne: c.titre, typeContrat: c.typeContrat, grille: c.grille }, null, 1) }];
+}
+const PROMPTS = [{ name: "evaluation", title: "Consignes d’évaluation d’un dossier", description: "Les consignes de prompts/evaluation.md : règles, barème et format attendu par submit_evaluation." }];
+const promptGet = (name) => {
+  if (name !== "evaluation") throw new Error("prompt inconnu : " + name);
+  return { description: PROMPTS[0].description, messages: [{ role: "user", content: { type: "text", text: fs.readFileSync(path.join(ROOT, "prompts", "evaluation.md"), "utf8") } }] };
+};
 
 /* ---- JSON-RPC 2.0 over stdio, one message per line (MCP stdio transport) */
 const send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
@@ -83,10 +141,15 @@ const reply = (id, result) => send({ jsonrpc: "2.0", id, result });
 const error = (id, code, message) => send({ jsonrpc: "2.0", id, error: { code, message } });
 function handle(msg) {
   const { id, method, params } = msg;
-  if (method === "initialize") return reply(id, { protocolVersion: params?.protocolVersion || PROTOCOL, capabilities: { tools: { listChanged: false } },
+  if (method === "initialize") return reply(id, { protocolVersion: params?.protocolVersion || PROTOCOL, capabilities: { tools: { listChanged: false }, resources: { listChanged: false }, prompts: { listChanged: false } },
     serverInfo: { name: "matine-recrutement", title: "Matine Recrutement", version: VERSION },
-    instructions: "Plateforme de recrutement Matine. Les candidats sont désignés par des identifiants opaques (d_…) ; ne cherche jamais à les identifier. Pour évaluer : list_pending_evaluations, consignes de prompts/evaluation.md, puis submit_evaluation pour chaque dossier. Les évaluations arrivent « IA, à valider » : le recruteur décide." });
+    instructions: "Plateforme de recrutement Matine. Les candidats sont désignés par des identifiants opaques (d_…) ; ne cherche jamais à les identifier. Pour évaluer : list_pending_evaluations, consignes de prompts/evaluation.md, puis submit_evaluation pour chaque dossier. Les évaluations arrivent « IA, à valider » : le recruteur décide. Pour modifier une campagne : campaign_config_get, puis campaign_config_preview (montrer l’aperçu à l’utilisateur), puis campaign_config_update. Grilles : ressources matine://grilles/<campagne> ; consignes : prompt « evaluation »." });
   if (method === "ping") return reply(id, {});
+  if (method === "resources/list") { try { return reply(id, { resources: resourcesList() }); } catch (e) { return error(id, -32603, e.message); } }
+  if (method === "resources/templates/list") return reply(id, { resourceTemplates: [{ uriTemplate: "matine://grilles/{campaign_id}", name: "grille", title: "Grille d’évaluation d’une campagne", mimeType: "application/json" }] });
+  if (method === "resources/read") { try { return reply(id, { contents: resourceRead(params?.uri) }); } catch (e) { return error(id, -32602, e.message); } }
+  if (method === "prompts/list") return reply(id, { prompts: PROMPTS });
+  if (method === "prompts/get") { try { return reply(id, promptGet(params?.name)); } catch (e) { return error(id, -32602, e.message); } }
   if (method === "tools/list") return reply(id, { tools: TOOLS.map(({ run, ...t }) => t) });
   if (method === "tools/call") {
     const tool = TOOLS.find(t => t.name === params?.name);
