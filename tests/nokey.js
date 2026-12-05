@@ -65,7 +65,10 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     }
     ok("interview completed in scripted mode (" + n + " turns)", await visible(C, "#s-ok") && n >= 13, n);
     ok("local follow-up after a short French answer", questions.some(q => /^Pouvez-vous (développer|préciser)/.test(q)), questions.join(" || "));
-    ok("local follow-up in English in the English part", questions.some(q => /^(Could you develop|Could you tell me more|This part of the interview is in English)/.test(q)));
+    // follow-ups come in 2-3 variants drawn at random (banques/relances.json): any English one counts
+    const RB = JSON.parse(fs.readFileSync(path.join(APP_DIR, "banques", "relances.json"), "utf8"));
+    const enTexts = [...Object.entries(RB.textes).filter(([k]) => /_en$/.test(k)).flatMap(([, v]) => [].concat(v)), ...Object.entries(RB.questions).filter(([q]) => /^(Please|Describe|What|Why|Tell)/.test(q)).flatMap(([, e]) => [].concat(e.relance || [])), "This part of the interview is in English", "Could you develop", "Could you tell me more"];
+    ok("local follow-up in English in the English part", questions.some(q => enTexts.some(t => q.startsWith(t.replace(/\{mots\}.*$/, "").trim()))), questions.join(" | ").slice(0, 400));
     // the same message read twice by the loop (slow machine) is one question, not two
     questions = questions.filter((q, i) => q !== questions[i - 1]);
     ok("no two follow-ups in a row", !questions.some((q, i) => i && /^(Pouvez-vous|Could you|This part)/.test(q) && /^(Pouvez-vous|Could you|This part)/.test(questions[i - 1])), questions.map((q, i) => i && /^(Pouvez-vous|Could you|This part)/.test(q) && /^(Pouvez-vous|Could you|This part)/.test(questions[i - 1]) ? (i - 1) + ":" + questions[i - 1].slice(0, 60) + " ⇒ " + i + ":" + q.slice(0, 60) : "").filter(Boolean).join(" || "));
