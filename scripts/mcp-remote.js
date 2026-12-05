@@ -33,7 +33,7 @@ const TZ = process.env.TZ_REF || "Africa/Tunis";
 const out = (o) => { process.stdout.write(JSON.stringify(o, null, 1) + "\n"); };
 const fail = (code, msg) => { console.error("REFUSÉ : " + msg); process.exit(code); };
 if (!SECRET) fail(2, "ADMIN_PASSWORD absent du .env");
-const write = action === "move-stage" || (action === "config-update" && process.argv.includes("--apply"));
+const write = action === "move-stage" || (action === "config-update" && process.argv.includes("--apply")); // also --create --apply
 const db = new DatabaseSync(path.join(DATA, "recrutement.sqlite"), write ? {} : { readOnly: true });
 db.exec("PRAGMA busy_timeout = 5000");
 const get = db.prepare("SELECT data FROM docs WHERE path = ?");
@@ -267,6 +267,30 @@ if (action === "stats") {
 } else if (action === "grids") {
   const rows = db.prepare("SELECT path, data FROM docs WHERE parent = 'campagnes'").all();
   out({ campagnes: rows.map(r => { const c = JSON.parse(r.data); return { id: r.path.split("/")[1], titre: c.titre || "", typeContrat: c.typeContrat || "stage_pfe", active: c.active !== false, grille: gridOf(c) }; }) });
+} else if (action === "config-update" && process.argv.includes("--create")) {
+  // a NEW campaign (skill creer-campagne): created INACTIVE, the recruiter activates it in the recruiter space
+  const cid = arg("campaign", null);
+  if (!cid || !/^[A-Za-z0-9_-]{3,64}$/.test(cid)) fail(1, "--campaign <identifiant> : 3 à 64 caractères (lettres, chiffres, - et _)");
+  if (json("campagnes/" + cid)) fail(1, "une campagne porte déjà cet identifiant : " + cid);
+  let patch; try { patch = JSON.parse(fs.readFileSync(0, "utf8").replace(/^﻿/, "")); } catch (e) { fail(1, "patch JSON illisible (" + e.message + ")"); }
+  const typeContrat = patch?.typeContrat; delete patch?.typeContrat;
+  if (!["stage_pfe", "cdi"].includes(typeContrat)) fail(1, "« typeContrat » requis pour une création : stage_pfe ou cdi");
+  if (!patch?.titre) fail(1, "« titre » requis pour une création");
+  // the same defaults as a campaign created in the recruiter space (all specialties, automatic test level, mandatory oral)
+  const base = { typeContrat, active: false, visibilite: "publique", specialites: ["strategie", "finance", "data", "marketing", "digital"], niveauTest: "auto", modeEntretien: "oral_obligatoire",
+    poids: { cv: 20, formation: 15, questionnaire: 10, entretien: 35, logique: 20 }, seuils: { haut: 80, moyen: 60 }, dateDebut: "", createdAt: new Date().toISOString(), creePar: "Claude Code (MCP)" };
+  const { errors, next } = applyPatch(base, patch);
+  if (errors.length) fail(1, "patch refusé (rien n’a été créé) :\n  - " + errors.join("\n  - "));
+  const lines = diffLines({}, configOf(next));
+  if (!process.argv.includes("--apply")) out({ id: cid, creation: true, apercu: lines, applique: false });
+  else {
+    db.exec("BEGIN IMMEDIATE");
+    try { db.prepare("INSERT INTO docs(path, parent, data, updated) VALUES(?, 'campagnes', ?, ?)").run("campagnes/" + cid, JSON.stringify(next), Date.now()); db.exec("COMMIT"); }
+    catch (e) { try { db.exec("ROLLBACK"); } catch {} fail(2, "base de données : " + e.message); }
+    journal("campaign_config_update", cid, `campagne créée (${typeContrat}, inactive) : « ${String(next.titre).slice(0, 80)} »`);
+    log("mcp_config_create", {});
+    out({ id: cid, creation: true, applique: true, active: false, aActiver: "Activez la campagne dans l’espace recruteur (onglet Campagnes) quand elle est prête." });
+  }
 } else if (action === "config-get" || action === "config-update") {
   const [cid, camp] = campArg();
   // interviews in progress: an application of this campaign in its interview, active within the last 2 hours

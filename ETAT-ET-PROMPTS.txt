@@ -1,0 +1,327 @@
+MATINE RECRUTEMENT : ÉTAT DE L'APPLICATION ET PROMPTS POUR CLAUDE CODE
+Version en ligne : 4b87c3e (5 décembre 2026) · https://matine-recrutement.alwaysdata.net
+Tests automatiques : 485 vérifications, toutes au vert avant chaque déploiement.
+
+==============================================================================
+PARTIE 1 : CE QU'IL Y A DANS L'APPLICATION
+==============================================================================
+
+1. CÔTÉ CANDIDAT (tout fonctionne)
+- Accueil : présentation, parcours en 4 étapes, note sur 100, 3 niveaux de recommandation.
+- PFE Book 2027 : 8 sujets en 5 domaines, filtres, fiche détaillée, bouton « Postuler à ce sujet ».
+- Offres d'emploi : stages PFE et CDI (CDD et alternance masqués).
+- Consentements (loi 2004-63, INPDP) : traitement des données, conservation 12 mois,
+  vivier facultatif de 24 mois, photo d'identité facultative.
+- Étape 1, candidature : coordonnées, champs propres au type de contrat ; le CV en PDF est
+  lu sur l'ordinateur du candidat (ou son texte est collé).
+- Étape 2, présélection : 6 questions notées selon des règles fixes.
+- Étape 3, entretien oral avec Lina (vraie photo, voix du navigateur) :
+  - la réponse dictée s'écrit en direct ; la reconnaissance vocale fonctionne sur l'appareil
+    uniquement et aucun son n'est enregistré ;
+  - l'oral est obligatoire ; sans dictée disponible, le candidat est guidé pour l'activer ;
+  - le serveur impose la limite de 20 minutes ; 20 entretiens oraux par jour au plus ;
+  - les relances suivent des règles préparées à l'avance : réponse trop courte, hors sujet,
+    mots-clés, méthode STAR.
+- Étape 4, test de raisonnement : 6 questions, 75 secondes par question.
+- Mon espace candidat :
+  - compte (e-mail et mot de passe) et suivi du dossier ;
+  - « Suite du recrutement » : l'étape fixée par le recruteur ;
+  - suppression de ses données.
+- Coupure réseau : les réponses sont gardées sur l'appareil, reprise automatique.
+
+2. CÔTÉ RECRUTEUR (espace /#admin, tout fonctionne)
+- Vue d'ensemble : chiffres clés, entonnoir, répartition des scores, classement,
+  entretiens oraux du jour (sur 20).
+- Candidats : tableau avec filtres (campagne, type, recommandation, évaluation) et
+  compteur « à évaluer ».
+- Fiche candidat : score, critères, réponses (dictées ou tapées), test, photos d'identité,
+  signaux d'intégrité.
+- Recommandations : Entretien manager recommandé / À examiner / Non prioritaire.
+- Étapes du recrutement : Dossier en cours d'étude → Entretien manager →
+  Entretien partner → Entretien RH → Proposition d'embauche → Embauché (ou Non retenu).
+- Campagnes : modèles PFE et CDI, fiche de poste, pondérations, seuils, mode d'entretien,
+  relances, étapes, lien et code QR.
+- Évaluation : « Évaluer via claude.ai » sur chaque fiche, ou en lot avec Claude Code.
+  Statut « IA, à valider », puis Valider ou Corriger.
+- Audit de biais, Intégrations.
+- Onglet Système : état du serveur, stockage, sauvegardes, conservation, photo de l'avatar.
+- Exports : rapport PDF et fichier CSV.
+
+3. AUTOMATISATION AVEC CLAUDE CODE, SUR LE PC (fonctionne)
+- Serveur MCP local « matine-recrutement » (mcp/matine-server.mjs), avec 15 outils :
+  - lecture : list_pending_evaluations, campaign_stats, system_status, oral_diagnostics,
+    retention_preview, get_dossier, evaluation_agreement, match_vivier, integrity_overview,
+    logic_test_stats, campaign_config_get, campaign_config_preview ;
+  - écriture, avec confirmation à chaque appel : submit_evaluation, move_stage,
+    campaign_config_update (dont la création d'une campagne, inactive) ;
+  - ressources : matine://grilles/<campagne> ; prompt MCP : « evaluation » ;
+  - chaque écriture est inscrite au journal (onglet Système, export CSV).
+- Skills projet (.claude/skills/) : /trier-cv, /calibrer-evaluation, /creer-campagne,
+  /enrichir-relances, /preparer-entretien-manager, /rapprocher-vivier (voir partie 3.9).
+- Commande /evaluer-candidatures : évaluation en lot avec l'abonnement Claude, sans clé API.
+- Les candidats ne sont désignés que par des identifiants opaques (d_…), et aucune donnée
+  de candidat ne reste sur le PC.
+
+4. EXPLOITATION ET SÉCURITÉ (fonctionne)
+- Hébergement :
+  - alwaysdata, Paris, offre gratuite de 100 Mo, dont environ 18 Mo utilisés ;
+  - capacité d'environ 200 à 320 candidatures.
+- Sauvegardes :
+  - une par jour, automatique (7 jours et 4 semaines gardés) ;
+  - une copie avant chaque déploiement ;
+  - un script de restauration (scripts/restore.cjs).
+- Anonymisation automatique après 12 mois, ou 24 mois pour le vivier.
+- Sécurité :
+  - HTTPS et en-têtes de sécurité (CSP, HSTS) ;
+  - vérification de l'origine des requêtes ;
+  - contrôle du type réel des images et des PDF ;
+  - journaux structurés et page /health.
+- Déploiement : deploy\push-alwaysdata.ps1 lance tous les tests, essaie les migrations sur
+  une copie de la base et n'écrase jamais les données.
+- Code sous Git ; documentation dans docs/ (EXPLOITATION, GUIDE-RECRUTEUR,
+  EVALUATION-SSH, MCP).
+
+5. PAS ENCORE FAIT
+- Vidéos de Lina : le système est prêt, mais il faut filmer une personne qui a signé un
+  accord. En attendant, photo et voix du navigateur.
+- Copie de sauvegarde sur le PC : le script est prêt (7z chiffré) ; il manque le chemin
+  SharePoint pour activer la tâche planifiée.
+- Dépôt GitHub privé : il faut lancer « ! gh auth login ».
+- Déclaration INPDP : démarche administrative à faire par Matine.
+- E-mails aux candidats : hors périmètre.
+- Offre alwaysdata de 10 Go : préparée, pas souscrite.
+- Évaluation automatique par IA en direct : désactivée volontairement (pas de clé API,
+  entretien en direct sans IA).
+
+6. LIMITES
+- La dictée sur l'appareil exige Chrome ou Edge récent.
+- L'évaluation se fait sur demande (claude.ai ou Claude Code), pas automatiquement.
+
+==============================================================================
+PARTIE 2 : RÈGLES À RAPPELER À CLAUDE (à coller en tête de chaque prompt)
+==============================================================================
+
+Contexte : projet « Matine Recrutement » dans ce dossier, plateforme en ligne sur alwaysdata.
+Règles à respecter strictement :
+- Ni clé API Anthropic, ni abonnement Claude, ni Claude Code sur le serveur. Aucune tâche
+  qui lance Claude sans moi.
+- L'entretien en direct reste sans IA. La reconnaissance vocale fonctionne sur l'appareil
+  uniquement, jamais dans le cloud. Aucun son n'est enregistré.
+- Données des candidats confidentielles : identifiants opaques uniquement ; aucune donnée de
+  candidat dans un service externe, un artefact partagé ou la mémoire de Claude.
+- Aucun coût récurrent sans mon accord écrit.
+- Pas d'envoi d'e-mail, de message ou d'invitation sans ma confirmation.
+- Avant chaque déploiement : tous les tests locaux. Garder les données de test, les cartes
+  PFE et la charte Matine (prune #640032, bordeaux #970048, jaune #FFC000, police Barlow).
+- Répondre en français.
+
+==============================================================================
+PARTIE 3 : PROMPTS PRÊTS À L'EMPLOI, PAR SKILL
+==============================================================================
+
+--- 3.1 Design de l'interface : skill « frontend-design » (plugin officiel d'Anthropic) ---
+Installation, une fois : /plugin install frontend-design@claude-plugins-official,
+puis /reload-plugins.
+
+PROMPT :
+« Avec le skill frontend-design, fais une passe sur [l'espace recruteur / Mon espace
+candidat / la fiche candidat] :
+- capture l'écran en local sur une copie des données, sur ordinateur et sur téléphone ;
+- propose un plan court (couleurs, typographie, mise en page) qui garde la charte Matine ;
+- corrige ce qui déborde ou se chevauche ;
+- applique les changements, fais de nouvelles captures, lance les tests, puis déploie. »
+
+--- 3.2 Graphiques du tableau de bord : skill « dataviz » ---
+PROMPT :
+« Avec le skill dataviz, améliore les graphiques de la vue d'ensemble recruteur :
+entonnoir, répartition des scores, et ajoute la répartition par étape du recrutement.
+Garde les couleurs Matine, vérifie le contraste en mode clair et sombre, la lisibilité sur
+téléphone, et l'accessibilité (libellés, pas de couleur seule pour porter l'information). »
+
+--- 3.3 Revue de code avant une mise en production : skills « code-review » et « security-review » ---
+PROMPT :
+« Lance /code-review high sur les changements depuis le dernier déploiement, puis
+/security-review. Concentre-toi sur :
+- les routes du serveur (server.js) ;
+- la protection des données des candidats ;
+- les écritures que le candidat peut faire sur son propre dossier.
+Corrige seulement les problèmes confirmés, ajoute un test pour chacun, puis lance tous
+les tests. »
+
+--- 3.4 Nettoyage du code : skill « simplify » ---
+PROMPT :
+« Lance /simplify sur le fichier HTML principal, partie recruteur seulement. Pas de
+changement de comportement ni d'apparence. Tous les tests doivent passer. »
+
+--- 3.5 Démarrer l'application en local pour vérifier : skill « run » ---
+PROMPT :
+« Avec le skill run, démarre l'application en local sur une copie de data/, ouvre le
+parcours de la campagne demo-pfe-2027 et l'espace recruteur, et montre-moi des captures
+d'écran. N'écris rien dans data/. »
+
+--- 3.6 Créer nos propres skills : skill « skill-creator » ---
+PROMPT A : skill « deployer-prod »
+« Avec skill-creator, crée le skill projet « deployer-prod ». Étapes :
+1. vérifier que git est propre ;
+2. lancer tous les tests ;
+3. lancer deploy\push-alwaysdata.ps1 ;
+4. vérifier /health et la version en ligne ;
+5. vérifier « documents avant/après » ;
+6. faire un compte rendu court.
+S'arrêter à la moindre erreur sans réessayer à l'aveugle. »
+
+PROMPT B : skill « diagnostic-oral »
+« Avec skill-creator, crée le skill projet « diagnostic-oral ». Il appelle l'outil MCP
+oral_diagnostics sur N jours, classe les causes de passage à l'écrit (navigateur, dictée
+non installée, langue, micro), compare au quota de 20 par jour, et propose des actions
+concrètes : aide au candidat, texte de STT_AIDE, réglage de campagne. »
+
+PROMPT C : skill « rapport-hebdo »
+« Avec skill-creator, crée le skill projet « rapport-hebdo ». Il utilise campaign_stats et
+system_status et rédige un rapport en français : entonnoir, dossiers à évaluer et à
+valider, candidats par étape, stockage et sauvegardes, alertes. Aucun nom de candidat :
+uniquement des chiffres et des identifiants opaques. »
+
+--- 3.7 Moins de demandes d'autorisation : skill « fewer-permission-prompts » ---
+PROMPT :
+« Lance fewer-permission-prompts et propose uniquement des autorisations de LECTURE
+(git status/log, tests locaux, outils MCP de lecture). N'ajoute jamais submit_evaluation,
+move_stage, ssh libre ou le déploiement : je les valide à la main. »
+
+--- 3.8 Documents à partager : skills « docs », « pdf », « xlsx » ---
+PROMPT :
+« Avec le skill docs, rédige le guide recruteur à partir de docs/GUIDE-RECRUTEUR.md, en
+document à partager avec l'équipe. Avec xlsx, produis un modèle de tableau de suivi des
+campagnes (sans données de candidats). »
+
+--- 3.9 Nos skills projet (v3, dans .claude/skills/, écrits avec skill-creator) ---
+Ils n'utilisent que les outils MCP « matine-recrutement » et n'écrivent rien sans
+confirmation ; aucune donnée de candidat n'est conservée sur le PC.
+
+/trier-cv <campagne> [n]
+« /trier-cv demo-pfe-2027 10 »
+→ tableau en 3 groupes (recommandé / à examiner / non prioritaire), une ligne de
+justification et une preuve par critère, puis un submit_evaluation à confirmer par dossier.
+
+/calibrer-evaluation
+« Calibre l'évaluation sur les 60 derniers jours : Claude me semble trop sévère en anglais. »
+→ taux d'accord, critères divergents, proposition pour prompts/evaluation.md (exemples
+reformulés, sans donnée de candidat), test avant / après sur les dossiers validés, commit
+après mon accord.
+
+/creer-campagne <brief>
+« /creer-campagne CDI analyste data, 3 à 5 ans d'expérience, SQL, Power BI, anglais
+courant, Tunis, démarrage en mars. »
+→ offre, grille (obligatoire / souhaitable), pondérations, 6 questions de présélection,
+questions d'entretien avec mots-clés et relances ; aperçu, puis création INACTIVE après
+confirmation (je l'active moi-même dans l'espace recruteur).
+
+/enrichir-relances <campagne>
+« /enrichir-relances data-cdi-2027 : Lina relance trop sur la question du cas. »
+→ notions, synonymes FR/EN, abréviations, erreurs de dictée, 2 à 3 variantes ; aperçu des
+différences, puis application après confirmation.
+
+/preparer-entretien-manager d_XXXX
+« /preparer-entretien-manager d_3f2a9c… : entretien demain à 10 h. »
+→ guide d'une page affiché dans la session : points à creuser, 8 questions, vigilance.
+
+/rapprocher-vivier <campagne>
+« /rapprocher-vivier data-cdi-2027 »
+→ profils du vivier (consentement actif) classés et justifiés ; move_stage proposé un par
+un, après confirmation.
+
+==============================================================================
+PARTIE 4 : PROMPTS POUR LES SERVEURS MCP
+==============================================================================
+
+--- 4.1 MCP « matine-recrutement » (le nôtre, déjà installé) ---
+Pour vérifier : /mcp ; le serveur doit être « connected » avec 15 outils.
+
+PROMPT : qualité du test de raisonnement
+« Avec logic_test_stats : quelles questions sont trop faciles, trop difficiles ou ont
+peut-être fuité ? Propose de les retirer de la campagne (testExclues), avec aperçu. »
+
+PROMPT : intégrité d'une campagne
+« Avec integrity_overview sur demo-pfe-2027 : y a-t-il des réponses quasi identiques entre
+dossiers ? Résume les signaux sans conclure à une fraude. »
+
+PROMPT : modifier une campagne
+« Avec campaign_config_get puis campaign_config_preview : passe le seuil « recommandé » de
+demo-pfe-2027 à 75 et montre-moi l'aperçu avant toute modification. »
+
+PROMPT : tableau de bord du matin
+« Avec les outils MCP matine-recrutement, fais le point :
+- system_status : version, stockage, sauvegardes, erreurs sur 24 h ;
+- campaign_stats : entonnoir par campagne, dossiers à évaluer et à valider, candidats par
+  étape ;
+- retention_preview : anonymisations à venir.
+Termine par 3 actions prioritaires pour aujourd'hui. »
+
+PROMPT : évaluation en lot
+« /evaluer-candidatures 10 »
+(Chaque envoi d'évaluation demande ma confirmation ; les évaluations arrivent avec le
+statut « IA, à valider », et je les valide dans l'espace recruteur.)
+
+PROMPT : problèmes d'oral
+« Avec oral_diagnostics sur 7 jours : quels entretiens sont passés à l'écrit, et pourquoi ?
+Quels navigateurs posent problème ? Que faut-il changer (aide au candidat, campagne) ? »
+
+PROMPT : faire avancer les candidats
+« Avec campaign_stats, liste les dossiers « Entretien manager recommandé » encore à l'étape
+« Dossier en cours d'étude ». Propose-moi les passages d'étape ; je confirme chaque
+move_stage un par un. »
+
+--- 4.2 MCP Microsoft 365 (connecteur claude.ai, à connecter) ---
+Usages efficaces : agenda des entretiens humains, brouillons d'e-mails, SharePoint.
+
+PROMPT : planifier les entretiens d'une étape
+« Pour les candidats passés à l'étape « Entretien manager » cette semaine (identifiants
+d_…), propose 3 créneaux libres dans mon agenda Outlook de la semaine prochaine
+(find_meeting_availability). Prépare les invitations Teams en BROUILLON, sans les envoyer.
+Les e-mails des candidats, c'est moi qui les ajoute. »
+
+PROMPT : brouillons de réponse
+« Prépare dans Outlook des brouillons de réponse « non retenu » et « passage à l'étape
+suivante », sobres et en français, sans données personnelles. Je les relis et je les
+envoie moi-même. »
+
+PROMPT : sauvegarde vers SharePoint
+« Indique-moi le chemin du dossier SharePoint synchronisé pour les sauvegardes, puis
+active la tâche planifiée deploy/backup-pull.ps1 (archive 7z chiffrée) après ma
+confirmation. »
+
+--- 4.3 MCP Claude Meetings (connecteur claude.ai, déjà disponible) ---
+Usage : les entretiens HUMAINS (manager, partner, RH) sur Teams, avec le consentement du
+candidat (informer de l'enregistrement, INPDP). Jamais pour l'entretien automatique.
+
+PROMPT :
+« Après l'entretien manager du dossier d_XXXX (réunion Teams d'aujourd'hui à 14 h),
+récupère le résumé et la transcription avec Claude Meetings. Propose :
+- une synthèse selon la grille de la campagne (sans recopier de données personnelles) ;
+- une recommandation pour l'étape suivante.
+N'appelle move_stage qu'après ma confirmation. »
+
+--- 4.4 Ce qu'il ne faut PAS faire avec un MCP ---
+- Mettre une IA « en direct » dans l'entretien oral automatique : cela coûterait par
+  entretien et irait contre la règle « entretien sans IA ». L'entretien actuel coûte déjà
+  presque 0 € par candidat.
+- Envoyer des e-mails ou des invitations sans relecture.
+- Copier des données de candidats dans Notion, Slack, des artefacts partagés ou la mémoire
+  de Claude.
+- Tâches planifiées dans le cloud (skill « schedule ») sur les données des candidats :
+  l'abonnement ne doit être utilisé que par moi, en session interactive.
+
+==============================================================================
+PARTIE 5 : PROMPT MAÎTRE (à coller au début d'une nouvelle session)
+==============================================================================
+
+« Tu travailles sur Matine Recrutement (ce dossier). Lis ETAT-ET-PROMPTS.txt, parties 1
+et 2 : c'est l'état de l'application et les règles à respecter.
+Outils disponibles :
+- le serveur MCP matine-recrutement ;
+- les skills frontend-design, dataviz, code-review, security-review, simplify, run,
+  skill-creator, docs, xlsx ;
+- les connecteurs Microsoft 365 et Claude Meetings, si je les demande.
+Avant d'agir, dis-moi en 3 lignes quel skill ou quel outil MCP tu vas utiliser et pourquoi.
+Puis fais le travail, teste tout, et ne déploie qu'avec tous les tests au vert.
+Ma demande : [ÉCRIRE ICI] »

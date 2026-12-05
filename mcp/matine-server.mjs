@@ -112,14 +112,14 @@ const TOOLS = [
     run: ({ campaign_id }) => asJson(remote("mcp-remote.js", ["config-get", "--campaign", campaign_id])) },
   { name: "campaign_config_preview", title: "Aperçu d’une modification de campagne",
     description: "Vérifie un patch PARTIEL de configuration (mêmes règles que campaign_config_update) et rend l’aperçu lisible des différences, SANS rien modifier. À montrer à l’utilisateur avant campaign_config_update.",
-    inputSchema: { type: "object", required: ["campaign_id", "patch"], properties: { campaign_id: { type: "string" }, patch: { type: "object" } }, additionalProperties: false },
+    inputSchema: { type: "object", required: ["campaign_id", "patch"], properties: { campaign_id: { type: "string" }, patch: { type: "object" }, create: { type: "boolean", default: false, description: "nouvelle campagne (le patch contient alors typeContrat et titre)" } }, additionalProperties: false },
     annotations: { readOnlyHint: true, openWorldHint: false },
-    run: ({ campaign_id, patch }) => asJson(remote("mcp-remote.js", ["config-update", "--campaign", campaign_id], JSON.stringify(patch ?? null))) },
+    run: ({ campaign_id, patch, create }) => asJson(remote("mcp-remote.js", ["config-update", "--campaign", campaign_id, ...(create ? ["--create"] : [])], JSON.stringify(patch ?? null))) },
   { name: "campaign_config_update", title: "Modifier une campagne",
-    description: "Applique un patch PARTIEL de configuration (seules les clés données changent), validé par un schéma strict ; rend la liste des modifications et l’inscrit au journal. Refusé si des entretiens sont en cours sur la campagne, sauf force: true. Montrez d’abord l’aperçu (campaign_config_preview).",
-    inputSchema: { type: "object", required: ["campaign_id", "patch"], properties: { campaign_id: { type: "string" }, patch: { type: "object" }, force: { type: "boolean", default: false } }, additionalProperties: false },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    run: ({ campaign_id, patch, force }) => asJson(remote("mcp-remote.js", ["config-update", "--campaign", campaign_id, "--apply", ...(force ? ["--force"] : [])], JSON.stringify(patch ?? null))) },
+    description: "Applique un patch PARTIEL de configuration (seules les clés données changent), validé par un schéma strict ; rend la liste des modifications et l’inscrit au journal. Refusé si des entretiens sont en cours sur la campagne, sauf force: true. Avec create: true, crée une NOUVELLE campagne (patch avec typeContrat stage_pfe|cdi et titre), INACTIVE : le recruteur l’active lui-même. Montrez d’abord l’aperçu (campaign_config_preview).",
+    inputSchema: { type: "object", required: ["campaign_id", "patch"], properties: { campaign_id: { type: "string" }, patch: { type: "object" }, force: { type: "boolean", default: false }, create: { type: "boolean", default: false } }, additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    run: ({ campaign_id, patch, force, create }) => asJson(remote("mcp-remote.js", ["config-update", "--campaign", campaign_id, "--apply", ...(force ? ["--force"] : []), ...(create ? ["--create"] : [])], JSON.stringify(patch ?? null))) },
 ];
 
 /* ---- MCP resources (grids of the campaigns) and prompts (evaluation instructions) */

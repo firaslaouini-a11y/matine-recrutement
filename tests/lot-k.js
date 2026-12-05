@@ -99,12 +99,24 @@ const PII = /Leila|Mansour|Omar|Gharbi|Sami|Trabelsi|Rania|Khalil|@example|98 11
     const db2 = new DatabaseSync(path.join(DATA, "recrutement.sqlite"), { readOnly: true });
     const cK = JSON.parse(db2.prepare("SELECT data FROM docs WHERE path = 'campagnes/campK'").get().data);
     ok("campagne enregistrée : seuils, mots-clés + synonymes, 2 variantes de relance, le reste intact", cK.seuils.haut === 75 && cK.seuils.moyen === 60 && cK.motsCles["1"].synonymes.Excel.length === 2 && cK.motsCles["1"].relance.length === 2 && cK.modele.grille.length === 3 && cK.exigences.startsWith("Analyse"), JSON.stringify(cK).slice(0, 300));
+    /* creation of a new campaign (skill creer-campagne): preview, then created INACTIVE */
+    const np = { typeContrat: "cdi", titre: "Analyste data CDI", exigences: "SQL, Power BI", seuils: { haut: 78 } };
+    r = await call("campaign_config_preview", { campaign_id: "data-cdi-2027", patch: np, create: true });
+    ok("création : aperçu sans rien écrire", !r.isError && r.structuredContent.creation && r.structuredContent.applique === false && r.structuredContent.apercu.some(l => /titre/.test(l)), r.content[0].text.slice(0, 300));
+    r = await call("campaign_config_update", { campaign_id: "data-cdi-2027", patch: { titre: "Sans type" }, create: true });
+    ok("création : type de contrat obligatoire", r.isError && /typeContrat/.test(r.content[0].text), r.content[0].text);
+    r = await call("campaign_config_update", { campaign_id: "data-cdi-2027", patch: np, create: true });
+    ok("création : campagne créée inactive", !r.isError && r.structuredContent.applique && r.structuredContent.active === false, r.content[0].text);
+    r = await call("campaign_config_update", { campaign_id: "data-cdi-2027", patch: np, create: true });
+    ok("création : identifiant déjà pris refusé", r.isError && /déjà/.test(r.content[0].text), r.content[0].text);
     r = await call("move_stage", { id: oid(U.a + "__campK"), stage: 1 });
-    const J = db2.prepare("SELECT par, outil, cible, resume FROM journal_ecritures ORDER BY id").all(); db2.close();
+    const J = db2.prepare("SELECT par, outil, cible, resume FROM journal_ecritures ORDER BY id").all();
+    const cNew = JSON.parse(db2.prepare("SELECT data FROM docs WHERE path = 'campagnes/data-cdi-2027'").get()?.data || "{}"); db2.close();
+    ok("création : valeurs par défaut d’une campagne (spécialités, oral obligatoire), journal", cNew.active === false && cNew.typeContrat === "cdi" && cNew.specialites?.length === 5 && cNew.modeEntretien === "oral_obligatoire" && cNew.seuils.haut === 78 && J.some(e => e.cible === "data-cdi-2027" && /créée/.test(e.resume)));
     ok("journal : modification de campagne et changement d’étape, sans donnée personnelle", J.some(e => e.outil === "campaign_config_update" && e.cible === "campK" && /forcé/.test(e.resume)) && J.some(e => e.outil === "move_stage" && e.cible === oid(U.a + "__campK") && /Entretien manager/.test(e.resume)) && !PII.test(JSON.stringify(J)), JSON.stringify(J));
 
     const rl = (await rpc("resources/list", {})).result.resources;
-    ok("resources/list : une grille par campagne (matine://grilles/<id>)", rl.length === 2 && rl.some(x => x.uri === "matine://grilles/campK"), JSON.stringify(rl));
+    ok("resources/list : une grille par campagne (matine://grilles/<id>)", rl.length === 3 && rl.some(x => x.uri === "matine://grilles/campK"), JSON.stringify(rl));
     const rr = (await rpc("resources/read", { uri: "matine://grilles/campK" })).result.contents[0];
     ok("resources/read : la grille de la campagne", JSON.parse(rr.text).grille.length === 3 && rr.mimeType === "application/json");
     ok("resources/read : URI inconnue refusée", !!(await rpc("resources/read", { uri: "file:///etc/passwd" })).error);
