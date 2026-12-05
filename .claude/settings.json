@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node scripts/eval-local.cjs fetch:*)",
+      "Bash(node scripts/eval-local.cjs send:*)",
+      "Bash(node scripts/eval-local.cjs clean)",
+      "PowerShell(node scripts/eval-local.cjs fetch:*)",
+      "PowerShell(node scripts/eval-local.cjs send:*)",
+      "PowerShell(node scripts/eval-local.cjs clean)",
+      "Read(evaluations/**)",
+      "Write(evaluations/**)",
+      "Edit(evaluations/**)",
+      "Read(prompts/**)"
+    ]
+  }
+}
