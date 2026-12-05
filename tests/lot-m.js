@@ -1,0 +1,98 @@
+// Pre-evaluation by rules, WITHOUT AI, in the recruiter page: schema of an evaluation, real evidence (exact sentences),
+// mandatory criterion without evidence → « à examiner », strong vs weak dossier, one-click and batch evaluation, plain
+// words for HR (nothing technical shown).
+const puppeteer = require("puppeteer-core");
+const { spawn } = require("child_process");
+const fs = require("fs"), path = require("path");
+const { DatabaseSync } = require("node:sqlite");
+const APP_DIR = process.argv[2] || path.join(__dirname, ".."), DATA = path.join(__dirname, "lot-m-data");
+const PORT = 3131, BASE = `http://localhost:${PORT}/`, PW = "MotDePasseTest-2026-long";
+const results = []; const ok = (n, c, x) => results.push((c ? "PASS " : "FAIL ") + n + (!c && x !== undefined ? "  → " + String(x).slice(0, 600) : ""));
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const url = (f) => require("url").pathToFileURL(path.join(APP_DIR, f)).href;
+
+const PARTS = [{ id: 1, titre: "Présentation et parcours", langue: "fr" }, { id: 2, titre: "Français", langue: "fr" }, { id: 3, titre: "English", langue: "en" }, { id: 4, titre: "Raisonnement", langue: "fr" }, { id: 5, titre: "Motivation", langue: "fr" }];
+const Q = {
+  p1: "Pour commencer, présentez-vous en quelques mots.",
+  p2: "Au démarrage, une entreprise doit-elle privilégier la croissance ou la rentabilité ? Défendez une position avec deux arguments.",
+  p3: "Describe a project you worked on: what was your role, and what was the result?",
+  p4: "Un groupe agroalimentaire tunisien envisage de s’implanter en Côte d’Ivoire. Quelles questions vous poseriez-vous pour décider, et dans quel ordre ?",
+  p5: "Pourquoi souhaitez-vous rejoindre Matine Consulting ?",
+};
+const STRONG = [
+  ["p1", 1, "Je suis étudiante en dernière année de master en finance à l’IHEC. J’ai fait un stage de six mois en audit, où j’ai construit un modèle de prévision de trésorerie pour un client industriel. Mon objectif est de rejoindre le conseil en stratégie."],
+  ["p2", 2, "D’abord, je privilégierais la rentabilité, car une entreprise jeune doit préserver sa trésorerie. Ensuite, une marge saine permet de financer la croissance sans dépendre des investisseurs. Enfin, en conclusion, la croissance vient après la preuve du modèle économique."],
+  ["p3", 3, "I led a market study for a retail client during my internship. My role was to analyse the sales data and build the dashboard. The result was a ten percent increase in conversion for the pilot stores."],
+  ["p4", 4, "D’abord, j’estimerais la taille du marché et la demande des consommateurs ivoiriens. Ensuite, j’analyserais la concurrence et les parts de marché des acteurs locaux. Puis je regarderais les coûts logistiques, la distribution et l’investissement nécessaire. Enfin, j’évaluerais les risques réglementaires et de change, avec des hypothèses chiffrées."],
+  ["p5", 5, "Je souhaite rejoindre Matine pour ses missions en Afrique et au Moyen-Orient, et pour apprendre auprès de consultants expérimentés sur des projets à fort impact."],
+];
+const WEAK = [["p1", 1, "Je suis étudiant."], ["p2", 2, "La croissance je pense."], ["p4", 4, "Il faut voir."], ["p5", 5, "Pour travailler."]];
+const transcript = (rows) => rows.flatMap(([k, part, text]) => [{ who: "ai", text: Q[k], part, kind: "question" }, { who: "cand", text, part, dicte: true, words: text.split(" ").length }]);
+const CV = "Yasmine Ben Salah\nMaster finance d’entreprise, IHEC Carthage (2021-2026)\nStage audit financier, KPMG Tunis (2025, 6 mois) : modèle de trésorerie, Power BI\nLangues : français, anglais C1";
+
+(async () => {
+  await import(url("relances.js")); await import(url("evaluation-regles.js"));
+  const R = globalThis.Relances, ER = globalThis.EvaluationRegles;
+  const { GRID9, validateEvaluation } = await import(url("evaluation.js"));
+  const rb = JSON.parse(fs.readFileSync(path.join(APP_DIR, "banques", "relances.json"), "utf8"));
+  const notions = (q) => R.notionsOf(null, rb.questions[q] || null).mots;
+  const ctx = (rows, extra = {}) => ({ grille: GRID9, parts: PARTS, transcript: transcript(rows), cvTexte: CV, questionnaire: { score: 80, reponses: { en: "C1" } }, logique: { score: 83, bonnes: 5, total: 6 }, integrite: {}, offre: "Stage conseil en stratégie, finance, analyse de marché, Excel, anglais", specialite: "Finance et économie", notions, ...extra });
+  const strong = ER.evaluer(ctx(STRONG)), weak = ER.evaluer(ctx(WEAK, { cvTexte: "", logique: { score: 17, bonnes: 1, total: 6 } }));
+  ok("format identique à une évaluation IA (schéma strict, preuve par critère)", validateEvaluation(strong, GRID9).length === 0 && validateEvaluation(weak, GRID9).length === 0, [...validateEvaluation(strong, GRID9), ...validateEvaluation(weak, GRID9)].join(" | "));
+  const raw = [CV, ...STRONG.map(x => x[2])].join("\n");
+  const cited = strong.preuves.filter(p => p.source === "cv" || p.source === "reponse");
+  ok("preuves : phrases réelles, recopiées mot pour mot du CV ou des réponses", cited.length >= 6 && cited.every(p => raw.includes(p.citation)), cited.filter(p => !raw.includes(p.citation)).map(p => p.critere + ": " + p.citation).join(" | "));
+  ok("dossier solide > dossier faible (score et recommandation)", strong.score >= weak.score + 25 && strong.recommandation !== "np" && weak.recommandation !== "rec", strong.score + " / " + weak.score + " " + strong.recommandation + " / " + weak.recommandation);
+  const en = weak.preuves.find(p => p.critere === "anglais");
+  ok("critère obligatoire sans preuve (anglais absent) → « non trouvé », 2/5 au plus, « à examiner »", en.source === "non_trouve" && weak.criteres.find(c => c.id === "anglais").note <= 2 && weak.recommandation === "rev" && weak.vigilance.some(v => /obligatoire/.test(v)));
+  ok("raisonnement : preuve tirée du test", strong.preuves.find(p => p.critere === "raisonnement").source === "test" && /5\/6/.test(strong.preuves.find(p => p.critere === "raisonnement").citation));
+  ok("analyse du CV : correspondance avec l’offre", strong.cv && strong.cv.adequation > 0 && /finance/.test(strong.cv.resume));
+  ok("textes sans jargon technique", !/IA générative|JSON|API|MCP|Claude/.test(JSON.stringify(strong)));
+
+  /* ---------- in the page */
+  fs.rmSync(DATA, { recursive: true, force: true }); fs.mkdirSync(DATA, { recursive: true });
+  const ENV = { ...process.env, DATA_DIR: DATA, ADMIN_PASSWORD: PW, ADMIN_USER: "recruteur", ANTHROPIC_API_KEY: "", COOKIE_SECURE: "false", PORT: String(PORT) };
+  let srv = spawn(process.execPath, [path.join(APP_DIR, "server.js")], { cwd: APP_DIR, env: ENV });
+  await sleep(1500); srv.kill(); await sleep(400);
+  const db = new DatabaseSync(path.join(DATA, "recrutement.sqlite"));
+  const put = db.prepare("INSERT OR REPLACE INTO docs(path, parent, data, updated) VALUES(?, ?, ?, ?)");
+  const doc = (p, d) => put.run(p, p.split("/").slice(0, -1).join("/"), JSON.stringify(d), Date.now());
+  doc("campagnes/campM", { titre: "Stage PFE M", typeContrat: "stage_pfe", active: true, exigences: "Finance, analyse de marché, Excel, anglais" });
+  const U1 = "a7".repeat(16), U2 = "b8".repeat(16);
+  const base = (uid, rows, extra) => ({ uid, campagneId: "campM", campagne: "Stage PFE M", statut: "termine", specialite: "finance", niveau: "bac5", transcript: transcript(rows), termineAt: new Date().toISOString(), questionnaire: { reponses: { en: "C1", fr: "C2" } }, ...extra });
+  doc(`dossiers/${U1}/c/campM`, base(U1, STRONG, { prenom: "Yasmine", nom: "Ben Salah", cvTexte: CV, logique: { reponses: [{ id: "S1", choix: 1 }, { id: "N1", choix: 1 }, { id: "P1", choix: 2 }, { id: "V1", choix: 0 }] } }));
+  doc(`dossiers/${U1}`, { etats: { campM: "termine" } });
+  doc(`dossiers/${U2}/c/campM`, base(U2, WEAK, { prenom: "Karim", nom: "Test" }));
+  doc(`dossiers/${U2}`, { etats: { campM: "termine" } });
+  db.close();
+  srv = spawn(process.execPath, [path.join(APP_DIR, "server.js")], { cwd: APP_DIR, env: ENV });
+  await sleep(1500);
+  const browser = await puppeteer.launch({ executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", headless: "new", args: ["--no-sandbox"] });
+  const errors = [];
+  const waitFor = async (page, fn, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn, arg).catch(() => false)) return true; await sleep(100); } return false; };
+  try {
+    const A = await browser.newPage(); A.on("pageerror", e => errors.push(e.message)); await A.evaluateOnNewDocument(() => { window.__MC_TEST = true; });
+    await A.goto(BASE + "#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
+    await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
+    await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden"));
+    ok("bandeau : en mots simples, rien de technique", await waitFor(A, () => { const t = document.getElementById("adm-warn").textContent; return /« Évaluer »/.test(t) && !/Claude Code|MCP|SSH|docs\/|API|config\//.test(t); }), await A.$eval("#adm-warn", e => e.textContent));
+    await waitFor(A, (u) => __mc.ADM.cands?.some(c => c.uid === u), 8000, U1);
+    await A.evaluate((k) => __mc.openSheet(k), U1 + "__campM");
+    ok("fiche : bouton « Évaluer ce dossier » ; l’analyse IA est rangée dans « Analyse IA (administrateur) »", await waitFor(A, () => /Évaluer ce dossier/.test(document.getElementById("b-eval-regles")?.textContent || "") && !document.querySelector("details.adv-ia")?.open && ![...document.querySelectorAll("#tab-sheet button")].some(b => /Générer l’évaluation/.test(b.textContent))));
+    await A.click("#b-eval-regles");
+    ok("un clic : pré-évaluation immédiate, « à valider »", await waitFor(A, () => /Origine : pré-évaluation automatique \(sans IA\) · statut : à valider/.test(document.getElementById("eval-status")?.textContent || "")), await A.evaluate(() => document.getElementById("eval-status")?.textContent));
+    ok("fiche : preuves cliquables et critère obligatoire signalé", await waitFor(A, () => document.querySelectorAll("#tab-sheet button.preuve").length >= 6 && !!document.querySelector("#tab-sheet .crit-niv")));
+    const pv = await A.$$("#tab-sheet button.preuve"); await pv[0].click();
+    ok("clic sur une preuve : passage surligné", await waitFor(A, () => !!document.querySelector("mark.hl")));
+    const stored = await A.evaluate(async (k) => (await (await claude.use("db")).doc("evaluations/" + k).get()).data(), U1 + "__campM");
+    ok("enregistrée comme toute évaluation (critères, preuves, score, analyse du CV)", stored.eval?.origine === "Pré-évaluation automatique" && stored.eval.statutValidation === "a_valider" && stored.eval.criteres.length === 9 && stored.eval.criteres.every(c => c.preuve) && stored.cv?.adequation >= 0, JSON.stringify(stored).slice(0, 300));
+    /* batch: the other finished dossier */
+    await A.click('.side a[data-tab="cands"]');
+    ok("liste : « 1 dossier à évaluer · 1 à valider » et bouton d’évaluation en lot", await waitFor(A, () => /^1 dossier à évaluer · 1 à valider/.test(document.getElementById("eval-count").textContent) && !document.getElementById("b-eval-all").classList.contains("hidden")), await A.$eval("#eval-count", e => e.textContent));
+    await A.click("#b-eval-all");
+    ok("évaluation en lot : tous les dossiers évalués", await waitFor(A, () => /^0 dossier à évaluer · 2 à valider/.test(document.getElementById("eval-count").textContent) && document.getElementById("b-eval-all").classList.contains("hidden"), 10000), await A.$eval("#eval-count", e => e.textContent));
+    ok("pas d’erreur JavaScript", errors.length === 0, errors.join(" | "));
+  } catch (e) { results.push("CRASH " + (e.stack || e)); }
+  console.log(results.join("\n")); console.log("\n" + results.filter(r => r.startsWith("PASS")).length + "/" + results.length + " passed");
+  await browser.close(); srv.kill();
+})();

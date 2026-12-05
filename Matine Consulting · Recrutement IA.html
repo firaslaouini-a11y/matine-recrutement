@@ -16,6 +16,8 @@
 <script src="relances.js"></script>
 <!-- masking of personal details before a text leaves the platform (copy-paste to claude.ai), shared with the server -->
 <script src="anonymise.js"></script>
+<!-- pre-evaluation by fixed rules, without AI (recruiter space) -->
+<script src="evaluation-regles.js"></script>
 <style>
 :root{
   --m-primary:#970048; --m-dark:#640032; --m-mid:#8C2850; --m-rose:#B28492; --m-grey:#D9D9D9; --m-yellow:#FFC000;
@@ -338,6 +340,9 @@ table.t tr:last-child td{border-bottom:0}
 .crit .top{display:flex;justify-content:space-between;gap:12px;align-items:center;font-weight:600;font-size:15px}
 .crit p{margin:6px 0 0;font-size:14px;color:var(--muted)}
 .crit blockquote{margin:6px 0 0;padding-left:10px;border-left:3px solid var(--m-yellow);font-size:13px;color:var(--muted)}
+details.adv-ia{display:inline-flex;align-items:center;gap:8px}
+details.adv-ia summary{cursor:pointer;font-weight:500;padding:6px 4px}
+details.adv-ia[open]{display:inline-flex}
 .crit-niv{font-size:11px;font-weight:600;color:var(--m-primary);border:1px solid var(--m-rose);border-radius:999px;padding:1px 7px;vertical-align:1px}
 .crit-nf{margin:6px 0 0;font-size:13px;color:#9A7400}
 button.preuve{appearance:none;display:block;width:100%;text-align:left;margin:6px 0 0;padding:6px 10px;border:0;border-left:3px solid var(--m-yellow);background:transparent;font:13px/1.45 var(--font);color:var(--muted);cursor:pointer;border-radius:0 8px 8px 0}
@@ -899,9 +904,10 @@ table.t.compact{min-width:0}
           <select id="f-reco"><option value="">Toutes recommandations</option><option value="rec">Entretien manager recommandé</option><option value="rev">À examiner</option><option value="np">Non prioritaire</option><option value="na">Évaluation incomplète</option></select>
           <select id="f-dec"><option value="">Toutes décisions</option></select>
           <select id="f-sujet" aria-label="Filtrer par sujet de PFE"><option value="">Tous les sujets</option></select>
-          <select id="f-eval" aria-label="Filtrer par évaluation"><option value="">Toutes évaluations</option><option value="todo">À évaluer</option><option value="avalider">IA, à valider</option><option value="validee">Évaluation validée</option></select>
+          <select id="f-eval" aria-label="Filtrer par évaluation"><option value="">Toutes évaluations</option><option value="todo">À évaluer</option><option value="avalider">À valider</option><option value="validee">Évaluation validée</option></select>
           <input type="text" id="f-q" placeholder="Rechercher un nom, une école…">
           <span class="pill" id="eval-count" title="Dossiers terminés sans évaluation"></span>
+          <button class="btn sm hidden" id="b-eval-all" type="button">Évaluer les dossiers à évaluer</button>
         </div>
         <div class="tablewrap"><table class="t">
           <thead><tr><th></th><th data-sort="rank">#</th><th data-sort="nom">Candidat</th><th>Contrat</th><th>Spécialité</th><th data-sort="global">Score global</th><th>Détail</th><th>Recommandation</th><th>Décision</th><th data-sort="date">Date</th></tr></thead>
@@ -2744,7 +2750,7 @@ function fallbackMsg(first, next){
 }
 function errText(e){
   switch (e?.code) {
-    case "not_configured": return "L’IA n’est pas configurée sur le serveur (clé API manquante).";
+    case "not_configured": return "L’analyse IA n’est pas disponible ici : utilisez « Évaluer ce dossier ».";
     case "offline": return "Connexion Internet perdue.";
     case "refusal": return "L’IA a refusé de traiter cette demande.";
     case "not_granted": return "L’accès à l’IA a été refusé pour cette page. Autorisez-le dans le menu Autorisations de l’artefact.";
@@ -3093,6 +3099,35 @@ async function writeEval(key, patch){
   await ref.set({ ...(ADM.evals[key] || {}), ...patch, createdAt: ADM.evals[key]?.createdAt || nowIso() });
 }
 
+/* ---- pre-evaluation by rules, WITHOUT AI (evaluation-regles.js): instant, free, computed in this page; the result
+   is stored « à valider » like any evaluation, with one piece of evidence per criterion (highlighted on the sheet) */
+const ORIG_REGLES = "Pré-évaluation automatique";
+function evalReglesOf(c){
+  const camp = campOf(c) || {}, parts = partsOf(camp, c.specialite);
+  const order = parts.flatMap(p => p.core || []);
+  const notions = (q) => { const i = order.indexOf(q); return Relances.notionsOf(i >= 0 ? camp.motsCles?.[i] : null, BANQUES.relances.questions?.[q] || null).mots; };
+  return EvaluationRegles.evaluer({ grille:gridOf(camp), parts:parts.map(p => ({ id:p.id, titre:p.titre, langue:p.langue })), transcript:c.transcript?.length ? c.transcript : (c.iv?.log || []),
+    cvTexte:c.cvTexte || "", questionnaire:c.questionnaire, logique:c.logique, integrite:c.integrite, specialite:SPECS[c.specialite]?.label || "",
+    offre:[camp.titre, camp.description, camp.exigences, camp.missions, camp.profil, camp.experienceRequise].filter(Boolean).join(" "), notions, seuils:T(camp) });
+}
+async function evalRegles(c){
+  await BANQUES_READY;
+  const camp = campOf(c) || {}, r = evalReglesOf(c), grille = gridOf(camp);
+  const E = { criteres:grille.map(g => { const x = r.criteres.find(y => y.id === g.id), p = r.preuves.find(y => y.critere === g.id); return { id:g.id, note:x.note, justification:x.justification, exemple:"", niveau:g.niveau || "souhaitable", preuve:{ citation:p.citation, source:p.source } }; }),
+    entretienScore:r.score, synthese:r.analyse, forts:r.forts, vigilance:r.vigilance, lacunes:r.lacunes, questions_manager:r.questions_manager, argumentaire:"", competences:[], langues:{ francais:"", anglais:"" },
+    recommandationIA:r.recommandation, origine:ORIG_REGLES, statutValidation:"a_valider", fiabilite:"Pré-évaluation calculée par des règles fixes, sans IA : à valider ou à corriger par un recruteur.", at:nowIso() };
+  const patch = { eval:E, uid:c.uid, campagneId:c.campagneId, erreur:null };
+  if (r.cv && !c.cv) patch.cv = { ...r.cv, score10:Math.round(r.cv.adequation) / 10, origine:ORIG_REGLES, at:nowIso() };
+  await writeEval(c.key, patch);
+}
+async function evalReglesTous(btn){
+  const todo = visibleCands().filter(c => evalState(c) === "todo" && c.key && !c.demo);
+  if (!todo.length) return;
+  btn.disabled = true; let n = 0;
+  for (const c of todo) { btn.textContent = `Évaluation… ${++n} / ${todo.length}`; try { await evalRegles(c); } catch {} }
+  btn.disabled = false; btn.textContent = "Évaluer les dossiers à évaluer";
+}
+
 /* AI work queue, run from the recruiter space: CV analysis as soon as a CV arrives, full evaluation once the journey is over.
    A short lease on the evaluation doc keeps two open recruiter tabs from doing the same work twice. */
 const TAB = Math.random().toString(36).slice(2);
@@ -3164,7 +3199,7 @@ async function manualEvalUnified(c){
       if (r.status === 409 && confirm("Une évaluation existe déjà pour ce dossier. La remplacer ?")) r = await send(true);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { msg.textContent = r.status === 409 ? "Évaluation existante conservée." : "Réponse refusée : " + (j.details || [j.error || r.status]).join(" ; "); save.disabled = false; return; }
-      msg.textContent = "Enregistré ✓ (statut « IA, à valider »)"; setTimeout(() => close.onclick(), 700);
+      msg.textContent = "Enregistré ✓ (statut « à valider »)"; setTimeout(() => close.onclick(), 700);
     } catch (e) { msg.textContent = "Réponse illisible : " + (e?.message || e) + " Vérifiez que vous avez collé tout le bloc JSON."; save.disabled = false; }
   };
   document.body.append(dlg); dlg.showModal();
@@ -3294,9 +3329,9 @@ function renderAdmin(){
     const hasDemo = ADM.camps.some(c => c.demo) || ADM.cands.some(c => c.demo);
     $("show-demo").closest("label").classList.toggle("hidden", !hasDemo);
     const warn = [];
-    if (ADM.clesLoaded && !ADM.cles) warn.push("La clé de correction du test de raisonnement (document « config/logique ») est absente : les tests sont enregistrés mais ne peuvent pas être notés.");
+    if (ADM.clesLoaded && !ADM.cles) warn.push("La correction du test de raisonnement est indisponible : les tests sont enregistrés mais pas encore notés. Prévenez l’administrateur de la plateforme.");
     if (!sample) warn.push("L’IA n’est pas accessible dans cette vue : l’analyse des CV et l’évaluation des entretiens sont en attente.");
-    else if (ADM.aiConfigured === false) warn.push("Entretiens en mode guidé (questions et relances préparées). Évaluez les dossiers terminés avec « Évaluer via claude.ai » sur chaque fiche, ou en lot avec Claude Code (voir docs/EVALUATION-SSH.md).");
+    else if (ADM.aiConfigured === false) warn.push("Les entretiens se déroulent avec des questions et des relances préparées. Pour un dossier terminé, cliquez sur « Évaluer » : la pré-évaluation est prête tout de suite, à valider ou à corriger.");
     if (ADM.pending.size) warn.push("Évaluation IA en cours pour " + ADM.pending.size + " dossier" + (ADM.pending.size > 1 ? "s" : "") + "… Gardez cet onglet ouvert.");
     $("adm-warn").textContent = warn.join(" "); $("adm-warn").classList.toggle("hidden", !warn.length);
     fillCampSelect($("ov-camp"), true); fillCampSelect($("f-camp"), true); fillCampSelect($("i-camp"), false);
@@ -3386,7 +3421,8 @@ const STATUT_FR = { invite:"Invité", ouvert:"Lien ouvert", candidature:"Candida
 function renderTable(){
   const tb = $("tbody"); tb.innerHTML = ""; const L = rows();
   const all = visibleCands(), todo = all.filter(c => evalState(c) === "todo").length, av = all.filter(c => evalState(c) === "avalider").length;
-  $("eval-count").textContent = `${todo} dossier${todo > 1 ? "s" : ""} à évaluer` + (av ? ` · ${av} IA à valider` : "");
+  $("eval-count").textContent = `${todo} dossier${todo > 1 ? "s" : ""} à évaluer` + (av ? ` · ${av} à valider` : "");
+  const be = $("b-eval-all"); be.classList.toggle("hidden", !todo || !window.EvaluationRegles); if (!be.onclick) be.onclick = () => evalReglesTous(be);
   L.forEach(x => {
     const c = x.c, tr = el("tr");
     const tdS = el("td"); const cb = el("input"); cb.type = "checkbox"; cb.disabled = !x.g.complete; cb.checked = ADM.sel.has(c.id); cb.setAttribute("aria-label","Comparer"); cb.onclick = (e) => { e.stopPropagation(); cb.checked ? ADM.sel.add(c.id) : ADM.sel.delete(c.id); updCompare(); }; tdS.append(cb);
@@ -3646,15 +3682,30 @@ function renderSheet(id, silent){
       box.append(rs);
     }).catch(() => { box.textContent = ""; });
   }
+  // instant pre-evaluation by rules (no AI), in this page
+  if (c.key && !c.demo && c.statut === "termine" && window.EvaluationRegles) {
+    const validated = c.eval && c.eval.statutValidation !== "a_valider";
+    const ev = el("button","btn sm", !c.eval ? "Évaluer ce dossier" : "Recalculer la pré-évaluation"); ev.id = "b-eval-regles";
+    ev.onclick = async () => {
+      if (validated && !confirm("Ce dossier a déjà une évaluation validée. La remplacer par une nouvelle pré-évaluation, à valider de nouveau ?")) return;
+      ev.disabled = true; ev.textContent = "Évaluation…";
+      try { await reloadDossier(c); await evalRegles(ADM.cands.find(x => x.key === c.key) || c); } catch { ev.disabled = false; ev.textContent = "Échec, réessayer"; }
+    };
+    act.append(ev);
+  }
   if (c.key && !c.demo && (c.statut === "termine" || c.cvTexte)) {
     const busy = ADM.pending.has(c.key);
-    const rg = el("button","btn ghost sm", busy ? "Analyse en cours… (≈1 min)" : c.statut === "termine" ? (c.eval ? "Regénérer l’évaluation" : "Générer l’évaluation") : (c.cv ? "Réanalyser le CV" : "Analyser le CV"));
-    rg.disabled = busy || !sample;
-    rg.onclick = async () => { rg.disabled = true; rg.textContent = "Analyse en cours… (≈1 min)"; try { await reloadDossier(c); const fresh = ADM.cands.find(x => x.key === c.key) || c; const ok = await evalDossier(fresh, true); if (!ok) { rg.textContent = "Déjà en cours dans un autre onglet"; } } catch (e) { rg.disabled = false; rg.textContent = errText(e) + " Réessayer"; } };
-    act.append(rg);
-    const mn = el("button","btn ghost sm","Évaluer via claude.ai (gratuit)"); mn.disabled = busy;
-    mn.title = "Sans clé API : copiez la consigne dans votre abonnement Claude, puis collez la réponse ici.";
-    mn.onclick = () => manualEval(c); act.append(mn);
+    // built-in AI: only when an AI key is configured on the server (never the case here: the button stays hidden)
+    if (ADM.aiConfigured === true) {
+      const rg = el("button","btn ghost sm", busy ? "Analyse en cours… (≈1 min)" : c.statut === "termine" ? (c.eval ? "Regénérer l’évaluation" : "Générer l’évaluation") : (c.cv ? "Réanalyser le CV" : "Analyser le CV"));
+      rg.disabled = busy || !sample;
+      rg.onclick = async () => { rg.disabled = true; rg.textContent = "Analyse en cours… (≈1 min)"; try { await reloadDossier(c); const fresh = ADM.cands.find(x => x.key === c.key) || c; const ok = await evalDossier(fresh, true); if (!ok) { rg.textContent = "Déjà en cours dans un autre onglet"; } } catch (e) { rg.disabled = false; rg.textContent = errText(e) + " Réessayer"; } };
+      act.append(rg);
+    }
+    // AI analysis by copy-paste into claude.ai: kept for the administrator, out of the way
+    const adv = el("details","adv-ia"); adv.append(el("summary","small muted","Analyse IA (administrateur)"));
+    const mn = el("button","btn ghost sm","Évaluer via claude.ai"); mn.disabled = busy;
+    mn.onclick = () => manualEval(c); adv.append(mn); act.append(adv);
   }
   if (c.evalErreur && !ADM.pending.has(c.key)) act.append(el("span","small muted","Dernière tentative d’évaluation échouée le " + fmtDate(c.evalErreur.at) + " (" + errText(c.evalErreur) + ")"));
   if (c.key && c.statut !== "termine") { const rl = el("button","btn ghost sm","Actualiser le dossier"); rl.onclick = () => reloadDossier(c); act.append(rl); }
@@ -3670,11 +3721,12 @@ function renderSheet(id, silent){
 }
 /* ---- where the evaluation comes from, and the recruiter's validation of an AI evaluation (« IA, à valider ») */
 const EVAL_RECO = { rec:"Entretien manager recommandé", rev:"À examiner selon les besoins", np:"Non prioritaire" };
+// where an evaluation comes from, in plain words for the recruiter
+const origineFr = (E) => E.origine === ORIG_REGLES ? "pré-évaluation automatique (sans IA)" : /Claude Code|claude\.ai/.test(E.origine || "") || E.manuel ? "analyse IA (administrateur)" : "IA intégrée";
+const statutFr = (E) => E.statutValidation === "a_valider" ? "à valider" : E.statutValidation === "corrigee" ? "corrigée par le recruteur" : E.statutValidation === "validee" ? "validée par le recruteur" : "enregistrée";
 function evalStatusCard(c, camp){
   const E = c.eval, k = card("Évaluation de l’entretien"); k.id = "eval-status"; k.style.marginBottom = "16px";
-  const orig = E.origine || (E.manuel ? "claude.ai (manuel)" : "IA intégrée");
-  const st = E.statutValidation === "a_valider" ? "IA, à valider" : E.statutValidation === "corrigee" ? "corrigée par le recruteur" : E.statutValidation === "validee" ? "validée par le recruteur" : "enregistrée";
-  k.append(el("p",null,`Origine : ${orig} · statut : ${st}${E.valideeAt ? " (" + fmtDate(E.valideeAt) + ")" : ""}${E.recommandationIA ? " · proposition de l’IA : " + (EVAL_RECO[E.recommandationIA] || E.recommandationIA) : ""}.`));
+  k.append(el("p",null,`Origine : ${origineFr(E)} · statut : ${statutFr(E)}${E.valideeAt ? " (" + fmtDate(E.valideeAt) + ")" : ""}${E.recommandationIA ? " · recommandation proposée : " + (EVAL_RECO[E.recommandationIA] || E.recommandationIA) : ""}.`));
   if (E.statutValidation !== "a_valider") return k;
   k.append(el("p","small muted","Relisez les notes, les justifications et l’analyse ci-dessous, puis validez-les ou corrigez-les. Les signaux d’intégrité restent des indices."));
   const act = el("div"); act.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
@@ -3910,7 +3962,7 @@ function printReport(c){
   sc.append(tb);
   if (E) {
     const cr = sec("Critères d’entretien (sur 5)");
-    cr.append(el("p","muted","Origine de l’évaluation : " + (E.origine || (E.manuel ? "claude.ai (manuel)" : "IA intégrée")) + " · statut : " + (E.statutValidation === "a_valider" ? "IA, à valider" : E.statutValidation === "corrigee" ? "corrigée par le recruteur" : E.statutValidation === "validee" ? "validée par le recruteur" : "enregistrée")));
+    cr.append(el("p","muted","Origine de l’évaluation : " + origineFr(E) + " · statut : " + statutFr(E)));
     const t2 = el("table"); const h2 = el("tr"); ["Critère","Note","Justification et extrait"].forEach(h => h2.append(el("th",null,h))); t2.append(h2);
     E.criteres.forEach(x => { const gd = gridOf(camp).find(gg => gg.id === x.id); const tr = el("tr"); tr.append(el("td",null,gd?.label || x.id), el("td",null,String(x.note)), el("td",null, x.justification + (x.exemple ? " « " + x.exemple + " »" : ""))); t2.append(tr); });
     cr.append(t2);
@@ -4022,7 +4074,7 @@ SYS_SECTIONS.unshift(async (box) => {
   const et = card("État du système"); et.id = "sys-etat";
   const kv = el("dl","kv");
   [["Version", s.version], ["Démarré le", fmtDate(s.startedAt)], ["Fuseau des quotas", s.timezone], ["Erreurs (24 h)", String(s.errors24h)], ["E-mails en erreur (24 h)", String(s.mailErrors24h)],
-   ["Dernière sauvegarde", s.backups.enabled ? (s.backups.last ? fmtDate(s.backups.last.at) + " · " + mb(s.backups.last.bytes) : "aucune pour le moment") : "sauvegarde quotidienne désactivée (BACKUP_DIR absent)"]]
+   ["Dernière sauvegarde", s.backups.enabled ? (s.backups.last ? fmtDate(s.backups.last.at) + " · " + mb(s.backups.last.bytes) : "aucune pour le moment") : "sauvegarde quotidienne non activée (à faire par l’administrateur)"]]
     .forEach(([k, v]) => kv.append(el("dt",null,k), el("dd",null,v)));
   et.append(kv);
   if (s.recentErrors.length) et.append(el("p","small muted","Dernières erreurs : " + s.recentErrors.map(e => fmtDate(e.t) + " " + e.event).join(" · ")));
@@ -4067,13 +4119,15 @@ const JOURNAL_OUTILS = { submit_evaluation:"Évaluation enregistrée", move_stag
 SYS_SECTIONS.push(async (box) => {
   const c = card("Journal des actions sensibles"); c.id = "sys-journal";
   const j = await adminApi("/api/admin/journal");
-  c.append(el("p","small muted","Écritures faites avec Claude Code (outils MCP) et ouvertures d’une photo d’identité avant la validation du score. Les candidats y sont désignés par leur identifiant opaque (d_…). Les 100 dernières entrées :"));
+  c.append(el("p","small muted","Évaluations, changements d’étape et modifications de campagne faits par l’administrateur, et photos d’identité ouvertes avant la validation du score. Les candidats y sont désignés par un code (d_…) plutôt que par leur nom. Les 100 dernières entrées :"));
   if (!j.entries?.length) c.append(el("p","muted","Aucune entrée pour l’instant."));
   else {
     const w = el("div","tablewrap"); w.style.maxHeight = "360px"; w.style.overflow = "auto";
     const t = el("table","t compact"), hd = el("tr"); ["Date","Par","Action","Cible","Résumé"].forEach(h => hd.append(el("th",null,h)));
     const th = el("thead"); th.append(hd); const tb = el("tbody");
-    j.entries.forEach(e => { const tr = el("tr"); tr.style.cursor = "default"; [fmtDate(e.at) + " " + e.at.slice(11, 16), e.par, JOURNAL_OUTILS[e.outil] || e.outil, e.cible, e.resume].forEach(v => tr.append(el("td",null,v))); tb.append(tr); });
+    const parFr = (p) => /^Claude Code/.test(p) ? "Administrateur (analyse IA)" : p === "recruteur" ? "Recruteur" : p;
+    const resFr = (r) => String(r).replace(/évaluation « IA, à valider »/, "évaluation à valider").replace(/^évaluation claude\.ai « IA, à valider »/, "évaluation à valider").replace(/\brec\b/, "recommandé").replace(/\brev\b/, "à examiner").replace(/\bnp\b/, "non prioritaire");
+    j.entries.forEach(e => { const tr = el("tr"); tr.style.cursor = "default"; [fmtDate(e.at) + " " + e.at.slice(11, 16), parFr(e.par), JOURNAL_OUTILS[e.outil] || e.outil, e.cible, resFr(e.resume)].forEach(v => tr.append(el("td",null,v))); tb.append(tr); });
     t.append(th, tb); w.append(t); c.append(w);
   }
   const a = el("a","btn ghost sm","Exporter tout le journal (CSV)"); a.href = "/api/admin/journal?format=csv"; a.download = "journal-ecritures.csv"; a.style.marginTop = "12px"; c.append(a);
@@ -4089,7 +4143,7 @@ SYS_SECTIONS.push(async (box) => {
     ? `Bibliothèque « ${AVATAR_PROVIDERS[m.provider === "heygen-clips" ? "heygen-clips" : "static-clips"].label} » : ${m.clips.length} clips${m.loop ? " et une boucle d’écoute" : ""}, ${mb(m.totalBytes || 0)} sur ${mb((m.maxBytes || 30 * 1048576))}. ${missing.length} texte${missing.length > 1 ? "s" : ""} sans clip (lu${missing.length > 1 ? "s" : ""} par la voix du navigateur).`
     : `Aucune vidéo installée : Lina affiche ses questions et les lit avec la voix du navigateur. ${script.length} textes sont à filmer.`));
   if (m?.clips?.length) c.append(gauge("Stockage des vidéos", Math.round((m.totalBytes || 0) / 1048576 * 10) / 10, Math.round((m.maxBytes || 30 * 1048576) / 1048576)));
-  c.append(el("p","small muted","Vidéos d’une personne réelle ayant signé son accord écrit. Aucun prénom n’est prononcé ; les relances sont génériques. Pour ajouter ou remplacer des vidéos : téléchargez la liste des textes, filmez-les, puis lancez scripts/clips-build.cjs (voir docs/EXPLOITATION.md)."));
+  c.append(el("p","small muted","Vidéos d’une personne réelle ayant signé son accord écrit. Aucun prénom n’est prononcé ; les relances sont génériques. Pour ajouter ou remplacer des vidéos : téléchargez la liste des textes, faites-les filmer, puis transmettez les vidéos à l’administrateur, qui les ajoute à la plateforme."));
   // portrait: a real photo of the consenting person, shown at once instead of the drawn avatar
   const pc = el("div"); pc.id = "sys-portrait"; pc.style.cssText = "display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:12px 0";
   const cfg = await fetch("/api/config/public").then(r => r.json()).catch(() => ({}));

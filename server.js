@@ -717,6 +717,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && p === "/claude-shim.js") return serveFile(res, SHIM_FILE, "text/javascript; charset=utf-8");
     if (req.method === "GET" && p === "/relances.js") return serveFile(res, path.join(HERE, "relances.js"), "text/javascript; charset=utf-8");
     if (req.method === "GET" && p === "/anonymise.js") return serveFile(res, path.join(HERE, "anonymise.js"), "text/javascript; charset=utf-8");
+    if (req.method === "GET" && p === "/evaluation-regles.js") return serveFile(res, path.join(HERE, "evaluation-regles.js"), "text/javascript; charset=utf-8");
     /* v3 lot D: question banks (versioned in banques/). The reasoning test is served WITHOUT its answer keys. */
     if (req.method === "GET" && p === "/api/banques/logique") return json(res, 200, { items: logicBank().map(({ r, ...it }) => it) });
     if (req.method === "GET" && p === "/api/banques/relances") { try { return json(res, 200, JSON.parse(fs.readFileSync(path.join(HERE, "banques", "relances.json"), "utf8"))); } catch { return json(res, 200, { textes: {}, questions: {} }); } }

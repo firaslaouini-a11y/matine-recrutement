@@ -69,7 +69,7 @@ const run = (script, args, input) => spawnSync(process.execPath, [path.join(APP_
     await A.goto(BASE + "#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
     await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
     await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden"));
-    ok("banner: guided interviews, evaluation via claude.ai or Claude Code, no API key mentioned", await waitFor(A, () => /mode guidé/.test(document.getElementById("adm-warn").textContent) && /Claude Code/.test(document.getElementById("adm-warn").textContent) && !/ANTHROPIC/.test(document.getElementById("adm-warn").textContent)));
+    ok("banner: plain words for HR (« Évaluer »), nothing technical", await waitFor(A, () => { const t = document.getElementById("adm-warn").textContent; return /relances préparées/.test(t) && /« Évaluer »/.test(t) && !/ANTHROPIC|Claude Code|MCP|SSH|docs\//.test(t); }));
     await A.click('.side a[data-tab="cands"]');
     ok("dashboard: « 1 dossier à évaluer »", await waitFor(A, () => /^1 dossier à évaluer/.test(document.getElementById("eval-count").textContent)), await A.$eval("#eval-count", e => e.textContent));
     let busy = true, maxMs = 0;
@@ -77,7 +77,7 @@ const run = (script, args, input) => spawnSync(process.execPath, [path.join(APP_
     r = run("eval-import.js", [d.id], JSON.stringify(valid)); busy = false; await pinger;
     ok("import: stored (exit 0)", r.status === 0 && /ENREGISTRÉ/.test(r.stdout), r.stderr);
     ok("import: the running server kept answering (< 500 ms)", maxMs < 500, maxMs);
-    ok("dashboard: shows it without reloading (« IA, à valider »)", await waitFor(A, () => /0 dossier à évaluer · 1 IA à valider/.test(document.getElementById("eval-count").textContent), 10000), await A.$eval("#eval-count", e => e.textContent));
+    ok("dashboard: shows it without reloading (« à valider »)", await waitFor(A, () => /0 dossier à évaluer · 1 à valider/.test(document.getElementById("eval-count").textContent), 10000), await A.$eval("#eval-count", e => e.textContent));
     await A.select("#f-eval", "avalider"); await sleep(300);
     ok("filter « IA, à valider »", await A.evaluate(() => document.querySelectorAll("#tbody tr").length === 1 && /Yasmine/.test(document.getElementById("tbody").textContent)));
     const stored = await A.evaluate(async (k) => (await (await claude.use("db")).doc("evaluations/" + k).get()).data(), U1 + "__campH");
@@ -88,7 +88,7 @@ const run = (script, args, input) => spawnSync(process.execPath, [path.join(APP_
     ok("import: overwrite with --force", r.status === 0, r.stderr);
     /* ---------- sheet: origin and validation */
     await A.evaluate((k) => __mc.openSheet(k), U1 + "__campH");
-    ok("sheet: origin and status shown", await waitFor(A, () => /Origine : Claude Code \(SSH\) · statut : IA, à valider/.test(document.getElementById("eval-status")?.textContent || ""), 8000));
+    ok("sheet: origin and status shown", await waitFor(A, () => /Origine : analyse IA \(administrateur\) · statut : à valider/.test(document.getElementById("eval-status")?.textContent || ""), 8000));
     await A.evaluate(() => document.getElementById("eval-corriger").click());
     await A.evaluate(() => { const s = document.querySelector("#eval-status select"); s.value = "1"; });
     await A.evaluate(() => document.getElementById("eval-save").click());
