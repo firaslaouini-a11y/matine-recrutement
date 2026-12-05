@@ -75,6 +75,18 @@ if (action === "stats") {
     erreurs24h: errors, emailsEnErreur24h: mail, retention: { aAnonymiserMaintenant: r.due.length, dans30Jours: r.soon.length } });
 } else if (action === "oral-diag") {
   const since = Date.now() - Math.max(1, Number(arg("days", 7))) * 864e5, rows = [];
+  // mandatory oral interview: starts that could not happen (no on-device dictation, microphone refused…), by cause
+  // and browser; the candidate was told how to fix it and could retry (never a signal, never a penalty)
+  const bloc = { tentatives: 0, candidats: 0, parCause: {}, parNavigateur: {} };
+  for (const x of applications()) {
+    const b = x.d.oralBlocages;
+    if (b?.n && Date.parse(b.derniere?.at || 0) >= since) {
+      bloc.tentatives += b.n; bloc.candidats++;
+      for (const [k, v] of Object.entries(b.parCause || {})) bloc.parCause[k] = (bloc.parCause[k] || 0) + v;
+      const nv = String(b.derniere?.navigateur || "autre").replace(/ \d+$/, ""); bloc.parNavigateur[nv] = (bloc.parNavigateur[nv] || 0) + 1;
+      bloc.debloques = (bloc.debloques || 0) + (x.d.entretienMode?.effectif === "oral" ? 1 : 0);
+    }
+  }
   for (const x of applications()) {
     if (!x.d.entretienMode || Date.parse(x.d.entretienMode.at || 0) < since) continue;
     const log = (x.d.transcript?.length ? x.d.transcript : x.d.iv?.log || []).filter(m => m.who === "cand");
@@ -83,7 +95,7 @@ if (action === "stats") {
       reponses: log.length, dictees: dict.length, tapees: log.filter(m => m.typed).length, motsMoyens: log.length ? Math.round(log.reduce((a, m) => a + (m.words || 0), 0) / log.length) : 0,
       reponsesTresCourtes: dict.filter(m => (m.words || 0) < 8).length, redemarragesMoteur: stt.reduce((a, m) => a + (m.stt.restarts || 0), 0), erreursMoteur: [...new Set(stt.map(m => m.stt.err).filter(Boolean))], tentativesSansParole: x.d.integrite?.silences ?? null, statut: x.d.statut });
   }
-  out({ depuis: new Date(since).toISOString().slice(0, 10), entretiens: rows.sort((a, b) => b.le.localeCompare(a.le)) });
+  out({ depuis: new Date(since).toISOString().slice(0, 10), demarragesBloques: { ...bloc, debloques: bloc.debloques || 0 }, entretiens: rows.sort((a, b) => b.le.localeCompare(a.le)) });
 } else if (action === "retention") {
   const r = retentionScan(db, { months: setting("retention_months", 12), monthsPool: setting("retention_months_vivier", 24), now: Date.now() });
   const map = (l) => l.map(x => ({ id: opaqueId(x.key, SECRET), campagne: x.campagne, le: x.dueAt.slice(0, 10), vivier: x.vivier }));

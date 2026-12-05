@@ -55,6 +55,17 @@ export const MIGRATIONS = [
       `);
     },
   },
+  {
+    id: "004-journal-ecritures",
+    // v3: one journal for sensitive actions — writes made through the MCP tools (lot B) and each opening of a hidden
+    // identity photo (lot A2): when, who, which tool or action, which target (opaque id), a short summary (no content)
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS journal_ecritures (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, par TEXT NOT NULL, outil TEXT NOT NULL, cible TEXT NOT NULL, resume TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS journal_ecritures_at ON journal_ecritures(at);
+      `);
+    },
+  },
 ];
 
 export function migrate(db, { log = () => {}, list = MIGRATIONS } = {}) {

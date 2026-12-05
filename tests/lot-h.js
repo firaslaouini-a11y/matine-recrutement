@@ -49,7 +49,7 @@ const run = (script, args, input) => spawnSync(process.execPath, [path.join(APP_
     const out = JSON.parse(ex.stdout || "{}"), d = out.dossiers?.[0], txt = ex.stdout;
     ok("export: only finished applications not yet evaluated (1 of 3)", out.dossiers?.length === 1, out.dossiers?.length);
     ok("export: no first name, last name, e-mail, phone, CV file name, photo, link", !/Yasmine|Ben Salah|Salah|bensalah|@example|22 333 444|333 444|CV_Yasmine|photoid123|linkedin/i.test(txt), txt.match(/Yasmine|Salah|@example|333 444|CV_|photoid|linkedin/i)?.[0]);
-    ok("export: masks are shown in place", /\[nom masqué\]/.test(txt) && /\[e-mail masqué\]/.test(txt) && /\[téléphone masqué\]/.test(txt));
+    ok("export: masks are shown in place", /\[NOM\]/.test(txt) && /\[EMAIL\]/.test(txt) && /\[TEL\]/.test(txt));
     ok("export: no internal key (uid / dossier path)", !txt.includes(U1) && !txt.includes("dossiers/"));
     ok("export: opaque id, grid, transcript, test score, integrity", /^d_[a-f0-9]{20}$/.test(d?.id) && d.grille.length === 9 && d.transcription.length === 2 && d.test?.total === 2 && d.integrite?.collages === 1, JSON.stringify(d || {}).slice(0, 300));
     const before = fs.readFileSync(path.join(DATA, "recrutement.sqlite")).length;

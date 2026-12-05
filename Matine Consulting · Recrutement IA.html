@@ -14,6 +14,8 @@
 <script src="claude-shim.js"></script>
 <!-- follow-up rules of the guided interview (no AI), shared with the unit tests -->
 <script src="relances.js"></script>
+<!-- masking of personal details before a text leaves the platform (copy-paste to claude.ai), shared with the server -->
+<script src="anonymise.js"></script>
 <style>
 :root{
   --m-primary:#970048; --m-dark:#640032; --m-mid:#8C2850; --m-rose:#B28492; --m-grey:#D9D9D9; --m-yellow:#FFC000;
@@ -373,6 +375,8 @@ details summary{cursor:pointer;font-weight:600}
 .photos figure{margin:0}
 .photos img{width:180px;aspect-ratio:4/3;object-fit:cover;border-radius:12px;display:block;background:var(--sunk)}
 .photos figcaption{font-size:12px;color:var(--muted);margin-top:4px}
+.photo-masquee{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 16px;border-radius:var(--r-sm);background:var(--sunk);margin-bottom:10px}
+.photo-masquee p{margin:0;flex:1;min-width:200px}
 .slots{display:grid;gap:10px}
 .slots button{appearance:none;text-align:left;font:500 16px var(--font);padding:14px 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 .slots button:hover{border-color:var(--m-primary)}
@@ -1078,7 +1082,7 @@ const ltTotalMin = () => Math.ceil(cfg("nbQuestionsTest") * ltSec() / 60);
 // automated tests only (the test browser sets window.__MC_TEST before the page loads): read access to the journey state
 if (window.__MC_TEST) window.__mc = { get J(){ return J; }, get IV(){ return IV; }, get LT(){ return LT; }, get UID(){ return UID; }, LOGIC,
   pickItems:() => pickItems(), cfg:(k, c) => cfg(k, c), ivLeft:() => ivLeft(), get ADM(){ return ADM; },
-  evalPrompt:(c, camp, anon) => evalPrompt(c, camp, anon), cvPrompt:(c, camp) => cvPrompt(c, camp), modeleOf:(c) => modeleOf(c),
+  evalPrompt:(c, camp, anon) => evalPrompt(c, camp, anon), cvPrompt:(c, camp, anon) => cvPrompt(c, camp, anon), modeleOf:(c) => modeleOf(c),
   avatarScript:() => avatarScript(), clipKey:(t) => clipKey(t), get CLIPS(){ return CLIPS; }, openSheet:(id) => openSheet(id) };
 
 const QUEST = [
@@ -1917,7 +1921,9 @@ async function analyzeCV(C, camp){
   if (!sample) throw { code:"unavailable" };
   return parseCV(await sample.json(cvPrompt(C, camp || {}), { modelTier:"default", cache:false }));
 }
-function cvPrompt(C, camp){
+// personal details masked in free text when a prompt leaves the platform (copy-paste to claude.ai): anonymise.js
+const anonText = (t, C) => window.Anonymise ? Anonymise.redact(t, { prenom:C?.prenom, nom:C?.nom }) : "[texte retiré : module d’anonymisation absent]";
+function cvPrompt(C, camp, anon){
   const T_ = TYPE(camp);
   return `Tu analyses un CV pour un ${T_.offre} chez Matine Consulting (conseil en stratégie et management, Moyen-Orient et Afrique).
 Offre : ${camp.titre} (${T_.label})
@@ -1935,7 +1941,7 @@ ${T_.embauche
 
 CV :
 <<<
-${(C.cvTexte || "").slice(0, 12000)}
+${(anon ? anonText(C.cvTexte || "", C) : (C.cvTexte || "")).slice(0, 12000)}
 >>>
 
 Réponds UNIQUEMENT avec ce JSON :
@@ -2419,6 +2425,11 @@ $("b-iv").addEventListener("click", async () => {
     // mandatory oral interview: it does not start in writing; the candidate is told what to fix, then retries
     $("b-iv").disabled = false;
     const why = mode.slice(7), env = $("iv-env");
+    // diagnostics only (oral_diagnostics, Système): how often and why the start was blocked; never a signal nor a penalty
+    const nav = /iPhone|iPad|iPod/.test(navigator.userAgent) ? "iOS" : /Firefox\//.test(navigator.userAgent) ? "Firefox" : (navigator.userAgent.match(/(Edg|Chrome)\/(\d+)/) || []).slice(1).join(" ") || (/Safari\//.test(navigator.userAgent) ? "Safari" : "autre");
+    const b0 = J.C?.oralBlocages || {}; const bl = { n:(b0.n || 0) + 1, parCause:{ ...(b0.parCause || {}), [why]:((b0.parCause || {})[why] || 0) + 1 }, derniere:{ raison:why, navigateur:nav, at:nowIso() } };
+    if (J.C) J.C.oralBlocages = bl;
+    saveC({ oralBlocages:bl }).catch?.(() => {});
     env.textContent = "L’entretien se fait obligatoirement à l’oral et ne peut pas démarrer pour l’instant, car " + (MODE_RAISON[why] || why) + ". " +
       (why === "micro_refuse" ? "Autorisez le micro pour ce site (icône à gauche de l’adresse, dans la barre du navigateur), puis cliquez de nouveau sur « Démarrer l’entretien »." :
        why === "dictee_indisponible" ? STT_AIDE + " Puis rouvrez cette page et cliquez de nouveau sur « Démarrer l’entretien »." : "Réessayez dans un instant.");
@@ -2962,7 +2973,7 @@ Exigences : ${camp.exigences || camp.description || "Profil analytique, françai
 Candidat : ${anon ? "(anonymisé)" : (C.prenom || "") + " " + (C.nom || "") + " · "}${(anon ? [NIVEAUX[C.niveau], C.experience ? C.experience + " d’expérience" : "", SPECS[C.specialite]?.label] : [profilOf(C)]).filter(Boolean).join(" · ")}${C.preavis ? " · préavis : " + C.preavis : ""}
 ${T_.embauche ? "Recrutement d’un professionnel : l’expérience professionnelle démontrée (responsabilités, résultats, progression) compte davantage que le cursus. Ne juge pas le candidat sur son diplôme seul." : pfeBrief(C.sujets)}
 
-Analyse du CV déjà faite : adéquation ${C.cv?.adequation ?? "?"}/100, formation et expérience ${C.cv?.formation_experience ?? "?"}/100. Résumé : ${C.cv?.resume || "—"} Écarts : ${(C.cv?.ecarts || []).join(" ; ") || "—"}
+Analyse du CV déjà faite : adéquation ${C.cv?.adequation ?? "?"}/100, formation et expérience ${C.cv?.formation_experience ?? "?"}/100. Résumé : ${(anon ? anonText(C.cv?.resume || "—", C) : C.cv?.resume) || "—"} Écarts : ${(anon ? anonText((C.cv?.ecarts || []).join(" ; "), C) : (C.cv?.ecarts || []).join(" ; ")) || "—"}
 Questionnaire de présélection : ${C.questionnaire ? C.questionnaire.score + "/100 — " + C.questionnaire.detail.map(d => d.q + " " + d.r).join(" ; ") : "—"}
 Test de raisonnement : ${lt}
 ${C.integrite?.modeEntretien === "ecrit"
@@ -2982,9 +2993,14 @@ Règles strictes :
 - Lacunes = exigences du poste non démontrées (CV, test ou entretien).
 - Écris en français.
 
-Transcription :
+${anon && C.cvTexte ? `Texte du CV (données personnelles remplacées par des marqueurs [NOM], [EMAIL]…) :
 <<<
-${transcriptOf(C.transcript).slice(0, 70000)}
+${anonText(C.cvTexte, C).slice(0, 12000)}
+>>>
+
+` : ""}Transcription :
+<<<
+${(anon ? anonText(transcriptOf(C.transcript), C) : transcriptOf(C.transcript)).slice(0, 70000)}
 >>>
 
 Réponds UNIQUEMENT avec ce JSON :
@@ -3119,8 +3135,8 @@ async function manualEval(c){
   const render = () => {
     const s = steps[i];
     h.textContent = (steps.length > 1 ? "Étape " + (i + 1) + "/" + steps.length + " · " : "") + (s === "cv" ? "Analyse du CV" : "Évaluation de l’entretien");
-    help.textContent = "1. Copiez la consigne. 2. Collez-la dans une nouvelle conversation claude.ai (compte Matine). 3. Copiez la réponse de Claude et collez-la ci-dessous." + (s === "eval" ? " Le nom et l’école du candidat sont retirés de la consigne." : "");
-    pr.value = s === "cv" ? cvPrompt(c, camp) : evalPrompt({ ...c, cv }, camp, true);
+    help.textContent = "1. Copiez la consigne. 2. Collez-la dans une nouvelle conversation claude.ai (compte Matine). 3. Copiez la réponse de Claude et collez-la ci-dessous. Les données personnelles (nom, e-mail, téléphone, adresse, date de naissance, âge, nationalité, situation familiale, liens, numéros d’identité) sont remplacées par des marqueurs comme [NOM] ou [EMAIL].";
+    pr.value = s === "cv" ? cvPrompt(c, camp, true) : evalPrompt({ ...c, cv }, camp, true);
     an.value = ""; msg.textContent = "";
   };
   cp.onclick = async () => { try { await navigator.clipboard.writeText(pr.value); cp.textContent = "Copié ✓"; } catch { pr.select(); document.execCommand("copy"); cp.textContent = "Copié ✓"; } setTimeout(() => cp.textContent = "Copier la consigne", 1800); };
@@ -3692,7 +3708,20 @@ function idCard(c){
   else if (!ph.length) k.append(el("p",null, c.identite?.cameraIndisponible ? "Caméra inaccessible pendant le parcours : vérifiez sa pièce d’identité lors de l’entretien manager." : "Aucune photo pour l’instant."));
   else {
     const g = el("div","photos");
-    ph.forEach(p => { const f = el("figure"); const i = el("img"); i.src = "/_blob/" + p.id; i.alt = "Photo prise au début " + (p.etape === "test" ? "du test" : "de l’entretien"); i.loading = "lazy"; f.append(i, el("figcaption",null,(p.etape === "test" ? "Début du test" : "Début de l’entretien") + " · " + fmtDate(p.at))); g.append(f); });
+    const showPhotos = () => { g.textContent = ""; ph.forEach(p => { const f = el("figure"); const i = el("img"); i.src = "/_blob/" + p.id + "?t=" + Date.now(); i.alt = "Photo prise au début " + (p.etape === "test" ? "du test" : "de l’entretien"); i.loading = "lazy"; f.append(i, el("figcaption",null,(p.etape === "test" ? "Début du test" : "Début de l’entretien") + " · " + fmtDate(p.at))); g.append(f); }); };
+    // blind review (v3): hidden until the score is validated; opening it earlier is journaled (who, when)
+    if (c.eval && c.eval.statutValidation !== "a_valider") showPhotos();
+    else {
+      const m = el("div","photo-masquee"); m.append(el("p","small",`${ph.length} photo${ph.length > 1 ? "s" : ""} masquée${ph.length > 1 ? "s" : ""} jusqu’à la validation du score, pour une évaluation à l’aveugle.`));
+      const b = el("button","btn ghost sm","Afficher la photo"); b.id = "b-photo-reveal";
+      b.onclick = async () => {
+        if (!confirm("Afficher la photo avant la validation du score ? Cette ouverture est enregistrée dans le journal (qui, quand).")) return;
+        b.disabled = true;
+        try { const r = await fetch("/api/admin/photo/reveal", { method:"POST", headers:{ "content-type":"application/json", "x-mc":"1" }, body:JSON.stringify({ key:c.key }) }); if (!r.ok) throw 0; m.remove(); showPhotos(); }
+        catch { b.disabled = false; alert("Ouverture impossible. Réessayez."); }
+      };
+      m.append(b); k.append(m);
+    }
     k.append(g);
   }
   k.append(el("p","small muted","À comparer vous-même avec la personne et sa pièce d’identité lors de l’entretien manager. Aucune reconnaissance faciale automatique."));

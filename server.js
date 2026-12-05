@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { scoreCandidate, RECO, DECISIONS } from "./scoring.js";
 import { migrate } from "./migrations.js";
+import { opaqueId } from "./evaluation.js";
 import { makeLogger, dirSize, backupNow, listBackups, retentionScan, anonymiseApplication, deleteCandidate } from "./ops.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -622,7 +623,22 @@ function realImageType(b) {
   if (b.length > 12 && b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
   return null;
 }
-function sendBlob(req, res, a) { return sendRange(req, res, path.join(UPLOADS, a.id), a.type, "private, max-age=3600"); }
+/* Blind review of identity photos (v3, lot A2): for the recruiter, a candidate's identity photo stays hidden until the
+   score of that application is validated (or corrected) by a recruiter. Before that, it opens only through an explicit
+   « Afficher la photo », journaled (who, when, which application by its opaque id), valid one hour for that application. */
+const photoReveals = new Map(); // "uid__camp" -> expiry (ms)
+function identityPhotoOf(a) {
+  if (!/^image\//.test(a.type)) return null;
+  const rows = db.prepare("SELECT path, data FROM docs WHERE parent LIKE ? AND path LIKE ?").all(`dossiers/${a.owner}/c`, `dossiers/${a.owner}/c/%`);
+  for (const r of rows) { const d = JSON.parse(r.data); if ((d.identite?.photos || []).some(x => x.id === a.id)) return { uid: a.owner, camp: r.path.split("/")[3] }; }
+  return null;
+}
+function scoreValidated(uid, camp) {
+  const r = q.get.get(`evaluations/${uid}__${camp}`); if (!r) return false;
+  const e = JSON.parse(r.data).eval; return !!e && e.statutValidation !== "a_valider";
+}
+const journal = (par, outil, cible, resume) => { try { db.prepare("INSERT INTO journal_ecritures(at, par, outil, cible, resume) VALUES(?, ?, ?, ?, ?)").run(Date.now(), String(par).slice(0, 80), String(outil).slice(0, 60), String(cible).slice(0, 80), String(resume).slice(0, 300)); } catch (e) { LOG.log("error", "journal_failed", { msg: e.message }); } };
+function sendBlob(req, res, a, cache = "private, max-age=3600") { return sendRange(req, res, path.join(UPLOADS, a.id), a.type, cache); }
 // a file with HTTP range support (video seeking)
 function sendRange(req, res, file, type, cache) {
   if (!fs.existsSync(file)) return fail(res, 404, "not_found");
@@ -693,6 +709,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && (p === "/" || p === "/index.html")) return servePage(res);
     if (req.method === "GET" && p === "/claude-shim.js") return serveFile(res, SHIM_FILE, "text/javascript; charset=utf-8");
     if (req.method === "GET" && p === "/relances.js") return serveFile(res, path.join(HERE, "relances.js"), "text/javascript; charset=utf-8");
+    if (req.method === "GET" && p === "/anonymise.js") return serveFile(res, path.join(HERE, "anonymise.js"), "text/javascript; charset=utf-8");
     if (req.method === "GET" && p === "/healthz") return json(res, 200, { ok: true });
     if (req.method === "GET" && p === "/health") {
       let dbOk = false; try { dbOk = db.prepare("SELECT 1 AS x").get().x === 1; } catch {}
@@ -737,6 +754,12 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith("/_blob/")) {
       const who = whoOf(req), a = q.assetGet.get(p.slice(7));
       if (!a || !(who.admin || a.owner === who.id)) return fail(res, 404, "not_found");
+      if (who.admin && a.owner !== who.id) {
+        const ref = identityPhotoOf(a);
+        if (ref && !scoreValidated(ref.uid, ref.camp) && !((photoReveals.get(ref.uid + "__" + ref.camp) || 0) > Date.now())) return fail(res, 403, "photo_masquee");
+        // never cached by the recruiter's browser: hiding it again after the hour must really hide it
+        if (ref) return sendBlob(req, res, a, "no-store");
+      }
       return sendBlob(req, res, a);
     }
     if (!p.startsWith("/api/")) { res.writeHead(404, SEC_HEADERS); return res.end("Not found"); }
@@ -779,6 +802,23 @@ const server = http.createServer(async (req, res) => {
           retention: { months: setting("retention_months"), monthsPool: setting("retention_months_vivier"), dueNow: r.due.length, soon: r.soon.slice(0, 50) },
           errors24h: ev.filter(e => e.level === "error").length, mailErrors24h: ev.filter(e => e.event === "mail_failed").length,
           recentErrors: ev.filter(e => e.level === "error").slice(-10).map(e => ({ t: e.t, event: e.event })) });
+      }
+      /* identity photo opened before the score is validated: journaled, then visible for one hour (lot A2) */
+      if (p === "/api/admin/photo/reveal" && req.method === "POST") {
+        const b = await readJson(req, 4096), [uid, camp] = String(b.key || "").split("__"), dp = `dossiers/${uid}/c/${camp}`;
+        if (!uid || !camp || !checkPath(dp, true) || !q.get.get(dp)) return fail(res, 400, "invalid_argument");
+        photoReveals.set(uid + "__" + camp, Date.now() + 3600000);
+        journal(ADMIN_USER || "recruteur", "afficher_photo", opaqueId(uid + "__" + camp, ADMIN_PASSWORD), scoreValidated(uid, camp) ? "photo d’identité affichée (score validé)" : "photo d’identité affichée AVANT validation du score");
+        return json(res, 200, { ok: true, until: new Date(Date.now() + 3600000).toISOString() });
+      }
+      /* journal of sensitive actions (MCP writes, photo openings): the last 100, or all as CSV */
+      if (p === "/api/admin/journal" && req.method === "GET") {
+        const csv = url.searchParams.get("format") === "csv";
+        const rows = db.prepare(`SELECT at, par, outil, cible, resume FROM journal_ecritures ORDER BY id DESC${csv ? "" : " LIMIT 100"}`).all().map(r => ({ ...r, at: new Date(r.at).toISOString() }));
+        if (!csv) return json(res, 200, { entries: rows });
+        const cell = (v) => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+        res.writeHead(200, { "content-type": "text/csv; charset=utf-8", "content-disposition": "attachment; filename=journal-ecritures.csv", "cache-control": "no-store", ...SEC_HEADERS });
+        return res.end("﻿" + ["date;par;outil;cible;resume", ...rows.map(r => [r.at, r.par, r.outil, r.cible, r.resume].map(cell).join(";"))].join("\r\n"));
       }
       if (p === "/api/admin/backup" && req.method === "POST") {
         if (!BACKUP_DIR) return fail(res, 400, "not_configured");

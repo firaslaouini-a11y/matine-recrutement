@@ -8,6 +8,7 @@
    - an opaque identifier per application (HMAC of its key), so that the dossier key never leaves the server;
    - a strict schema for the result. */
 import crypto from "node:crypto";
+import "./anonymise.js"; // shared with the page: globalThis.Anonymise.redact
 
 // KEEP IN SYNC with GRID9 / GRID_CDI in "Matine Consulting · Recrutement IA.html" (a test checks it)
 export const GRID9 = [
@@ -35,22 +36,8 @@ export const ORIGINES = { ssh: "Claude Code (SSH)", manuel: "claude.ai (manuel)"
 /* ---- opaque identifier: HMAC of the dossier key with a server secret (read from .env, never exported) */
 export const opaqueId = (key, secret) => "d_" + crypto.createHmac("sha256", String(secret)).update("eval:" + key).digest("hex").slice(0, 20);
 
-/* ---- masking of personal details in free text */
-const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-export function redact(text, who = {}) {
-  let t = String(text || "");
-  t = t.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[e-mail masqué]");
-  t = t.replace(/(?:https?:\/\/|www\.)\S+|linkedin\.com\/\S+/gi, "[lien masqué]");
-  t = t.replace(/(?:\+|00)?\d[\d\s().-]{7,}\d/g, (m) => (m.replace(/\D/g, "").length >= 8 ? "[téléphone masqué]" : m));
-  const names = [who.prenom, who.nom, ...String(who.prenom || "").split(/[\s-]+/), ...String(who.nom || "").split(/[\s-]+/)]
-    .map(s => String(s || "").trim()).filter(s => s.length >= 2);
-  for (const n of [...new Set(names)].sort((a, b) => b.length - a.length)) {
-    // accent- and case-insensitive whole-word match on the original text
-    const chars = [...norm(n)].map(c => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).map(c => /[a-z]/.test(c) ? `${c}[\\u0300-\\u036f]?` : c).join("");
-    t = t.normalize("NFD").replace(new RegExp(`(^|[^\\p{L}])(${chars})(?=$|[^\\p{L}])`, "giu"), "$1[nom masqué]").normalize("NFC");
-  }
-  return t;
-}
+/* ---- masking of personal details in free text: anonymise.js (one implementation for the page and the server) */
+export const redact = (text, who = {}) => globalThis.Anonymise.redact(text, who);
 
 /* ---- one anonymised dossier for evaluation */
 export function anonymisedDossier({ key, d, camp, logic, secret }) {
