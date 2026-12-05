@@ -237,6 +237,33 @@ if (action === "stats") {
   log("mcp_integrity", { dossiers: list.length, paires: pairs.length });
   out({ campagne: cid, totaux: tot, dossiersAvecSignaux: per, reponsesQuasiIdentiques: pairs.sort((a, b) => b.similarite - a.similarite).slice(0, 50),
     lecture: "Indices, jamais des preuves. Des réponses quasi identiques entre dossiers (similarité ≥ 0,5 sur des suites de 3 mots) peuvent signaler une fuite des questions ou une réponse préparée en commun : à vérifier en entretien." });
+} else if (action === "logic-stats") {
+  // success rate per question of the reasoning test: too easy, too hard, or a sudden rise (possible leak)
+  const only = arg("campaign", null), cles = json("config/logique")?.cles || {}, recent = Date.now() - 30 * 864e5, st = {};
+  let bank = []; try { bank = JSON.parse(fs.readFileSync(path.join(HERE, "banques", "logique.json"), "utf8")).items; } catch {}
+  for (const x of applications(only)) {
+    const L = x.d.logique; if (!Array.isArray(L?.reponses)) continue;
+    const isRecent = Date.parse(L.at || x.d.termineAt || 0) >= recent;
+    for (const a of L.reponses) {
+      const s = st[a.id] ??= { posee: 0, bonnes: 0, sansReponse: 0, temps: 0, recentes: 0, bonnesRecentes: 0 };
+      const ok = typeof cles[a.id] === "number" && a.choix === cles[a.id];
+      s.posee++; if (ok) s.bonnes++; if (a.choix == null) s.sansReponse++; s.temps += a.sec || 0;
+      if (isRecent) { s.recentes++; if (ok) s.bonnesRecentes++; }
+    }
+  }
+  const rows = bank.map(it => {
+    const s = st[it.id] || { posee: 0, bonnes: 0, sansReponse: 0, temps: 0, recentes: 0, bonnesRecentes: 0 };
+    const taux = s.posee ? Math.round(s.bonnes / s.posee * 100) : null, before = s.posee - s.recentes;
+    const tauxAvant = before ? Math.round((s.bonnes - s.bonnesRecentes) / before * 100) : null, tauxRecent = s.recentes ? Math.round(s.bonnesRecentes / s.recentes * 100) : null;
+    const alertes = [];
+    if (s.posee >= 5 && taux >= 90) alertes.push("trop facile");
+    if (s.posee >= 5 && taux <= 15) alertes.push("trop difficile");
+    if (s.recentes >= 5 && before >= 5 && tauxRecent - tauxAvant >= 30) alertes.push("hausse brutale sur 30 jours : fuite possible");
+    if (typeof cles[it.id] !== "number") alertes.push("clé de correction absente");
+    return { id: it.id, type: it.cat, niveau: it.lvl, posee: s.posee, tauxReussite: taux, tauxAvant30j: tauxAvant, taux30j: tauxRecent, sansReponse: s.sansReponse, tempsMoyenSec: s.posee ? Math.round(s.temps / s.posee) : null, alertes };
+  });
+  out({ questions: rows.length, tirage: "6 questions par candidat, équilibrées par type (S suites, N numérique, P problèmes, V verbal)", parQuestion: rows,
+    lecture: "Une question signalée peut être retirée d’une campagne avec campaign_config_update { testExclues: [\"S1\", …] }. Alerte à partir de 5 passages." });
 } else if (action === "grids") {
   const rows = db.prepare("SELECT path, data FROM docs WHERE parent = 'campagnes'").all();
   out({ campagnes: rows.map(r => { const c = JSON.parse(r.data); return { id: r.path.split("/")[1], titre: c.titre || "", typeContrat: c.typeContrat || "stage_pfe", active: c.active !== false, grille: gridOf(c) }; }) });

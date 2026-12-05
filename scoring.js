@@ -16,9 +16,15 @@ const QUEST = [
   { id: "mob", type: "choice", o: ["Oui", "Selon la mission", "Non"], pts: [15, 10, 0] },
   { id: "xp", type: "choice", o: ["Oui, plusieurs", "Oui, un", "Non"], pts: [15, 12, 5] },
 ];
-// reasoning test: category and level of each item (the key itself stays in the db doc config/logique)
-const LOGIC = { S1: ["S", 1], S2: ["S", 1], S3: ["S", 1], S4: ["S", 2], S5: ["S", 2], S6: ["S", 2], N1: ["N", 1], N2: ["N", 1], N3: ["N", 1], N4: ["N", 2], N5: ["N", 2], N6: ["N", 2],
-  P1: ["P", 1], P2: ["P", 1], P3: ["P", 1], P4: ["P", 2], P5: ["P", 2], P6: ["P", 2], V1: ["V", 1], V2: ["V", 1], V3: ["V", 1], V4: ["V", 2], V5: ["V", 2], V6: ["V", 2] };
+// reasoning test: category and level of each item, from the bank banques/logique.json (v3 lot D); the key itself is
+// used from the db doc config/logique
+import fs from "node:fs";
+const LOGIC = (() => {
+  const m = { S1: ["S", 1], S2: ["S", 1], S3: ["S", 1], S4: ["S", 2], S5: ["S", 2], S6: ["S", 2], N1: ["N", 1], N2: ["N", 1], N3: ["N", 1], N4: ["N", 2], N5: ["N", 2], N6: ["N", 2],
+    P1: ["P", 1], P2: ["P", 1], P3: ["P", 1], P4: ["P", 2], P5: ["P", 2], P6: ["P", 2], V1: ["V", 1], V2: ["V", 1], V3: ["V", 1], V4: ["V", 2], V5: ["V", 2], V6: ["V", 2] };
+  try { for (const it of JSON.parse(fs.readFileSync(new URL("./banques/logique.json", import.meta.url), "utf8")).items) m[it.id] = [it.cat, it.lvl]; } catch {}
+  return m;
+})();
 
 export const W = (camp) => ({ ...DEF_W, ...(camp?.poids || {}) });
 export const T = (camp) => ({ ...DEF_T, ...(camp?.seuils || {}) });

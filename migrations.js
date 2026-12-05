@@ -6,6 +6,7 @@
        node scripts/migrate.js chemin\vers\copie.sqlite
    Append new migrations at the end; never edit or reorder one that has already been deployed. */
 
+import fs from "node:fs";
 import { GRID9, GRID_CDI } from "./evaluation.js";
 
 const hasColumn =(db, table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === col);
@@ -83,6 +84,20 @@ export const MIGRATIONS = [
         for (const c of g) { const s = std.get(c?.id); if (s && !c.niveau) { c.niveau = s.niveau; c.indices ??= s.indices; changed = true; } }
         if (changed) put.run(JSON.stringify(d), r.path);
       }
+    },
+  },
+  {
+    id: "006-banque-logique",
+    // v3 lot D: the answer keys of the reasoning-test bank (banques/logique.json) are added to config/logique;
+    // a key already present in the database is never changed
+    up(db) {
+      let items = [];
+      try { items = JSON.parse(fs.readFileSync(new URL("./banques/logique.json", import.meta.url), "utf8")).items || []; } catch { return; }
+      const r = db.prepare("SELECT data FROM docs WHERE path = 'config/logique'").get();
+      const d = r ? JSON.parse(r.data) : {}; d.cles ??= {};
+      let n = 0; for (const it of items) if (typeof it.r === "number" && typeof d.cles[it.id] !== "number") { d.cles[it.id] = it.r; n++; }
+      if (!n && r) return;
+      db.prepare("INSERT INTO docs(path, parent, data, updated) VALUES('config/logique', 'config', ?, ?) ON CONFLICT(path) DO UPDATE SET data = excluded.data, updated = excluded.updated").run(JSON.stringify(d), Date.now());
     },
   },
 ];

@@ -55,7 +55,7 @@ const PII = /Leila|Mansour|Omar|Gharbi|Sami|Trabelsi|Rania|Khalil|@example|98 11
     const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
     ok("initialize : outils, ressources et prompts annoncés", init.result.capabilities.resources && init.result.capabilities.prompts && init.result.serverInfo.version === "1.1.0");
     const list = (await rpc("tools/list", {})).result.tools, names = list.map(t => t.name);
-    ok("tools/list : 14 outils", list.length === 14 && ["get_dossier", "evaluation_agreement", "match_vivier", "integrity_overview", "campaign_config_get", "campaign_config_preview", "campaign_config_update"].every(n => names.includes(n)), names.join(","));
+    ok("tools/list : 15 outils", list.length === 15 && ["get_dossier", "evaluation_agreement", "match_vivier", "integrity_overview", "campaign_config_get", "campaign_config_preview", "campaign_config_update"].every(n => names.includes(n)), names.join(","));
     ok("écritures : seulement submit_evaluation, move_stage, campaign_config_update", list.filter(t => !t.annotations.readOnlyHint).map(t => t.name).sort().join(",") === "campaign_config_update,move_stage,submit_evaluation");
 
     let r = await call("get_dossier", { id: oid(U.a + "__campK") });
@@ -83,7 +83,7 @@ const PII = /Leila|Mansour|Omar|Gharbi|Sami|Trabelsi|Rania|Khalil|@example|98 11
     r = await call("campaign_config_get", { campaign_id: "campK" });
     ok("campaign_config_get : configuration modifiable et entretiens en cours", r.structuredContent.config.modele.grille.length === 3 && r.structuredContent.config.poids.entretien === 35 && r.structuredContent.entretiensEnCours === 1, r.content[0].text.slice(0, 300));
 
-    const patch = { seuils: { haut: 75 }, motsCles: { "1": { mots: ["modèle", "Excel"], synonymes: ["model", "tableur"], relance: ["Quel était le résultat chiffré ?", "Qu’avez-vous appris de ce projet ?"] } } };
+    const patch = { seuils: { haut: 75 }, motsCles: { "1": { mots: ["modèle", "Excel"], synonymes: { "modèle": ["model", "modélisation"], "Excel": ["tableur", "excelle"] }, relance: ["Quel était le résultat chiffré ?", "Qu’avez-vous appris de ce projet ?"] } } };
     r = await call("campaign_config_preview", { campaign_id: "campK", patch });
     ok("campaign_config_preview : aperçu lisible, rien d’écrit", !r.isError && r.structuredContent.apercu.some(l => /^seuils\.haut : 80 → 75$/.test(l)) && r.structuredContent.apercu.some(l => /motsCles\.1/.test(l)) && r.structuredContent.applique === false, r.content[0].text.slice(0, 400));
     r = await call("campaign_config_update", { campaign_id: "campK", patch: { poids: { entretien: 50 } } });
@@ -98,7 +98,7 @@ const PII = /Leila|Mansour|Omar|Gharbi|Sami|Trabelsi|Rania|Khalil|@example|98 11
     ok("campaign_config_update : appliqué avec force, modifications listées", !r.isError && r.structuredContent.applique && r.structuredContent.modifications.length >= 2, r.content[0].text.slice(0, 300));
     const db2 = new DatabaseSync(path.join(DATA, "recrutement.sqlite"), { readOnly: true });
     const cK = JSON.parse(db2.prepare("SELECT data FROM docs WHERE path = 'campagnes/campK'").get().data);
-    ok("campagne enregistrée : seuils, mots-clés + synonymes, 2 variantes de relance, le reste intact", cK.seuils.haut === 75 && cK.seuils.moyen === 60 && cK.motsCles["1"].synonymes.length === 2 && cK.motsCles["1"].relance.length === 2 && cK.modele.grille.length === 3 && cK.exigences.startsWith("Analyse"), JSON.stringify(cK).slice(0, 300));
+    ok("campagne enregistrée : seuils, mots-clés + synonymes, 2 variantes de relance, le reste intact", cK.seuils.haut === 75 && cK.seuils.moyen === 60 && cK.motsCles["1"].synonymes.Excel.length === 2 && cK.motsCles["1"].relance.length === 2 && cK.modele.grille.length === 3 && cK.exigences.startsWith("Analyse"), JSON.stringify(cK).slice(0, 300));
     r = await call("move_stage", { id: oid(U.a + "__campK"), stage: 1 });
     const J = db2.prepare("SELECT par, outil, cible, resume FROM journal_ecritures ORDER BY id").all(); db2.close();
     ok("journal : modification de campagne et changement d’étape, sans donnée personnelle", J.some(e => e.outil === "campaign_config_update" && e.cible === "campK" && /forcé/.test(e.resume)) && J.some(e => e.outil === "move_stage" && e.cible === oid(U.a + "__campK") && /Entretien manager/.test(e.resume)) && !PII.test(JSON.stringify(J)), JSON.stringify(J));

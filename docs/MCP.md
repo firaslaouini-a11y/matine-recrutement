@@ -22,6 +22,7 @@ Rien n'est installé sur alwaysdata en dehors de ces scripts. Aucune clé API et
 | `evaluation_agreement` | lecture | Écart entre le score de Claude et celui que vous avez validé ou corrigé : écart moyen et absolu, taux d'accord sur la recommandation, écart par critère, dossiers les plus divergents |
 | `match_vivier` | lecture | Profils du vivier (consentement de 24 mois **actif** seulement), anonymisés, classés par correspondance avec une campagne |
 | `integrity_overview` | lecture | Signaux d'intégrité d'une campagne regroupés, et réponses quasi identiques entre dossiers (possible fuite des questions). Des indices, pas des preuves |
+| `logic_test_stats` | lecture | Taux de réussite par question de la banque du test (44 questions, 6 tirées par candidat) : trop facile, trop difficile, hausse brutale sur 30 jours (fuite possible). Une question signalée se retire d'une campagne avec `testExclues` |
 | `campaign_config_get` | lecture | Configuration modifiable d'une campagne (textes, questions, grille, mots-clés et synonymes, relances, pondérations, seuils, étapes) et entretiens en cours |
 | `campaign_config_preview` | lecture | Vérifie un patch partiel et montre l'**aperçu des différences**, sans rien modifier |
 | `campaign_config_update` | **écriture** | Applique le patch (schéma strict). Refusé si des entretiens sont en cours sur la campagne, sauf `force` |

@@ -627,6 +627,12 @@ function realImageType(b) {
 /* Blind review of identity photos (v3, lot A2): for the recruiter, a candidate's identity photo stays hidden until the
    score of that application is validated (or corrected) by a recruiter. Before that, it opens only through an explicit
    « Afficher la photo », journaled (who, when, which application by its opaque id), valid one hour for that application. */
+/* reasoning-test bank (banques/logique.json): read once; its keys are copied into config/logique by migration 006 */
+let LOGIC_BANK = null;
+function logicBank() {
+  if (!LOGIC_BANK) { try { LOGIC_BANK = JSON.parse(fs.readFileSync(path.join(HERE, "banques", "logique.json"), "utf8")).items || []; } catch { LOGIC_BANK = []; } }
+  return LOGIC_BANK;
+}
 const photoReveals = new Map(); // "uid__camp" -> expiry (ms)
 function identityPhotoOf(a) {
   if (!/^image\//.test(a.type)) return null;
@@ -711,6 +717,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && p === "/claude-shim.js") return serveFile(res, SHIM_FILE, "text/javascript; charset=utf-8");
     if (req.method === "GET" && p === "/relances.js") return serveFile(res, path.join(HERE, "relances.js"), "text/javascript; charset=utf-8");
     if (req.method === "GET" && p === "/anonymise.js") return serveFile(res, path.join(HERE, "anonymise.js"), "text/javascript; charset=utf-8");
+    /* v3 lot D: question banks (versioned in banques/). The reasoning test is served WITHOUT its answer keys. */
+    if (req.method === "GET" && p === "/api/banques/logique") return json(res, 200, { items: logicBank().map(({ r, ...it }) => it) });
+    if (req.method === "GET" && p === "/api/banques/relances") { try { return json(res, 200, JSON.parse(fs.readFileSync(path.join(HERE, "banques", "relances.json"), "utf8"))); } catch { return json(res, 200, { textes: {}, questions: {} }); } }
     if (req.method === "GET" && p === "/healthz") return json(res, 200, { ok: true });
     if (req.method === "GET" && p === "/health") {
       let dbOk = false; try { dbOk = db.prepare("SELECT 1 AS x").get().x === 1; } catch {}

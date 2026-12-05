@@ -16,7 +16,7 @@ export function configOf(camp) {
     description: camp?.description || "", exigences: camp?.exigences || "", missions: camp?.missions || "", profil: camp?.profil || "", experienceRequise: camp?.experienceRequise || "", lieu: camp?.lieu || "",
     poids: { ...DEF_W, ...(camp?.poids || {}) }, seuils: { ...DEF_T, ...(camp?.seuils || {}) },
     relanceMinMots: camp?.relanceMinMots || 25, motsCles: camp?.motsCles || {}, etapesRecrutement: camp?.etapesRecrutement || [],
-    relectureTranscription: !!camp?.relectureTranscription,
+    relectureTranscription: !!camp?.relectureTranscription, testExclues: camp?.testExclues || [],
     modele: m ? { nom: m.nom || "", quest: m.quest || [], parts: m.parts || [], grille: m.grille || [], relances: m.relances || null }
               : "modèle standard du type de contrat (copie non encore faite : questions, parties et grille ne sont modifiables qu’en envoyant un « modele » complet)",
   };
@@ -91,9 +91,12 @@ export function applyPatch(camp, patch) {
       else next.seuils = t;
     }
     else if (k === "relanceMinMots") { if (!Number.isInteger(v) || v < 5 || v > 120) errs.push("« relanceMinMots » : entier de 5 à 120"); else next[k] = v; }
+    // questions of the reasoning test left out for this campaign (too easy, too hard or leaked: see logic_test_stats)
+    else if (k === "testExclues") { if (!Array.isArray(v) || v.length > 30 || !v.every(x => typeof x === "string" && /^[SNPV]\d{1,3}$/.test(x))) errs.push("« testExclues » : liste de 30 identifiants de questions au plus (S1, N4, P10…)"); else next[k] = [...new Set(v)]; }
     else if (k === "etapesRecrutement") { if (!Array.isArray(v) || v.length < 2 || v.length > 12 || !v.every(x => str(x, 80))) errs.push("« etapesRecrutement » : 2 à 12 libellés (80 caractères au plus)"); else next[k] = v.map(s => s.trim()); }
     else if (k === "motsCles") {
-      // { "<n° de question>": { mots: [...], synonymes?: [...], relance?: texte | [2-3 variantes] } } ; null retire une entrée
+      // { "<n° de question>": { mots: [...], synonymes?: { mot: [équivalents : synonymes FR/EN, abréviations, erreurs de
+      //   dictée] }, relance?: texte | [2-3 variantes] } } ; null retire une entrée
       if (!isObj(v)) { errs.push("« motsCles » : un objet { numéro de question : { mots, synonymes, relance } }"); continue; }
       const mc = { ...(camp?.motsCles || {}) };
       for (const [n, x] of Object.entries(v)) {
@@ -101,11 +104,11 @@ export function applyPatch(camp, patch) {
         if (x === null) { delete mc[n]; continue; }
         const rel = x?.relance === undefined ? [] : Array.isArray(x.relance) ? x.relance : [x.relance];
         if (!isObj(x) || !Array.isArray(x.mots) || !x.mots.length || x.mots.length > 30 || !x.mots.every(s => str(s, 60))
-          || (x.synonymes !== undefined && (!Array.isArray(x.synonymes) || x.synonymes.length > 60 || !x.synonymes.every(s => str(s, 60))))
+          || (x.synonymes !== undefined && (!isObj(x.synonymes) || Object.entries(x.synonymes).some(([m, l]) => !x.mots.includes(m) || !Array.isArray(l) || l.length > 15 || !l.every(s => str(s, 60)))))
           || rel.length > 3 || !rel.every(t => str(t, 300)) || rel.some(t => /prénom|prenom/i.test(t))
           || Object.keys(x).some(y => !["mots", "synonymes", "relance"].includes(y)))
-          errs.push(`motsCles « ${n} » : { mots: 1 à 30 textes, synonymes: 60 au plus, relance: texte générique ou 2 à 3 variantes }`);
-        else mc[n] = { mots: x.mots.map(s => s.trim()), ...(x.synonymes ? { synonymes: x.synonymes.map(s => s.trim()) } : {}), ...(rel.length ? { relance: rel.length === 1 ? rel[0].trim() : rel.map(t => t.trim()) } : {}) };
+          errs.push(`motsCles « ${n} » : { mots: 1 à 30 textes, synonymes: { mot de la liste : 15 équivalents au plus }, relance: texte générique ou 2 à 3 variantes }`);
+        else mc[n] = { mots: x.mots, ...(x.synonymes ? { synonymes: x.synonymes } : {}), ...(rel.length ? { relance: rel.length === 1 ? rel[0].trim() : rel.map(t => t.trim()) } : {}) };
       }
       next.motsCles = mc;
     }
@@ -115,7 +118,7 @@ export function applyPatch(camp, patch) {
       if (isObj(v)) next.modele = { ...(camp?.modele || {}), ...v, ...(full ? {} : {}) };
       if (Array.isArray(next.modele?.parts)) next.modele.parts = next.modele.parts.map((p, i) => ({ ...p, id: i + 1 }));
     }
-    else errs.push(`« ${k} » : champ inconnu ou non modifiable (modifiables : ${[...Object.keys(TEXT), "active", "relectureTranscription", "modeEntretien", "poids", "seuils", "relanceMinMots", "etapesRecrutement", "motsCles", "modele"].join(", ")})`);
+    else errs.push(`« ${k} » : champ inconnu ou non modifiable (modifiables : ${[...Object.keys(TEXT), "active", "relectureTranscription", "modeEntretien", "poids", "seuils", "relanceMinMots", "etapesRecrutement", "motsCles", "testExclues", "modele"].join(", ")})`);
   }
   return errs.length ? { errors: errs } : { errors: [], next };
 }

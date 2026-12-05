@@ -39,25 +39,32 @@
   const ACTION = /\b(j ai|j'ai|j’ai|nous avons|je me suis|j avais|je suis alle|i |i've|we |my role|organise|mis en place|realise|developpe|analyse|construit|propose|pilote|coordonne|presente|negocie|built|led|organized|organised|developed|analysed|analyzed|proposed|managed|implemented|presented|created)\b/;
   const RESULT = /(resultat|abouti|permis|reussi|augmente|reduit|ameliore|gagne|economise|retenu|adopte|valide|livre|obtenu|\d+\s?(%|pour ?cent|percent|k|m|€|dt|mois|jours|clients)|result|outcome|achieved|increased|reduced|improved|saved|delivered|adopted|won)/;
 
+  /* v3 lot D: every text may come in 2-3 variants (one drawn at random: ctx.rand, Math.random by default);
+     an expected keyword is a NOTION = a list of equivalents (synonyms FR/EN, abbreviations, frequent dictation
+     errors), present when one of them is: by its content words (crude stems) or as an expression in the answer */
+  const pick = (v, rand) => Array.isArray(v) ? v[Math.min(v.length - 1, Math.floor((rand || Math.random)() * v.length))] : v;
   function decide(ctx) {
     const cfg = { minMots: ctx.config?.minMots || DEFAUTS.minMots, textes: { ...DEFAUTS.textes, ...(ctx.config?.textes || {}) } };
-    const en = ctx.langue === "en", T = (k) => cfg.textes[en && cfg.textes[k + "_en"] ? k + "_en" : k];
+    const en = ctx.langue === "en", T = (k) => pick(cfg.textes[en && cfg.textes[k + "_en"] ? k + "_en" : k], ctx.rand);
     const ans = String(ctx.reponse || ""), nb = ans.split(/\s+/).filter(Boolean).length;
     // 1. English part answered in French
-    if (en && nb >= 4 && (ans.match(FR_WORDS) || []).length > (ans.match(EN_WORDS) || []).length + 1) return { regle: "anglais", texte: cfg.textes.anglais };
+    if (en && nb >= 4 && (ans.match(FR_WORDS) || []).length > (ans.match(EN_WORDS) || []).length + 1) return { regle: "anglais", texte: pick(cfg.textes.anglais, ctx.rand) };
     // 2. too short
     if (nb < cfg.minMots) return { regle: "court", texte: T("court") };
     const a = new Set(content(ans).map(stem));
-    const expected = (ctx.motsCles || []).map(norm).filter(Boolean);
+    const flatAns = " " + words(ans.replace(/[’']/g, " ")).join(" ") + " ";
+    const has = (alt) => { const cw = content(alt); const expr = words(String(alt).replace(/[’']/g, " ")).join(" ");
+      return (cw.length && cw.every(x => a.has(stem(x)))) || (expr.length >= 2 && flatAns.includes(" " + expr + " ")); };
+    const notions = (ctx.motsCles || []).map(m => (Array.isArray(m) ? m : [m]).map(String).filter(s => s.trim())).filter(n => n.length);
     const qWords = content(ctx.question || "");
-    // 3. off topic: no word of the question, no expected keyword and no professional vocabulary at all in the answer
-    const overlapQ = qWords.filter(w => a.has(stem(w))).length, overlapK = expected.filter(w => words(w).some(x => a.has(stem(x)))).length;
+    // 3. off topic: no word of the question, no expected notion and no professional vocabulary at all in the answer
+    const overlapQ = qWords.filter(w => a.has(stem(w))).length, overlapK = notions.filter(n => n.some(has)).length;
     const pro = [...a].some(w => DOMAINE.has(w));
     if (qWords.length >= 3 && overlapQ === 0 && overlapK === 0 && !pro) return { regle: "horsSujet", texte: T("horsSujet") + " " + ctx.question };
-    // 4. expected keywords missing
-    if (expected.length) {
-      const missing = expected.filter(w => !words(w).every(x => a.has(stem(x))));
-      if (missing.length && missing.length >= Math.ceil(expected.length / 2)) return { regle: "motsCles", texte: (ctx.relanceCiblee || T("motsCles")).replace("{mots}", missing.slice(0, 3).join(", ")), manquants: missing };
+    // 4. expected notions missing (at least half of them)
+    if (notions.length) {
+      const missing = notions.filter(n => !n.some(has)).map(n => n[0]);
+      if (missing.length && missing.length >= Math.ceil(notions.length / 2)) return { regle: "motsCles", texte: (pick(ctx.relanceCiblee, ctx.rand) || T("motsCles")).replace("{mots}", missing.slice(0, 3).join(", ")), manquants: missing };
     }
     // 5. STAR on behavioural questions
     if (BEHAV.test(norm(ctx.question))) {
@@ -67,6 +74,16 @@
     }
     return null;
   }
-  const api = { decide, DEFAUTS };
+  /* the notions of a question: the campaign's own keywords for this question number (mots + synonymes per word),
+     else the bank's entry for this exact question text (banques/relances.json) */
+  function notionsOf(mc, bankEntry) {
+    if (Array.isArray(mc)) return { mots: mc.map(m => [m]), relance: null };
+    if (mc && Array.isArray(mc.mots) && mc.mots.length) {
+      const syn = mc.synonymes && typeof mc.synonymes === "object" && !Array.isArray(mc.synonymes) ? mc.synonymes : {};
+      return { mots: mc.mots.map(m => [m, ...(Array.isArray(syn[m]) ? syn[m] : [])]), relance: mc.relance || null };
+    }
+    return bankEntry ? { mots: bankEntry.mots || [], relance: bankEntry.relance || null } : { mots: [], relance: null };
+  }
+  const api = { decide, DEFAUTS, notionsOf, pick };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Relances = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1031,6 +1031,8 @@ const NIVEAUX = { bac5:"Bac+5", bac4:"Bac+4", bac3:"Bac+3" };
 /* logic test bank: lvl 1 standard, lvl 2 advanced.
    The answer key is NOT in this page: it lives in the db doc "config/logique" ({ cles:{ S1:<index>, … } }),
    readable by editors only. Options are shuffled per candidate; answers are stored as the ORIGINAL option index. */
+/* v3 lot D: the full bank (44 questions, banques/logique.json) is loaded from the server without its keys and
+   replaces the 24 questions below, kept as a fallback (claude.ai version, server unreachable) */
 const LOGIC = [
   { id:"S1", cat:"S", lvl:1, q:"Quel nombre complète la suite : 2, 6, 12, 20, 30, … ?", o:["40","42","44","36"] },
   { id:"S2", cat:"S", lvl:1, q:"Quel nombre complète la suite : 3, 9, 27, 81, … ?", o:["162","243","324","216"] },
@@ -1057,6 +1059,11 @@ const LOGIC = [
   { id:"V5", cat:"V", lvl:2, q:"Si le projet est livré à temps, le client renouvelle son contrat. Le client n’a pas renouvelé. Que peut-on conclure ?", o:["Le projet a été livré à temps","Le projet n’a pas été livré à temps","Le client trouvait le prix trop élevé","On ne peut rien conclure"] },
   { id:"V6", cat:"V", lvl:2, q:"Quel est le contraire de « pérenne » ?", o:["durable","éphémère","ancien","fragile"] }
 ];
+const BANQUES = { relances:{ textes:{}, questions:{} } };
+const BANQUES_READY = (window.__SELF_HOSTED ? Promise.all([
+  fetch("/api/banques/logique").then(r => r.ok ? r.json() : null).then(b => { if (b?.items?.length >= LOGIC.length && b.items.every(x => x.id && x.cat && x.q && Array.isArray(x.o) && x.r === undefined)) LOGIC.splice(0, LOGIC.length, ...b.items); }),
+  fetch("/api/banques/relances").then(r => r.ok ? r.json() : null).then(b => { if (b?.questions) BANQUES.relances = b; }),
+]) : Promise.resolve()).catch(() => {});
 /* scoring of the logic test — runs on the recruiter side only, with the key read from the db */
 function scoreLogic(lt, cles){
   if (!lt?.reponses) return lt || null;
@@ -2184,7 +2191,11 @@ function avatarScript(){
   Object.entries(LINA_FIXE).forEach(([k, t]) => add(t, "phrase fixe : " + k, EN_FIXE.includes(k) ? "en" : "fr"));
   Object.entries(RELANCES).forEach(([k, a]) => a.forEach(t => add(t, "relance " + k, k === "en" ? "en" : "fr")));
   // follow-ups of the rule engine (fixed texts only: not the rephrasing, which repeats the question, nor {mots})
-  Object.entries(window.Relances?.DEFAUTS.textes || {}).filter(([k, t]) => !/horsSujet|motsCles/.test(k) && !/\{/.test(t)).forEach(([k, t]) => add(t, "relance " + k, /_en$|^anglais$/.test(k) ? "en" : "fr"));
+  // (v3 lot D: each rule may have 2-3 variants in the bank; each variant needs its own clip)
+  Object.entries({ ...(window.Relances?.DEFAUTS.textes || {}), ...(BANQUES.relances.textes || {}) }).filter(([k]) => !/horsSujet|motsCles/.test(k))
+    .forEach(([k, v]) => [].concat(v).filter(t => !/\{/.test(t)).forEach(t => add(t, "relance " + k, /_en$|^anglais$/.test(k) ? "en" : "fr")));
+  // targeted follow-ups of the bank, per question (fixed texts)
+  Object.entries(BANQUES.relances.questions || {}).forEach(([q, e]) => [].concat(e.relance || []).filter(t => !/\{/.test(t)).forEach(t => add(t, "relance ciblée · " + q.slice(0, 40) + "…", /^(Please|Describe|What|Why|Tell|How)\b/.test(q) ? "en" : "fr")));
   const camps = [...(ADM.camps || []), { typeContrat:"stage_pfe" }, { typeContrat:"cdi" }];
   camps.forEach(c => modeleOf(c).parts.forEach(p => (p.core?.length ? p.core : []).forEach(t => add(t, "question · " + TYPE(c).label + " · " + p.titre, p.langue))));
   Object.values(SPECS).forEach(s => s.cas.forEach(t => add(t, "cas · " + s.label)));
@@ -2698,12 +2709,11 @@ function localRelance(){
     if ((last.words || last.text.split(/\s+/).length) >= 25) return null;
     const pool = P.langue === "en" ? RELANCES.en : P.id === 4 ? RELANCES.cas : RELANCES.fr; return pool[IV.qNum % pool.length];
   }
-  const mc = J.camp?.motsCles?.[IV.qNum] || null;
-  // keywords + their synonyms; a follow-up may come in 2-3 variants (one drawn at random)
-  const mots = Array.isArray(mc) ? mc : [...(mc?.mots || []), ...(mc?.synonymes || [])];
-  const relC = Array.isArray(mc?.relance) ? mc.relance[Math.floor(Math.random() * mc.relance.length)] : mc?.relance || null;
-  const r = Relances.decide({ question, reponse:last.text, langue:P.langue, motsCles:mots, relanceCiblee:relC,
-    config:{ minMots:Number(J.camp?.relanceMinMots) || undefined, textes:modeleOf(J.camp).relances || {} } });
+  // v3 lot D: the campaign's keywords for this question (with their equivalents), else the bank's for this exact
+  // question; follow-up texts in 2-3 variants drawn at random (template texts override the bank's)
+  const N = Relances.notionsOf(J.camp?.motsCles?.[IV.qNum] || null, BANQUES.relances.questions?.[question] || null);
+  const r = Relances.decide({ question, reponse:last.text, langue:P.langue, motsCles:N.mots, relanceCiblee:N.relance,
+    config:{ minMots:Number(J.camp?.relanceMinMots) || undefined, textes:{ ...(BANQUES.relances.textes || {}), ...(modeleOf(J.camp).relances || {}) } } });
   if (r) IV.lastRelance = r.regle;
   return r?.texte || null;
 }
@@ -2891,7 +2901,9 @@ function pickItems(){
   const lvl = J.camp.niveauTest && J.camp.niveauTest !== "auto" ? J.camp.niveauTest : (J.C.niveau === "bac5" ? "avance" : "standard");
   LT.level = lvl;
   const n = cfg("nbQuestionsTest"), cats = shuffle(["S","N","P","V"]), pools = {};
-  cats.forEach(c => [1, 2].forEach(l => pools[c + l] = shuffle(LOGIC.filter(x => x.cat === c && x.lvl === l))));
+  // questions excluded by the campaign (too easy, too hard or leaked: see the per-question statistics)
+  const excl = new Set(Array.isArray(J.camp?.testExclues) ? J.camp.testExclues : []);
+  cats.forEach(c => [1, 2].forEach(l => pools[c + l] = shuffle(LOGIC.filter(x => x.cat === c && x.lvl === l && !excl.has(x.id)))));
   const out = [];
   for (let k = 0; k < n; k++) {
     const c = cats[k % 4], want = lvl === "avance" && k % 3 !== 0 ? 2 : 1;
@@ -2904,8 +2916,9 @@ function saveLT(cur){
   localPut("lt", lt);
   saveC({ lt });
 }
-$("b-lt").addEventListener("click", () => {
+$("b-lt").addEventListener("click", async () => {
   if (LT.running) return;
+  await BANQUES_READY; // the full question bank (draw and resume both need it)
   const loc = localGet("lt");
   const s = (loc?.answers?.length || 0) > (J.C.lt?.answers?.length || 0) ? loc : J.C.lt; // the most advanced copy wins
   if (s?.items?.length) {
@@ -2942,7 +2955,7 @@ function answerLT(k, btn){
   clearInterval(LT.tick);
   const it = LT.items[LT.i];
   if (btn) { btn.classList.add("picked"); $("lt-opts").querySelectorAll("button").forEach(b => b.disabled = true); }
-  LT.answers.push({ id:it.id, choix:k, sec: Math.round((Date.now() - LT.qStart) / 1000) });
+  LT.answers.push({ id:it.id, cat:it.cat, lvl:it.lvl, choix:k, sec: Math.round((Date.now() - LT.qStart) / 1000) });
   saveLT(null);
   setTimeout(() => { LT.i++; if (LT.i < LT.items.length) renderLT(); else endLT(); }, btn ? 350 : 0);
 }
@@ -4506,8 +4519,9 @@ function checkModele(m){
     const known = Object.keys(window.Relances?.DEFAUTS.textes || {});
     for (const [k, v] of Object.entries(m.relances)) {
       if (known.length && !known.includes(k)) bad(`Relance « ${k} » inconnue (règles : ${known.join(", ")}).`);
-      if (typeof v !== "string" || !v.trim() || v.length > 300) bad(`Relance « ${k} » : un texte de 300 caractères au plus.`);
-      if (/prénom|prenom|\{(?!mots\})/i.test(v)) bad(`Relance « ${k} » : les relances restent génériques (pas de prénom ni d’autre variable que {mots}).`);
+      const vs = Array.isArray(v) ? v : [v]; // one text, or 2-3 variants drawn at random
+      if (!vs.length || vs.length > 3 || vs.some(t => typeof t !== "string" || !t.trim() || t.length > 300)) bad(`Relance « ${k} » : un texte (ou 2 à 3 variantes) de 300 caractères au plus.`);
+      if (vs.some(t => /prénom|prenom|\{(?!mots\})/i.test(t))) bad(`Relance « ${k} » : les relances restent génériques (pas de prénom ni d’autre variable que {mots}).`);
     }
   }
   if (new Set(m.grille.map(g => g.id)).size !== m.grille.length) bad("Grille : chaque « id » doit être unique.");
