@@ -526,7 +526,7 @@ table.t.compact{min-width:0}
           <div class="gauge" id="hero-gauge"></div>
           <div class="bars" id="hero-bars"></div>
         </div>
-        <div class="hero-reco"><b>Manager Interview Recommended</b>Analyse solide sur le cas de marché, anglais professionnel fluide, profil aligné avec le pôle Stratégie. À approfondir : expérience client encore limitée.</div>
+        <div class="hero-reco"><b>Entretien manager recommandé</b>Analyse solide sur le cas de marché, anglais professionnel fluide, profil aligné avec le pôle Stratégie. À approfondir : expérience client encore limitée.</div>
       </div>
     </div>
   </section>
@@ -555,9 +555,9 @@ table.t.compact{min-width:0}
         <h2>Trois niveaux de recommandation</h2>
         <p class="muted">Seuils réglables par poste. Aucun rejet automatique : la plateforme classe, le recruteur décide.</p>
         <div class="tiers">
-          <div class="tier"><b>80–100</b><span class="pill rec">Manager Interview Recommended</span></div>
-          <div class="tier"><b>60–79</b><span class="pill rev">Further Review</span></div>
-          <div class="tier"><b>&lt; 60</b><span class="pill np">Not Prioritized</span></div>
+          <div class="tier"><b>80–100</b><span class="pill rec">Entretien manager recommandé</span></div>
+          <div class="tier"><b>60–79</b><span class="pill rev">À examiner</span></div>
+          <div class="tier"><b>&lt; 60</b><span class="pill np">Non prioritaire</span></div>
         </div>
         <p class="small muted" style="margin-top:18px">L’analyse vidéo porte uniquement sur ce que dit le candidat (clarté, structure, débit). La plateforme ne déduit ni émotion, ni personnalité, ni fiabilité à partir du visage ou de la voix.</p>
       </div>
@@ -873,7 +873,7 @@ table.t.compact{min-width:0}
         <div class="toolbar">
           <select id="f-camp"></select>
           <select id="f-type" aria-label="Filtrer par type de contrat"><option value="">Tous les contrats</option></select>
-          <select id="f-reco"><option value="">Toutes recommandations</option><option value="rec">Manager Interview Recommended</option><option value="rev">Further Review</option><option value="np">Not Prioritized</option><option value="na">Évaluation incomplète</option></select>
+          <select id="f-reco"><option value="">Toutes recommandations</option><option value="rec">Entretien manager recommandé</option><option value="rev">À examiner</option><option value="np">Non prioritaire</option><option value="na">Évaluation incomplète</option></select>
           <select id="f-dec"><option value="">Toutes décisions</option></select>
           <select id="f-sujet" aria-label="Filtrer par sujet de PFE"><option value="">Tous les sujets</option></select>
           <select id="f-eval" aria-label="Filtrer par évaluation"><option value="">Toutes évaluations</option><option value="todo">À évaluer</option><option value="avalider">IA, à valider</option><option value="validee">Évaluation validée</option></select>
@@ -996,9 +996,9 @@ const COMPS = [
 const DEF_W = { cv:20, formation:15, questionnaire:10, entretien:35, logique:20 };
 const DEF_T = { haut:80, moyen:60 };
 const RECO = {
-  rec:{ label:"Manager Interview Recommended", fr:"Entretien manager recommandé", cls:"rec", icon:"✓" },
-  rev:{ label:"Further Review", fr:"À examiner selon les besoins", cls:"rev", icon:"?" },
-  np:{ label:"Not Prioritized", fr:"Non prioritaire", cls:"np", icon:"–" },
+  rec:{ label:"Entretien manager recommandé", fr:"Profil à rencontrer en priorité", cls:"rec", icon:"✓" },
+  rev:{ label:"À examiner", fr:"À examiner selon les besoins du poste", cls:"rev", icon:"?" },
+  np:{ label:"Non prioritaire", fr:"Ne correspond pas en priorité à ce poste", cls:"np", icon:"–" },
   na:{ label:"Évaluation incomplète", fr:"Parcours non terminé", cls:"na", icon:"…" }
 };
 const DECISIONS = ["En attente","Entretien manager planifié","À revoir","Non retenu","Embauché"];
@@ -4292,7 +4292,7 @@ function openCampEditor(c){
   const g3 = el("div","grid2"); g3.style.marginTop = "10px";
   const th = el("input"); th.type = "number"; th.min = 1; th.max = 100; th.value = (v.seuils || DEF_T).haut;
   const tm = el("input"); tm.type = "number"; tm.min = 0; tm.max = 99; tm.value = (v.seuils || DEF_T).moyen;
-  g3.append(f("ce-h","Manager Interview Recommended à partir de",th), f("ce-m","Further Review à partir de",tm)); box.append(g3);
+  g3.append(f("ce-h","« Entretien manager recommandé » à partir de",th), f("ce-m","« À examiner » à partir de",tm)); box.append(g3);
   const err = el("div","alert warn hidden"); box.append(err);
   const row = el("div"); row.style.display = "flex"; row.style.gap = "10px"; row.style.alignItems = "center";
   const save = el("button","btn","Enregistrer"); const cancel = el("button","link","Annuler"); cancel.onclick = () => box.classList.add("hidden");
@@ -4301,7 +4301,7 @@ function openCampEditor(c){
     const hi = Math.round(+th.value), mi = Math.round(+tm.value);
     if (!ti.value.trim()) { err.textContent = "Donnez un titre."; err.classList.remove("hidden"); return; }
     if (!specs.length) { err.textContent = "Choisissez au moins une spécialité."; err.classList.remove("hidden"); return; }
-    if (!(mi < hi)) { err.textContent = "Le seuil « Further Review » doit être inférieur au seuil « Recommended »."; err.classList.remove("hidden"); return; }
+    if (!(mi < hi)) { err.textContent = "Le seuil « À examiner » doit être inférieur au seuil « Entretien manager recommandé »."; err.classList.remove("hidden"); return; }
     let tot = Object.values(sliders).reduce((a, s_) => a + +s_.value, 0); if (!tot) { err.textContent = "Au moins une pondération doit être supérieure à zéro."; err.classList.remove("hidden"); return; }
     // normalise to exactly 100 % (largest-remainder rounding)
     const raw = COMPS.map(k => { const v = +sliders[k.k].value / tot * 100; return { k:k.k, v, f:Math.floor(v) }; });

@@ -5,7 +5,7 @@
 export const DEF_W = { cv: 20, formation: 15, questionnaire: 10, entretien: 35, logique: 20 };
 export const DEF_T = { haut: 80, moyen: 60 };
 export const COMPS = ["cv", "formation", "questionnaire", "entretien", "logique"];
-export const RECO = { rec: "Manager Interview Recommended", rev: "Further Review", np: "Not Prioritized", na: "Évaluation incomplète" };
+export const RECO = { rec: "Entretien manager recommandé", rev: "À examiner", np: "Non prioritaire", na: "Évaluation incomplète" };
 export const DECISIONS = ["En attente", "Entretien manager planifié", "À revoir", "Non retenu", "Embauché"];
 
 const QUEST = [
