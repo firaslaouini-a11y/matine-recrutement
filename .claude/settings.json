@@ -1,6 +1,12 @@
 {
+  "enabledMcpjsonServers": ["matine-recrutement"],
   "permissions": {
     "allow": [
+      "mcp__matine-recrutement__list_pending_evaluations",
+      "mcp__matine-recrutement__campaign_stats",
+      "mcp__matine-recrutement__system_status",
+      "mcp__matine-recrutement__oral_diagnostics",
+      "mcp__matine-recrutement__retention_preview",
       "Bash(node scripts/eval-local.cjs fetch:*)",
       "Bash(node scripts/eval-local.cjs send:*)",
       "Bash(node scripts/eval-local.cjs clean)",
