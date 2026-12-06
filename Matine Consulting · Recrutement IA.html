@@ -4229,6 +4229,8 @@ SYS_SECTIONS.unshift(async (box) => {
   [["Version", s.version], ["Démarré le", fmtDate(s.startedAt)], ["Fuseau des quotas", s.timezone], ["Erreurs (24 h)", String(s.errors24h)], ["E-mails en erreur (24 h)", String(s.mailErrors24h)],
    ["Dernière sauvegarde", s.backups.enabled ? (s.backups.last ? fmtDate(s.backups.last.at) + " · " + mb(s.backups.last.bytes) : "aucune pour le moment") : "sauvegarde quotidienne non activée (à faire par l’administrateur)"]]
     .forEach(([k, v]) => kv.append(el("dt",null,k), el("dd",null,v)));
+  // switches of the next parts (administrator only): off = the platform behaves as before
+  if (s.interrupteurs) Object.entries(s.interrupteurs).forEach(([k, v]) => { const dt = el("dt","tech-only",k === "PIPELINE_V2_ENABLED" ? "Pipeline v2 (" + k + ")" : "Odoo (" + k + ")"), dd = el("dd","tech-only",v ? "activé" : "désactivé"); kv.append(dt, dd); });
   et.append(kv);
   if (s.recentErrors.length) et.append(el("p","small muted","Dernières erreurs : " + s.recentErrors.map(e => fmtDate(e.t) + " " + e.event).join(" · ")));
   // storage

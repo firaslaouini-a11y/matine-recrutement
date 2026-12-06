@@ -21,6 +21,9 @@ if (fs.existsSync(path.join(HERE, ".env"))) process.loadEnvFile(path.join(HERE, 
 const PORT = Number(process.env.PORT) || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
 const ADMIN_USER = (process.env.ADMIN_USER || "").trim(); // optional recruiter username, checked with the password
+// switches of the next parts (docs/NON-REGRESSION.md), OFF by default: while off, the platform behaves exactly as v3
+const FLAG = (v) => /^(1|true|yes|oui)$/i.test(String(v || "").trim());
+const PIPELINE_V2 = FLAG(process.env.PIPELINE_V2_ENABLED), ODOO = FLAG(process.env.ODOO_ENABLED);
 const MODEL = process.env.CLAUDE_MODEL || "claude-opus-5-5";
 const USE_FALLBACKS = process.env.CLAUDE_FALLBACKS !== "off";
 const COOKIE_SECURE = process.env.COOKIE_SECURE !== "false";
@@ -809,6 +812,7 @@ const server = http.createServer(async (req, res) => {
       return sendBlob(req, res, a);
     }
     if (!p.startsWith("/api/")) { res.writeHead(404, SEC_HEADERS); return res.end("Not found"); }
+    if (p.startsWith("/api/odoo/") && !ODOO) return fail(res, 404, "not_found"); // part 2, off by default
     // REST API for ATS / HR tools: bearer key only (cookies are never accepted there, so no CSRF exposure)
     if (p.startsWith("/api/v1/")) {
       const body = req.method === "GET" ? null : await readJson(req, 64 * 1024);
@@ -843,7 +847,7 @@ const server = http.createServer(async (req, res) => {
       if (p === "/api/admin/system" && req.method === "GET") {
         const r = retentionScan(db, { months: setting("retention_months"), monthsPool: setting("retention_months_vivier"), now: nowMs() });
         const ev = LOG.recent(86400000), bk = BACKUP_DIR ? listBackups(BACKUP_DIR) : [];
-        return json(res, 200, { version: VERSION, startedAt: new Date(STARTED).toISOString(), timezone: TZ_REF, storage: storage(),
+        return json(res, 200, { version: VERSION, startedAt: new Date(STARTED).toISOString(), timezone: TZ_REF, storage: storage(), interrupteurs: { PIPELINE_V2_ENABLED: PIPELINE_V2, ODOO_ENABLED: ODOO },
           backups: { enabled: !!BACKUP_DIR, last: bk.at(-1) || null, count: bk.length, list: bk.slice(-11).reverse() },
           retention: { months: setting("retention_months"), monthsPool: setting("retention_months_vivier"), dueNow: r.due.length, soon: r.soon.slice(0, 50) },
           errors24h: ev.filter(e => e.level === "error").length, mailErrors24h: ev.filter(e => e.event === "mail_failed").length,

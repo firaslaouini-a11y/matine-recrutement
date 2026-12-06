@@ -30,5 +30,6 @@ if (fs.existsSync(dest)) {
 }
 fs.renameSync(tmp, dest);
 let photos = 0; const up = path.join(dir, "uploads");
-if (fs.existsSync(up)) { fs.mkdirSync(path.join(target, "uploads"), { recursive: true }); for (const f of fs.readdirSync(up)) { fs.copyFileSync(path.join(up, f), path.join(target, "uploads", f)); photos++; } }
+// attachments are flat files named by their id; anything else (a stray sub-folder…) is skipped, never a crash
+if (fs.existsSync(up)) { fs.mkdirSync(path.join(target, "uploads"), { recursive: true }); for (const e of fs.readdirSync(up, { withFileTypes: true })) { if (!e.isFile()) { console.log("Ignoré (pas un fichier joint) : uploads/" + e.name); continue; } fs.copyFileSync(path.join(up, e.name), path.join(target, "uploads", e.name)); photos++; } }
 console.log(`Restauration faite : ${docs} documents, ${photos} photo(s), base vérifiée (integrity_check = ok).`);

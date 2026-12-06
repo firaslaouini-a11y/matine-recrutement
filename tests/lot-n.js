@@ -51,7 +51,8 @@ const ENV = { ...process.env, DATA_DIR: DATA, ADMIN_PASSWORD: PW, ADMIN_USER: "r
     const right = (it) => stored.ltServeur.items.find(x => x.id === it.id).perm.indexOf(keys[it.id]); // served index of the right answer
     const all = scoreLogic({ reponses: s1.items.map(it => ({ id: it.id, choix: right(it) })) }, keys, stored.ltServeur);
     ok("bonnes réponses (ordre servi) → 6/6, score 100", all.bonnes === 6 && all.score === 100, JSON.stringify(all));
-    const cheat = scoreLogic({ reponses: [{ id: "S1", choix: 1 }, { id: "S1", choix: 1 }, { id: s1.items[0].id, choix: right(s1.items[0]) }, { id: s1.items[0].id, choix: right(s1.items[0]) }] }, keys, stored.ltServeur);
+    const notDrawn = bank.find(x => !s1.items.some(y => y.id === x.id)).id; // a question that was NOT drawn
+    const cheat = scoreLogic({ reponses: [{ id: notDrawn, choix: keys[notDrawn] }, { id: notDrawn, choix: keys[notDrawn] }, { id: s1.items[0].id, choix: right(s1.items[0]) }, { id: s1.items[0].id, choix: right(s1.items[0]) }] }, keys, stored.ltServeur);
     ok("question non tirée ignorée, doublon compté une fois, questions manquantes = fausses", cheat.total === 6 && cheat.bonnes === 1, JSON.stringify(cheat));
     /* ---------- application documents: no delete by the candidate */
     const del = await api("api/db", { op: "delete", path: `dossiers/${U}/c/campN` });
@@ -85,6 +86,16 @@ const ENV = { ...process.env, DATA_DIR: DATA, ADMIN_PASSWORD: PW, ADMIN_USER: "r
       ok("Edge : message immédiat « ouvrez ce lien dans Google Chrome » + bouton pour copier le lien", seen, await ep.evaluate(() => document.getElementById("nav-check")?.outerHTML.slice(0, 300)));
       await eb.close();
     }
+    /* ---------- switches of the next parts: off by default, Odoo routes closed */
+    const sys = await (await fetch(BASE + "api/admin/system", { headers: A })).json();
+    ok("interrupteurs : PIPELINE_V2_ENABLED et ODOO_ENABLED désactivés par défaut", sys.interrupteurs?.PIPELINE_V2_ENABLED === false && sys.interrupteurs?.ODOO_ENABLED === false, JSON.stringify(sys.interrupteurs));
+    ok("ODOO_ENABLED désactivé : /api/odoo/* répond 404", (await fetch(BASE + "api/odoo/events", { method: "POST", headers: { "content-type": "application/json", "x-mc": "1" }, body: "{}" })).status === 404);
+    /* ---------- restore.cjs: a sub-folder among the attachments is skipped, never a crash */
+    { const B = path.join(DATA, "bk-test"); fs.mkdirSync(path.join(B, "uploads", "dossier-parasite"), { recursive: true });
+      const zlib = require("zlib"); fs.writeFileSync(path.join(B, "recrutement.sqlite.gz"), zlib.gzipSync(fs.readFileSync(path.join(DATA, "recrutement.sqlite"))));
+      fs.writeFileSync(path.join(B, "uploads", PH), JPG);
+      const rs = spawnSync(process.execPath, [path.join(APP_DIR, "scripts", "restore.cjs"), B, path.join(DATA, "restaure")], { encoding: "utf8" });
+      ok("restore.cjs : sous-dossier parmi les fichiers joints ignoré, restauration complète", rs.status === 0 && /1 photo/.test(rs.stdout) && /Ignoré/.test(rs.stdout), rs.stdout + rs.stderr); }
     /* ---------- launcher: Windows line endings */
     const cmd = fs.readFileSync(path.join(APP_DIR, "Analyse-IA-Claude.cmd"));
     ok("Analyse-IA-Claude.cmd : fins de ligne Windows, identifiant vérifié", cmd.includes(Buffer.from("\r\n")) && !/[^\r]\n/.test(cmd.toString("latin1")) && /findstr/.test(cmd.toString()));

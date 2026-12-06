@@ -1,0 +1,81 @@
+# Non-régression et retour arrière
+
+## Points de retour
+
+| Point | Valeur |
+|---|---|
+| Commit en production avant le pipeline | `263fdb9300930a234b85c71441951d0b6012c0cf` (6 décembre 2026, 16 h 31, déployé à 16 h 40, identique à `/health`) |
+| Tag Git | `v3-avant-pipeline` (annoté, pointant sur ce commit) |
+| Archive Git complète | `C:\Users\Firas AOUINI\Downloads\matine-v3-avant-pipeline.bundle`, vérifiée par `git bundle verify` : historique complet, 9 références. **À copier dans le dossier synchronisé avec SharePoint ou OneDrive.** |
+| Dépôt distant | aucun pour l'instant : le tag n'a pas pu être poussé (voir le dépôt GitHub privé, encore à créer) |
+| Sauvegarde des données de production | sur le serveur : `/home/matine-recrutement/backups/v3-avant-pipeline-2026-12-06-1742/` (base compressée, 56 documents, et 18 fichiers joints). Prise sur le serveur, sans copie sur le PC (données de candidats). |
+| Test de restauration | `scripts/restore.cjs` lancé sur le serveur vers un dossier temporaire, jamais vers `recrutement/data` : 56 documents, 18 fichiers joints, intégrité OK, puis dossier temporaire supprimé (6 décembre 2026). |
+
+Le tag `v3-avant-pipeline` est mentionné dans ce document mais n'en fait pas partie. Les tags suivants (`v4-pipeline`, `v5-odoo`) seront notés ici, avec leur archive et leur sauvegarde, avant chaque mise en production.
+
+## Branches
+
+- `main` : la production. Pas de commit direct avant validation.
+- `feature/pipeline` : partie 1, créée à partir de `v3-avant-pipeline`.
+- `feature/odoo` : partie 2, créée plus tard à partir du tag de la partie 1.
+
+## Interrupteurs (désactivés par défaut)
+
+| Réglage (`.env` du serveur) | Effet quand il est désactivé |
+|---|---|
+| `PIPELINE_V2_ENABLED` | Aucun onglet Pipeline, aucun formulaire de feedback, aucune file d'e-mails, aucun rôle Intervieweur : l'application se comporte exactement comme la version `v3-avant-pipeline`. |
+| `ODOO_ENABLED` | Les routes `/api/odoo/*` répondent 404, aucun échange avec Odoo. |
+
+Leur état s'affiche dans l'onglet Système (mode administrateur).
+
+## Inventaire à ne pas casser
+
+Tout ce qui est décrit dans `ETAT-ET-PROMPTS.txt` (partie 1) doit fonctionner à l'identique. Chaque point est couvert par les tests automatiques (`node tests/run-all.js`, 632 vérifications au 6 décembre).
+
+- **Parcours candidat** :
+  - accueil, PFE Book, offres d'emploi ;
+  - consentements (loi 2004-63, INPDP) ;
+  - candidature avec le CV en PDF lu sur le poste, présélection ;
+  - entretien **oral obligatoire** avec Lina (dictée sur l'appareil, 20 minutes imposées par le serveur, relances) ;
+  - test de 6 questions tirées par le serveur ;
+  - Mon espace candidat (compte, suivi, étape, suppression) ;
+  - reprise après coupure.
+  - Tests : `run`, `e2e`, `written`, `nokey`, `candspace`, `account`, `lot-a`, `lot-c`, `lot-g`, `lot-l`, `lot-n`.
+- **Espace recruteur** :
+  - vue d'ensemble, candidats (10 par page), fiche ;
+  - recommandations, pré-évaluation sans IA, preuves ;
+  - photo masquée jusqu'à la validation ;
+  - étapes, campagnes, modèles ;
+  - évaluation via claude.ai et Claude Code ;
+  - audit de biais et contrôles qualité ;
+  - onglet Système et journal ;
+  - exports Excel, CSV et PDF ;
+  - vue RH et mode administrateur.
+  - Tests : `e2e`, `phase2`, `lot-b`, `lot-e`, `lot-f`, `lot-h`, `lot-j`, `lot-m`.
+- **Claude Code** :
+  - serveur MCP `matine-recrutement` (16 outils, ressources, prompt) ;
+  - `/evaluer-candidatures` ;
+  - skills `trier-cv`, `calibrer-evaluation`, `creer-campagne`, `enrichir-relances`, `preparer-entretien-manager`, `rapprocher-vivier`, `evaluer-langues`.
+  - Tests : `lot-i`, `lot-k`.
+- **Exploitation** :
+  - sauvegardes quotidiennes et avant chaque déploiement ;
+  - anonymisation à 12 et 24 mois ;
+  - sécurité (CSP, contrôle de l'origine, droits côté serveur) ;
+  - déploiement avec tests et migrations essayées sur une copie.
+  - Tests : `lot-e`, `lot-f`, `lot-n`, `phase2`.
+
+## Retour arrière (du plus léger au plus lourd)
+
+1. **Désactiver l'interrupteur** : dans le `.env` du serveur, `PIPELINE_V2_ENABLED=false` ou `ODOO_ENABLED=false`, puis redémarrer le site. Pas de redéploiement.
+2. **Redéployer l'ancien code** :
+   ```
+   git switch -c retour-v3 v3-avant-pipeline
+   .\deploy\push-alwaysdata.ps1
+   ```
+   Les migrations n'ajoutent que des éléments, l'ancien code ignore les nouveaux champs, et les candidatures reçues entre-temps sont conservées. Ce retour arrière sera testé sur une copie locale avant la fin de la partie 1.
+3. **Restaurer les données** avec `scripts/restore.cjs` : en dernier recours seulement, et **uniquement sur demande explicite de l'administrateur**. Tout ce qui a été reçu depuis la sauvegarde serait perdu. Sur le serveur :
+   1. arrêter le site dans l'administration alwaysdata ;
+   2. lancer `node recrutement/scripts/restore.cjs <dossier de sauvegarde> recrutement/data --force` ;
+   3. redémarrer le site.
+
+**Règle** : aucune migration ne supprime ni ne renomme une colonne ou un champ existant.
