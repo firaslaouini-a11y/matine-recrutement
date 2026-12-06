@@ -96,8 +96,36 @@ export const MIGRATIONS = [
       const r = db.prepare("SELECT data FROM docs WHERE path = 'config/logique'").get();
       const d = r ? JSON.parse(r.data) : {}; d.cles ??= {};
       let n = 0; for (const it of items) if (typeof it.r === "number" && typeof d.cles[it.id] !== "number") { d.cles[it.id] = it.r; n++; }
+      // (added with migration 007: a fresh database records which order of the options its keys follow)
+      if (!r) d.banqueVersion = JSON.parse(fs.readFileSync(new URL("./banques/logique.json", import.meta.url), "utf8")).version;
       if (!n && r) return;
       db.prepare("INSERT INTO docs(path, parent, data, updated) VALUES('config/logique', 'config', ?, ?) ON CONFLICT(path) DO UPDATE SET data = excluded.data, updated = excluded.updated").run(JSON.stringify(d), Date.now());
+    },
+  },
+  {
+    id: "007-banque-logique-ordre",
+    // v3, final review: in bank version 2 the right answer was most often the 2nd option (28 questions out of 44).
+    // Bank version 3 spreads it evenly (11 per position). Everything that stored an index in the OLD order is converted
+    // with NEW_POS[id][old index]: the keys in config/logique, the answers of earlier dossiers (logique.reponses and an
+    // unfinished lt.answers), and the server draws (ltServeur.perm, whose served answers themselves do not change).
+    // A database whose keys already follow version 3 (banqueVersion 3, a fresh install) is left as it is.
+    up(db) {
+      const NEW_POS = {"S1":[1,0,2,3],"S2":[0,1,2,3],"S3":[0,2,1,3],"S4":[0,3,1,2],"S5":[1,0,2,3],"S6":[1,0,2,3],"S7":[0,2,1,3],"S8":[0,3,1,2],"S9":[1,0,2,3],"S10":[0,2,1,3],"S11":[2,0,1,3],"N1":[0,1,2,3],"N2":[2,0,1,3],"N3":[0,3,1,2],"N4":[1,0,2,3],"N5":[0,1,2,3],"N6":[2,0,1,3],"N7":[0,3,1,2],"N8":[1,0,2,3],"N9":[0,2,1,3],"N10":[0,2,1,3],"N11":[0,3,1,2],"P1":[0,1,2,3],"P2":[0,3,1,2],"P3":[0,1,2,3],"P4":[0,1,2,3],"P5":[0,1,2,3],"P6":[0,3,1,2],"P7":[1,0,2,3],"P8":[0,2,1,3],"P9":[2,0,1,3],"P10":[0,3,1,2],"P11":[0,1,2,3],"V1":[0,3,1,2],"V2":[1,2,3,0],"V3":[0,1,2,3],"V4":[0,2,1,3],"V5":[0,3,1,2],"V6":[1,0,2,3],"V7":[0,1,2,3],"V8":[2,0,1,3],"V9":[0,1,2,3],"V10":[1,0,2,3],"V11":[0,2,3,1]};
+      const conv = (id, i) => Number.isInteger(i) && NEW_POS[id] ? NEW_POS[id][i] ?? i : i;
+      const r = db.prepare("SELECT data FROM docs WHERE path = 'config/logique'").get();
+      const cfg = r ? JSON.parse(r.data) : null;
+      if (cfg?.banqueVersion >= 3) return;
+      const put = db.prepare("UPDATE docs SET data = ? WHERE path = ?");
+      if (cfg) { for (const id of Object.keys(cfg.cles || {})) cfg.cles[id] = conv(id, cfg.cles[id]); cfg.banqueVersion = 3; put.run(JSON.stringify(cfg), "config/logique"); }
+      for (const row of db.prepare("SELECT path, data FROM docs WHERE path LIKE 'dossiers/%/c/%'").all()) {
+        const d = JSON.parse(row.data); let ch = false;
+        if (Array.isArray(d.ltServeur?.items)) { for (const it of d.ltServeur.items) if (Array.isArray(it.perm)) { it.perm = it.perm.map(i => conv(it.id, i)); ch = true; } }
+        else {
+          for (const a of d.logique?.reponses || []) if (Number.isInteger(a?.choix)) { a.choix = conv(a.id, a.choix); ch = true; }
+          for (const a of d.lt?.answers || []) if (Number.isInteger(a?.choix)) { a.choix = conv(a.id, a.choix); ch = true; }
+        }
+        if (ch) put.run(JSON.stringify(d), row.path);
+      }
     },
   },
 ];

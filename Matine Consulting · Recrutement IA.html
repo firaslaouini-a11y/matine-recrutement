@@ -1049,30 +1049,30 @@ const NIVEAUX = { bac5:"Bac+5", bac4:"Bac+4", bac3:"Bac+3" };
 /* v3 lot D: the full bank (44 questions, banques/logique.json) is loaded from the server without its keys and
    replaces the 24 questions below, kept as a fallback (claude.ai version, server unreachable) */
 const LOGIC = [
-  { id:"S1", cat:"S", lvl:1, q:"Quel nombre complète la suite : 2, 6, 12, 20, 30, … ?", o:["40","42","44","36"] },
+  { id:"S1", cat:"S", lvl:1, q:"Quel nombre complète la suite : 2, 6, 12, 20, 30, … ?", o:["42","40","44","36"] },
   { id:"S2", cat:"S", lvl:1, q:"Quel nombre complète la suite : 3, 9, 27, 81, … ?", o:["162","243","324","216"] },
-  { id:"S3", cat:"S", lvl:1, q:"Quelle lettre complète la suite : A, C, F, J, … ?", o:["N","O","P","M"] },
-  { id:"S4", cat:"S", lvl:2, q:"Quel nombre complète la suite : 2, 3, 5, 9, 17, … ?", o:["31","33","34","32"] },
-  { id:"S5", cat:"S", lvl:2, q:"Quel nombre complète la suite : 4, 9, 25, 49, 121, … ?", o:["144","169","196","156"] },
-  { id:"S6", cat:"S", lvl:2, q:"Quel nombre complète la suite : 7, 10, 8, 11, 9, 12, … ?", o:["10","13","11","8"] },
+  { id:"S3", cat:"S", lvl:1, q:"Quelle lettre complète la suite : A, C, F, J, … ?", o:["N","P","O","M"] },
+  { id:"S4", cat:"S", lvl:2, q:"Quel nombre complète la suite : 2, 3, 5, 9, 17, … ?", o:["31","34","32","33"] },
+  { id:"S5", cat:"S", lvl:2, q:"Quel nombre complète la suite : 4, 9, 25, 49, 121, … ?", o:["169","144","196","156"] },
+  { id:"S6", cat:"S", lvl:2, q:"Quel nombre complète la suite : 7, 10, 8, 11, 9, 12, … ?", o:["13","10","11","8"] },
   { id:"N1", cat:"N", lvl:1, q:"Un article coûte 80 DT. Avec une remise de 25 %, quel est son prix ?", o:["55 DT","60 DT","65 DT","56 DT"] },
-  { id:"N2", cat:"N", lvl:1, q:"12 consultants traitent 36 dossiers en 3 jours. Combien de dossiers traite un consultant par jour ?", o:["1","3","0,5","2"] },
-  { id:"N3", cat:"N", lvl:1, q:"Le chiffre d’affaires passe de 200 000 à 250 000 €. Quelle est la hausse en pourcentage ?", o:["20 %","25 %","50 %","30 %"] },
-  { id:"N4", cat:"N", lvl:2, q:"Un prix augmente de 20 %, puis baisse de 20 %. Quelle est la variation totale ?", o:["0 %","−4 %","+4 %","−2 %"] },
+  { id:"N2", cat:"N", lvl:1, q:"12 consultants traitent 36 dossiers en 3 jours. Combien de dossiers traite un consultant par jour ?", o:["3","0,5","1","2"] },
+  { id:"N3", cat:"N", lvl:1, q:"Le chiffre d’affaires passe de 200 000 à 250 000 €. Quelle est la hausse en pourcentage ?", o:["20 %","50 %","30 %","25 %"] },
+  { id:"N4", cat:"N", lvl:2, q:"Un prix augmente de 20 %, puis baisse de 20 %. Quelle est la variation totale ?", o:["−4 %","0 %","+4 %","−2 %"] },
   { id:"N5", cat:"N", lvl:2, q:"Une entreprise réalise une marge de 30 % sur son prix de vente. Si le coût est de 70 €, quel est le prix de vente ?", o:["91 €","100 €","97 €","105 €"] },
-  { id:"N6", cat:"N", lvl:2, q:"Une population croît de 10 % par an. Après 2 ans, elle compte 12 100 habitants. Combien en comptait-elle au départ ?", o:["10 000","10 100","9 800","11 000"] },
+  { id:"N6", cat:"N", lvl:2, q:"Une population croît de 10 % par an. Après 2 ans, elle compte 12 100 habitants. Combien en comptait-elle au départ ?", o:["10 100","9 800","10 000","11 000"] },
   { id:"P1", cat:"P", lvl:1, q:"Ali est plus grand que Sami. Sami est plus grand que Karim. Qui est le plus petit ?", o:["Ali","Sami","Karim","Impossible à dire"] },
-  { id:"P2", cat:"P", lvl:1, q:"Une réunion commence à 9 h 40 et dure 1 h 35. À quelle heure se termine-t-elle ?", o:["11 h 05","11 h 15","11 h 25","11 h 35"] },
+  { id:"P2", cat:"P", lvl:1, q:"Une réunion commence à 9 h 40 et dure 1 h 35. À quelle heure se termine-t-elle ?", o:["11 h 05","11 h 25","11 h 35","11 h 15"] },
   { id:"P3", cat:"P", lvl:1, q:"5 machines fabriquent 5 pièces en 5 minutes. Combien de minutes faut-il à 100 machines pour fabriquer 100 pièces ?", o:["5","20","100","1"] },
   { id:"P4", cat:"P", lvl:2, q:"Dans une équipe de 30 personnes, 18 parlent anglais, 15 parlent arabe et 5 ne parlent aucune des deux langues. Combien parlent les deux ?", o:["3","8","10","13"] },
   { id:"P5", cat:"P", lvl:2, q:"Trois boîtes sont étiquetées « Pommes », « Oranges » et « Mélange », mais toutes les étiquettes sont fausses. Dans quelle boîte faut-il tirer un seul fruit pour tout réétiqueter ?", o:["Pommes","Oranges","Mélange","Impossible avec un seul tirage"] },
-  { id:"P6", cat:"P", lvl:2, q:"Un client paie en 3 versements : le 2ᵉ est le double du 1ᵉʳ, le 3ᵉ le triple du 1ᵉʳ. Le total est de 1 200 €. Combien vaut le 2ᵉ versement ?", o:["200 €","400 €","600 €","300 €"] },
-  { id:"V1", cat:"V", lvl:1, q:"« Rapide » est à « lent » ce que « abondant » est à :", o:["nombreux","rare","plein","riche"] },
-  { id:"V2", cat:"V", lvl:1, q:"Quel mot ne fait pas partie du groupe ?", o:["Bilan","Compte de résultat","Tableau de flux","Organigramme"] },
+  { id:"P6", cat:"P", lvl:2, q:"Un client paie en 3 versements : le 2ᵉ est le double du 1ᵉʳ, le 3ᵉ le triple du 1ᵉʳ. Le total est de 1 200 €. Combien vaut le 2ᵉ versement ?", o:["200 €","600 €","300 €","400 €"] },
+  { id:"V1", cat:"V", lvl:1, q:"« Rapide » est à « lent » ce que « abondant » est à :", o:["nombreux","plein","riche","rare"] },
+  { id:"V2", cat:"V", lvl:1, q:"Quel mot ne fait pas partie du groupe ?", o:["Organigramme","Bilan","Compte de résultat","Tableau de flux"] },
   { id:"V3", cat:"V", lvl:1, q:"Tous les consultants de l’équipe parlent anglais. Yasmine ne parle pas anglais. Que peut-on conclure ?", o:["Yasmine est consultante de l’équipe","Yasmine n’est pas consultante de l’équipe","Certains consultants ne parlent pas anglais","On ne peut rien conclure"] },
-  { id:"V4", cat:"V", lvl:2, q:"Certains analystes sont ingénieurs. Tous les ingénieurs savent coder. Quelle conclusion est certaine ?", o:["Tous les analystes savent coder","Certains analystes savent coder","Aucun analyste ne sait coder","Tous ceux qui codent sont ingénieurs"] },
-  { id:"V5", cat:"V", lvl:2, q:"Si le projet est livré à temps, le client renouvelle son contrat. Le client n’a pas renouvelé. Que peut-on conclure ?", o:["Le projet a été livré à temps","Le projet n’a pas été livré à temps","Le client trouvait le prix trop élevé","On ne peut rien conclure"] },
-  { id:"V6", cat:"V", lvl:2, q:"Quel est le contraire de « pérenne » ?", o:["durable","éphémère","ancien","fragile"] }
+  { id:"V4", cat:"V", lvl:2, q:"Certains analystes sont ingénieurs. Tous les ingénieurs savent coder. Quelle conclusion est certaine ?", o:["Tous les analystes savent coder","Aucun analyste ne sait coder","Certains analystes savent coder","Tous ceux qui codent sont ingénieurs"] },
+  { id:"V5", cat:"V", lvl:2, q:"Si le projet est livré à temps, le client renouvelle son contrat. Le client n’a pas renouvelé. Que peut-on conclure ?", o:["Le projet a été livré à temps","Le client trouvait le prix trop élevé","On ne peut rien conclure","Le projet n’a pas été livré à temps"] },
+  { id:"V6", cat:"V", lvl:2, q:"Quel est le contraire de « pérenne » ?", o:["éphémère","durable","ancien","fragile"] }
 ];
 const BANQUES = { relances:{ textes:{}, questions:{} } };
 const BANQUES_READY = (window.__SELF_HOSTED ? Promise.all([

@@ -53,7 +53,25 @@ const url = (f) => require("url").pathToFileURL(path.join(APP_DIR, f)).href;
   mdb.prepare("INSERT INTO docs VALUES('config/logique', 'config', ?, 0)").run(JSON.stringify({ cles: { S1: 3 } }));
   MIGRATIONS.find(m => m.id === "006-banque-logique").up(mdb); MIGRATIONS.find(m => m.id === "006-banque-logique").up(mdb);
   const cl = JSON.parse(mdb.prepare("SELECT data FROM docs WHERE path = 'config/logique'").get().data).cles;
-  ok("migration 006 : toutes les clés présentes, une clé existante jamais modifiée, rejouable", Object.keys(cl).length === bank.length && cl.S1 === 3 && cl.S7 === 1 && cl.V11 === 3);
+  ok("migration 006 : toutes les clés présentes, une clé existante jamais modifiée, rejouable", Object.keys(cl).length === bank.length && cl.S1 === 3 && typeof cl.S7 === "number" && typeof cl.V11 === "number");
+  /* version 3: the right answer spread over the 4 positions; migration 007 converts keys, answers and draws */
+  ok("banque v3 : bonne réponse répartie (11 fois à chaque position)", [0, 1, 2, 3].every(p => bank.filter(x => x.r === p).length === 11), [0, 1, 2, 3].map(p => bank.filter(x => x.r === p).length).join("/"));
+  {
+    const { scoreLogic } = await import(url("scoring.js"));
+    const m7 = MIGRATIONS.find(m => m.id === "007-banque-logique-ordre");
+    const OLD = { S1: 1, N1: 1, P1: 2, V2: 3, S6: 0, V11: 3 }; // keys in the order of version 2
+    const d7 = new DatabaseSync(":memory:");
+    d7.exec("CREATE TABLE docs (path TEXT PRIMARY KEY, parent TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL)");
+    const ins = d7.prepare("INSERT INTO docs VALUES(?, ?, ?, 0)");
+    ins.run("config/logique", "config", JSON.stringify({ cles: OLD }));
+    const ancien = { logique: { reponses: [{ id: "S1", choix: 1 }, { id: "N1", choix: 0 }, { id: "P1", choix: 2 }, { id: "V2", choix: 3 }] } };
+    const tire = { ltServeur: { items: [{ id: "S6", perm: [3, 0, 1, 2] }, { id: "V11", perm: [2, 3, 0, 1] }] }, logique: { reponses: [{ id: "S6", choix: 1 }, { id: "V11", choix: 0 }] } };
+    ins.run("dossiers/a/c/x", "dossiers/a/c", JSON.stringify(ancien)); ins.run("dossiers/b/c/x", "dossiers/b/c", JSON.stringify(tire));
+    const sc = () => { const k = JSON.parse(d7.prepare("SELECT data FROM docs WHERE path = 'config/logique'").get().data).cles; return ["a", "b"].map(u => { const d = JSON.parse(d7.prepare("SELECT data FROM docs WHERE path = ?").get(`dossiers/${u}/c/x`).data); return scoreLogic(d.logique, k, d.ltServeur).bonnes; }); };
+    const before = sc(); m7.up(d7); const after = sc(); m7.up(d7); const again = sc();
+    const k3 = JSON.parse(d7.prepare("SELECT data FROM docs WHERE path = 'config/logique'").get().data);
+    ok("migration 007 : mêmes scores avant et après (anciens dossiers et tirages serveur), rejouable", JSON.stringify(before) === "[3,1]" && JSON.stringify(after) === JSON.stringify(before) && JSON.stringify(again) === JSON.stringify(before) && k3.banqueVersion === 3 && k3.cles.S1 === bank.find(x => x.id === "S1").r && k3.cles.V2 === bank.find(x => x.id === "V2").r, JSON.stringify({ before, after, again, k3 }));
+  }
 
   /* ---------- server: public bank without keys; statistics per question */
   fs.rmSync(DATA, { recursive: true, force: true }); fs.mkdirSync(DATA, { recursive: true });

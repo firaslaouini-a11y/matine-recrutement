@@ -142,9 +142,10 @@ let REV = Date.now(); // bumped on every write; clients poll it to refresh their
 const bump = () => { REV++; };
 
 // The reasoning-test answer key lives server-side only (editors read it through the rules below).
+// (migration 006 creates it from banques/logique.json; this only covers a database where it was deleted by hand)
 if (!q.get.get("config/logique")) {
-  const cles = { S1:1,S2:1,S3:1,S4:1,S5:1,S6:0,N1:1,N2:0,N3:1,N4:1,N5:1,N6:0,P1:2,P2:1,P3:0,P4:1,P5:2,P6:1,V1:1,V2:3,V3:1,V4:1,V5:1,V6:1 };
-  q.put.run("config/logique", "config", JSON.stringify({ cles }), Date.now());
+  try { const b = JSON.parse(fs.readFileSync(path.join(HERE, "banques", "logique.json"), "utf8"));
+    q.put.run("config/logique", "config", JSON.stringify({ cles: Object.fromEntries(b.items.map(it => [it.id, it.r])), banqueVersion: b.version }), Date.now()); } catch {}
 }
 
 /* ------------------------------------------------------------- access rules

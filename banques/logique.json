@@ -1,50 +1,358 @@
 {
- "version": 2,
- "note": "Banque du test de raisonnement (v3 lot D). cat : S suites logiques, N raisonnement numérique, P résolution de problèmes, V logique verbale. lvl : 1 standard, 2 avancé. r = index de la bonne réponse dans o : il reste sur le serveur (jamais envoyé au navigateur). 6 questions tirées par candidat, équilibrées par type. Modifier ce fichier, puis tester et déployer : la migration 006 et le démarrage du serveur reportent les clés manquantes dans config/logique sans écraser les existantes.",
+ "version": 3,
+ "note": "Banque du test de raisonnement (v3 lot D). cat : S suites logiques, N raisonnement numérique, P résolution de problèmes, V logique verbale. lvl : 1 standard, 2 avancé. r = index de la bonne réponse dans o : il reste sur le serveur (jamais envoyé au navigateur). 6 questions tirées par le serveur pour chaque candidat, options mélangées pour lui ; la bonne réponse est répartie sur les 4 positions (version 3, migration 007), équilibrées par type. Modifier ce fichier, puis tester et déployer : la migration 006 et le démarrage du serveur reportent les clés manquantes dans config/logique sans écraser les existantes.",
  "items": [
-  { "id": "S1", "cat": "S", "lvl": 1, "q": "Quel nombre complète la suite : 2, 6, 12, 20, 30, … ?", "o": ["40", "42", "44", "36"], "r": 1 },
-  { "id": "S2", "cat": "S", "lvl": 1, "q": "Quel nombre complète la suite : 3, 9, 27, 81, … ?", "o": ["162", "243", "324", "216"], "r": 1 },
-  { "id": "S3", "cat": "S", "lvl": 1, "q": "Quelle lettre complète la suite : A, C, F, J, … ?", "o": ["N", "O", "P", "M"], "r": 1 },
-  { "id": "S4", "cat": "S", "lvl": 2, "q": "Quel nombre complète la suite : 2, 3, 5, 9, 17, … ?", "o": ["31", "33", "34", "32"], "r": 1 },
-  { "id": "S5", "cat": "S", "lvl": 2, "q": "Quel nombre complète la suite : 4, 9, 25, 49, 121, … ?", "o": ["144", "169", "196", "156"], "r": 1 },
-  { "id": "S6", "cat": "S", "lvl": 2, "q": "Quel nombre complète la suite : 7, 10, 8, 11, 9, 12, … ?", "o": ["10", "13", "11", "8"], "r": 0 },
-  { "id": "S7", "cat": "S", "lvl": 1, "q": "Quel nombre complète la suite : 1, 4, 9, 16, 25, … ?", "o": ["30", "36", "35", "49"], "r": 1 },
-  { "id": "S8", "cat": "S", "lvl": 1, "q": "Quel nombre complète la suite : 5, 10, 20, 40, … ?", "o": ["60", "80", "70", "90"], "r": 1 },
-  { "id": "S9", "cat": "S", "lvl": 1, "q": "Quelle lettre complète la suite : B, D, F, H, … ?", "o": ["I", "J", "K", "L"], "r": 1 },
-  { "id": "S10", "cat": "S", "lvl": 2, "q": "Quel nombre complète la suite : 1, 1, 2, 3, 5, 8, 13, … ?", "o": ["18", "20", "21", "26"], "r": 2 },
-  { "id": "S11", "cat": "S", "lvl": 2, "q": "Quel nombre complète la suite : 2, 6, 7, 21, 22, 66, … ?", "o": ["67", "198", "68", "132"], "r": 0 },
-  { "id": "N1", "cat": "N", "lvl": 1, "q": "Un article coûte 80 DT. Avec une remise de 25 %, quel est son prix ?", "o": ["55 DT", "60 DT", "65 DT", "56 DT"], "r": 1 },
-  { "id": "N2", "cat": "N", "lvl": 1, "q": "12 consultants traitent 36 dossiers en 3 jours. Combien de dossiers traite un consultant par jour ?", "o": ["1", "3", "0,5", "2"], "r": 0 },
-  { "id": "N3", "cat": "N", "lvl": 1, "q": "Le chiffre d’affaires passe de 200 000 à 250 000 €. Quelle est la hausse en pourcentage ?", "o": ["20 %", "25 %", "50 %", "30 %"], "r": 1 },
-  { "id": "N4", "cat": "N", "lvl": 2, "q": "Un prix augmente de 20 %, puis baisse de 20 %. Quelle est la variation totale ?", "o": ["0 %", "−4 %", "+4 %", "−2 %"], "r": 1 },
-  { "id": "N5", "cat": "N", "lvl": 2, "q": "Une entreprise réalise une marge de 30 % sur son prix de vente. Si le coût est de 70 €, quel est le prix de vente ?", "o": ["91 €", "100 €", "97 €", "105 €"], "r": 1 },
-  { "id": "N6", "cat": "N", "lvl": 2, "q": "Une population croît de 10 % par an. Après 2 ans, elle compte 12 100 habitants. Combien en comptait-elle au départ ?", "o": ["10 000", "10 100", "9 800", "11 000"], "r": 0 },
-  { "id": "N7", "cat": "N", "lvl": 1, "q": "Un consultant facture 600 DT par jour. Combien facture-t-il pour 15 jours ?", "o": ["8 000 DT", "9 000 DT", "9 600 DT", "7 500 DT"], "r": 1 },
-  { "id": "N8", "cat": "N", "lvl": 1, "q": "Sur 250 candidats, 40 % passent la présélection. Combien sont retenus ?", "o": ["80", "100", "120", "90"], "r": 1 },
-  { "id": "N9", "cat": "N", "lvl": 1, "q": "Un budget de 48 000 € est réparti entre 3 projets dans le rapport 1 : 2 : 3. Combien reçoit le plus gros projet ?", "o": ["16 000 €", "20 000 €", "24 000 €", "28 000 €"], "r": 2 },
-  { "id": "N10", "cat": "N", "lvl": 2, "q": "Un chiffre d’affaires de 500 k€ progresse de 10 % par an pendant 2 ans. Quel est-il à la fin ?", "o": ["600 k€", "605 k€", "610 k€", "620 k€"], "r": 1 },
-  { "id": "N11", "cat": "N", "lvl": 2, "q": "Une activité dégage une marge brute de 40 % sur un chiffre d’affaires de 2 M€, avec 500 k€ de charges fixes. Quel est son résultat ?", "o": ["200 k€", "300 k€", "500 k€", "800 k€"], "r": 1 },
-  { "id": "P1", "cat": "P", "lvl": 1, "q": "Ali est plus grand que Sami. Sami est plus grand que Karim. Qui est le plus petit ?", "o": ["Ali", "Sami", "Karim", "Impossible à dire"], "r": 2 },
-  { "id": "P2", "cat": "P", "lvl": 1, "q": "Une réunion commence à 9 h 40 et dure 1 h 35. À quelle heure se termine-t-elle ?", "o": ["11 h 05", "11 h 15", "11 h 25", "11 h 35"], "r": 1 },
-  { "id": "P3", "cat": "P", "lvl": 1, "q": "5 machines fabriquent 5 pièces en 5 minutes. Combien de minutes faut-il à 100 machines pour fabriquer 100 pièces ?", "o": ["5", "20", "100", "1"], "r": 0 },
-  { "id": "P4", "cat": "P", "lvl": 2, "q": "Dans une équipe de 30 personnes, 18 parlent anglais, 15 parlent arabe et 5 ne parlent aucune des deux langues. Combien parlent les deux ?", "o": ["3", "8", "10", "13"], "r": 1 },
-  { "id": "P5", "cat": "P", "lvl": 2, "q": "Trois boîtes sont étiquetées « Pommes », « Oranges » et « Mélange », mais toutes les étiquettes sont fausses. Dans quelle boîte faut-il tirer un seul fruit pour tout réétiqueter ?", "o": ["Pommes", "Oranges", "Mélange", "Impossible avec un seul tirage"], "r": 2 },
-  { "id": "P6", "cat": "P", "lvl": 2, "q": "Un client paie en 3 versements : le 2ᵉ est le double du 1ᵉʳ, le 3ᵉ le triple du 1ᵉʳ. Le total est de 1 200 €. Combien vaut le 2ᵉ versement ?", "o": ["200 €", "400 €", "600 €", "300 €"], "r": 1 },
-  { "id": "P7", "cat": "P", "lvl": 1, "q": "Un train part à 14 h 50 et arrive à 17 h 25. Combien de temps dure le trajet ?", "o": ["2 h 25", "2 h 35", "2 h 45", "3 h 35"], "r": 1 },
-  { "id": "P8", "cat": "P", "lvl": 1, "q": "Nadia a 3 ans de plus que Mehdi. Dans 5 ans, la somme de leurs âges sera 41. Quel âge a Mehdi aujourd’hui ?", "o": ["12", "13", "14", "16"], "r": 2 },
-  { "id": "P9", "cat": "P", "lvl": 1, "q": "Dans une file d’attente, Lina est 7ᵉ en partant du début et 5ᵉ en partant de la fin. Combien de personnes compte la file ?", "o": ["11", "12", "13", "10"], "r": 0 },
-  { "id": "P10", "cat": "P", "lvl": 2, "q": "Une tâche prend 6 heures à Amel seule et 3 heures à Youssef seul. Combien de temps leur faut-il s’ils travaillent ensemble ?", "o": ["1 h 30", "2 h", "2 h 30", "4 h 30"], "r": 1 },
-  { "id": "P11", "cat": "P", "lvl": 2, "q": "Un sac contient 3 billes rouges et 2 bleues. On tire deux billes sans remise. Quelle est la probabilité qu’elles soient toutes les deux rouges ?", "o": ["3/10", "9/25", "2/5", "1/2"], "r": 0 },
-  { "id": "V1", "cat": "V", "lvl": 1, "q": "« Rapide » est à « lent » ce que « abondant » est à :", "o": ["nombreux", "rare", "plein", "riche"], "r": 1 },
-  { "id": "V2", "cat": "V", "lvl": 1, "q": "Quel mot ne fait pas partie du groupe ?", "o": ["Bilan", "Compte de résultat", "Tableau de flux", "Organigramme"], "r": 3 },
-  { "id": "V3", "cat": "V", "lvl": 1, "q": "Tous les consultants de l’équipe parlent anglais. Yasmine ne parle pas anglais. Que peut-on conclure ?", "o": ["Yasmine est consultante de l’équipe", "Yasmine n’est pas consultante de l’équipe", "Certains consultants ne parlent pas anglais", "On ne peut rien conclure"], "r": 1 },
-  { "id": "V4", "cat": "V", "lvl": 2, "q": "Certains analystes sont ingénieurs. Tous les ingénieurs savent coder. Quelle conclusion est certaine ?", "o": ["Tous les analystes savent coder", "Certains analystes savent coder", "Aucun analyste ne sait coder", "Tous ceux qui codent sont ingénieurs"], "r": 1 },
-  { "id": "V5", "cat": "V", "lvl": 2, "q": "Si le projet est livré à temps, le client renouvelle son contrat. Le client n’a pas renouvelé. Que peut-on conclure ?", "o": ["Le projet a été livré à temps", "Le projet n’a pas été livré à temps", "Le client trouvait le prix trop élevé", "On ne peut rien conclure"], "r": 1 },
-  { "id": "V6", "cat": "V", "lvl": 2, "q": "Quel est le contraire de « pérenne » ?", "o": ["durable", "éphémère", "ancien", "fragile"], "r": 1 },
-  { "id": "V7", "cat": "V", "lvl": 1, "q": "« Médecin » est à « hôpital » ce que « professeur » est à :", "o": ["élève", "école", "livre", "diplôme"], "r": 1 },
-  { "id": "V8", "cat": "V", "lvl": 1, "q": "Quel mot est le synonyme de « concis » ?", "o": ["bref", "précis", "vague", "complet"], "r": 0 },
-  { "id": "V9", "cat": "V", "lvl": 1, "q": "Quel mot ne fait pas partie du groupe ?", "o": ["Trimestre", "Semestre", "Exercice", "Bénéfice"], "r": 3 },
-  { "id": "V10", "cat": "V", "lvl": 2, "q": "Aucun projet en retard n’est rentable. Ce projet est rentable. Que peut-on conclure ?", "o": ["Ce projet est en retard", "Ce projet n’est pas en retard", "Tous les projets à l’heure sont rentables", "On ne peut rien conclure"], "r": 1 },
-  { "id": "V11", "cat": "V", "lvl": 2, "q": "Si une offre est acceptée, une mission démarre. Une mission a démarré. Que peut-on conclure avec certitude ?", "o": ["L’offre a été acceptée", "L’offre n’a pas été acceptée", "Une offre a été refusée", "On ne peut rien conclure avec certitude"], "r": 3 }
+  {
+   "id": "S1",
+   "cat": "S",
+   "lvl": 1,
+   "q": "Quel nombre complète la suite : 2, 6, 12, 20, 30, … ?",
+   "o": ["42", "40", "44", "36"],
+   "r": 0
+  },
+  {
+   "id": "S2",
+   "cat": "S",
+   "lvl": 1,
+   "q": "Quel nombre complète la suite : 3, 9, 27, 81, … ?",
+   "o": ["162", "243", "324", "216"],
+   "r": 1
+  },
+  {
+   "id": "S3",
+   "cat": "S",
+   "lvl": 1,
+   "q": "Quelle lettre complète la suite : A, C, F, J, … ?",
+   "o": ["N", "P", "O", "M"],
+   "r": 2
+  },
+  {
+   "id": "S4",
+   "cat": "S",
+   "lvl": 2,
+   "q": "Quel nombre complète la suite : 2, 3, 5, 9, 17, … ?",
+   "o": ["31", "34", "32", "33"],
+   "r": 3
+  },
+  {
+   "id": "S5",
+   "cat": "S",
+   "lvl": 2,
+   "q": "Quel nombre complète la suite : 4, 9, 25, 49, 121, … ?",
+   "o": ["169", "144", "196", "156"],
+   "r": 0
+  },
+  {
+   "id": "S6",
+   "cat": "S",
+   "lvl": 2,
+   "q": "Quel nombre complète la suite : 7, 10, 8, 11, 9, 12, … ?",
+   "o": ["13", "10", "11", "8"],
+   "r": 1
+  },
+  {
+   "id": "S7",
+   "cat": "S",
+   "lvl": 1,
+   "q": "Quel nombre complète la suite : 1, 4, 9, 16, 25, … ?",
+   "o": ["30", "35", "36", "49"],
+   "r": 2
+  },
+  {
+   "id": "S8",
+   "cat": "S",
+   "lvl": 1,
+   "q": "Quel nombre complète la suite : 5, 10, 20, 40, … ?",
+   "o": ["60", "70", "90", "80"],
+   "r": 3
+  },
+  {
+   "id": "S9",
+   "cat": "S",
+   "lvl": 1,
+   "q": "Quelle lettre complète la suite : B, D, F, H, … ?",
+   "o": ["J", "I", "K", "L"],
+   "r": 0
+  },
+  {
+   "id": "S10",
+   "cat": "S",
+   "lvl": 2,
+   "q": "Quel nombre complète la suite : 1, 1, 2, 3, 5, 8, 13, … ?",
+   "o": ["18", "21", "20", "26"],
+   "r": 1
+  },
+  {
+   "id": "S11",
+   "cat": "S",
+   "lvl": 2,
+   "q": "Quel nombre complète la suite : 2, 6, 7, 21, 22, 66, … ?",
+   "o": ["198", "68", "67", "132"],
+   "r": 2
+  },
+  {
+   "id": "N1",
+   "cat": "N",
+   "lvl": 1,
+   "q": "Un article coûte 80 DT. Avec une remise de 25 %, quel est son prix ?",
+   "o": ["55 DT", "60 DT", "65 DT", "56 DT"],
+   "r": 1
+  },
+  {
+   "id": "N2",
+   "cat": "N",
+   "lvl": 1,
+   "q": "12 consultants traitent 36 dossiers en 3 jours. Combien de dossiers traite un consultant par jour ?",
+   "o": ["3", "0,5", "1", "2"],
+   "r": 2
+  },
+  {
+   "id": "N3",
+   "cat": "N",
+   "lvl": 1,
+   "q": "Le chiffre d’affaires passe de 200 000 à 250 000 €. Quelle est la hausse en pourcentage ?",
+   "o": ["20 %", "50 %", "30 %", "25 %"],
+   "r": 3
+  },
+  {
+   "id": "N4",
+   "cat": "N",
+   "lvl": 2,
+   "q": "Un prix augmente de 20 %, puis baisse de 20 %. Quelle est la variation totale ?",
+   "o": ["−4 %", "0 %", "+4 %", "−2 %"],
+   "r": 0
+  },
+  {
+   "id": "N5",
+   "cat": "N",
+   "lvl": 2,
+   "q": "Une entreprise réalise une marge de 30 % sur son prix de vente. Si le coût est de 70 €, quel est le prix de vente ?",
+   "o": ["91 €", "100 €", "97 €", "105 €"],
+   "r": 1
+  },
+  {
+   "id": "N6",
+   "cat": "N",
+   "lvl": 2,
+   "q": "Une population croît de 10 % par an. Après 2 ans, elle compte 12 100 habitants. Combien en comptait-elle au départ ?",
+   "o": ["10 100", "9 800", "10 000", "11 000"],
+   "r": 2
+  },
+  {
+   "id": "N7",
+   "cat": "N",
+   "lvl": 1,
+   "q": "Un consultant facture 600 DT par jour. Combien facture-t-il pour 15 jours ?",
+   "o": ["8 000 DT", "9 600 DT", "7 500 DT", "9 000 DT"],
+   "r": 3
+  },
+  {
+   "id": "N8",
+   "cat": "N",
+   "lvl": 1,
+   "q": "Sur 250 candidats, 40 % passent la présélection. Combien sont retenus ?",
+   "o": ["100", "80", "120", "90"],
+   "r": 0
+  },
+  {
+   "id": "N9",
+   "cat": "N",
+   "lvl": 1,
+   "q": "Un budget de 48 000 € est réparti entre 3 projets dans le rapport 1 : 2 : 3. Combien reçoit le plus gros projet ?",
+   "o": ["16 000 €", "24 000 €", "20 000 €", "28 000 €"],
+   "r": 1
+  },
+  {
+   "id": "N10",
+   "cat": "N",
+   "lvl": 2,
+   "q": "Un chiffre d’affaires de 500 k€ progresse de 10 % par an pendant 2 ans. Quel est-il à la fin ?",
+   "o": ["600 k€", "610 k€", "605 k€", "620 k€"],
+   "r": 2
+  },
+  {
+   "id": "N11",
+   "cat": "N",
+   "lvl": 2,
+   "q": "Une activité dégage une marge brute de 40 % sur un chiffre d’affaires de 2 M€, avec 500 k€ de charges fixes. Quel est son résultat ?",
+   "o": ["200 k€", "500 k€", "800 k€", "300 k€"],
+   "r": 3
+  },
+  {
+   "id": "P1",
+   "cat": "P",
+   "lvl": 1,
+   "q": "Ali est plus grand que Sami. Sami est plus grand que Karim. Qui est le plus petit ?",
+   "o": ["Ali", "Sami", "Karim", "Impossible à dire"],
+   "r": 2
+  },
+  {
+   "id": "P2",
+   "cat": "P",
+   "lvl": 1,
+   "q": "Une réunion commence à 9 h 40 et dure 1 h 35. À quelle heure se termine-t-elle ?",
+   "o": ["11 h 05", "11 h 25", "11 h 35", "11 h 15"],
+   "r": 3
+  },
+  {
+   "id": "P3",
+   "cat": "P",
+   "lvl": 1,
+   "q": "5 machines fabriquent 5 pièces en 5 minutes. Combien de minutes faut-il à 100 machines pour fabriquer 100 pièces ?",
+   "o": ["5", "20", "100", "1"],
+   "r": 0
+  },
+  {
+   "id": "P4",
+   "cat": "P",
+   "lvl": 2,
+   "q": "Dans une équipe de 30 personnes, 18 parlent anglais, 15 parlent arabe et 5 ne parlent aucune des deux langues. Combien parlent les deux ?",
+   "o": ["3", "8", "10", "13"],
+   "r": 1
+  },
+  {
+   "id": "P5",
+   "cat": "P",
+   "lvl": 2,
+   "q": "Trois boîtes sont étiquetées « Pommes », « Oranges » et « Mélange », mais toutes les étiquettes sont fausses. Dans quelle boîte faut-il tirer un seul fruit pour tout réétiqueter ?",
+   "o": ["Pommes", "Oranges", "Mélange", "Impossible avec un seul tirage"],
+   "r": 2
+  },
+  {
+   "id": "P6",
+   "cat": "P",
+   "lvl": 2,
+   "q": "Un client paie en 3 versements : le 2ᵉ est le double du 1ᵉʳ, le 3ᵉ le triple du 1ᵉʳ. Le total est de 1 200 €. Combien vaut le 2ᵉ versement ?",
+   "o": ["200 €", "600 €", "300 €", "400 €"],
+   "r": 3
+  },
+  {
+   "id": "P7",
+   "cat": "P",
+   "lvl": 1,
+   "q": "Un train part à 14 h 50 et arrive à 17 h 25. Combien de temps dure le trajet ?",
+   "o": ["2 h 35", "2 h 25", "2 h 45", "3 h 35"],
+   "r": 0
+  },
+  {
+   "id": "P8",
+   "cat": "P",
+   "lvl": 1,
+   "q": "Nadia a 3 ans de plus que Mehdi. Dans 5 ans, la somme de leurs âges sera 41. Quel âge a Mehdi aujourd’hui ?",
+   "o": ["12", "14", "13", "16"],
+   "r": 1
+  },
+  {
+   "id": "P9",
+   "cat": "P",
+   "lvl": 1,
+   "q": "Dans une file d’attente, Lina est 7ᵉ en partant du début et 5ᵉ en partant de la fin. Combien de personnes compte la file ?",
+   "o": ["12", "13", "11", "10"],
+   "r": 2
+  },
+  {
+   "id": "P10",
+   "cat": "P",
+   "lvl": 2,
+   "q": "Une tâche prend 6 heures à Amel seule et 3 heures à Youssef seul. Combien de temps leur faut-il s’ils travaillent ensemble ?",
+   "o": ["1 h 30", "2 h 30", "4 h 30", "2 h"],
+   "r": 3
+  },
+  {
+   "id": "P11",
+   "cat": "P",
+   "lvl": 2,
+   "q": "Un sac contient 3 billes rouges et 2 bleues. On tire deux billes sans remise. Quelle est la probabilité qu’elles soient toutes les deux rouges ?",
+   "o": ["3/10", "9/25", "2/5", "1/2"],
+   "r": 0
+  },
+  {
+   "id": "V1",
+   "cat": "V",
+   "lvl": 1,
+   "q": "« Rapide » est à « lent » ce que « abondant » est à :",
+   "o": ["nombreux", "plein", "riche", "rare"],
+   "r": 3
+  },
+  {
+   "id": "V2",
+   "cat": "V",
+   "lvl": 1,
+   "q": "Quel mot ne fait pas partie du groupe ?",
+   "o": ["Organigramme", "Bilan", "Compte de résultat", "Tableau de flux"],
+   "r": 0
+  },
+  {
+   "id": "V3",
+   "cat": "V",
+   "lvl": 1,
+   "q": "Tous les consultants de l’équipe parlent anglais. Yasmine ne parle pas anglais. Que peut-on conclure ?",
+   "o": ["Yasmine est consultante de l’équipe", "Yasmine n’est pas consultante de l’équipe", "Certains consultants ne parlent pas anglais", "On ne peut rien conclure"],
+   "r": 1
+  },
+  {
+   "id": "V4",
+   "cat": "V",
+   "lvl": 2,
+   "q": "Certains analystes sont ingénieurs. Tous les ingénieurs savent coder. Quelle conclusion est certaine ?",
+   "o": ["Tous les analystes savent coder", "Aucun analyste ne sait coder", "Certains analystes savent coder", "Tous ceux qui codent sont ingénieurs"],
+   "r": 2
+  },
+  {
+   "id": "V5",
+   "cat": "V",
+   "lvl": 2,
+   "q": "Si le projet est livré à temps, le client renouvelle son contrat. Le client n’a pas renouvelé. Que peut-on conclure ?",
+   "o": ["Le projet a été livré à temps", "Le client trouvait le prix trop élevé", "On ne peut rien conclure", "Le projet n’a pas été livré à temps"],
+   "r": 3
+  },
+  {
+   "id": "V6",
+   "cat": "V",
+   "lvl": 2,
+   "q": "Quel est le contraire de « pérenne » ?",
+   "o": ["éphémère", "durable", "ancien", "fragile"],
+   "r": 0
+  },
+  {
+   "id": "V7",
+   "cat": "V",
+   "lvl": 1,
+   "q": "« Médecin » est à « hôpital » ce que « professeur » est à :",
+   "o": ["élève", "école", "livre", "diplôme"],
+   "r": 1
+  },
+  {
+   "id": "V8",
+   "cat": "V",
+   "lvl": 1,
+   "q": "Quel mot est le synonyme de « concis » ?",
+   "o": ["précis", "vague", "bref", "complet"],
+   "r": 2
+  },
+  {
+   "id": "V9",
+   "cat": "V",
+   "lvl": 1,
+   "q": "Quel mot ne fait pas partie du groupe ?",
+   "o": ["Trimestre", "Semestre", "Exercice", "Bénéfice"],
+   "r": 3
+  },
+  {
+   "id": "V10",
+   "cat": "V",
+   "lvl": 2,
+   "q": "Aucun projet en retard n’est rentable. Ce projet est rentable. Que peut-on conclure ?",
+   "o": ["Ce projet n’est pas en retard", "Ce projet est en retard", "Tous les projets à l’heure sont rentables", "On ne peut rien conclure"],
+   "r": 0
+  },
+  {
+   "id": "V11",
+   "cat": "V",
+   "lvl": 2,
+   "q": "Si une offre est acceptée, une mission démarre. Une mission a démarré. Que peut-on conclure avec certitude ?",
+   "o": ["L’offre a été acceptée", "On ne peut rien conclure avec certitude", "L’offre n’a pas été acceptée", "Une offre a été refusée"],
+   "r": 1
+  }
  ]
 }
