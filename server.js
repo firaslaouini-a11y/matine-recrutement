@@ -14,6 +14,7 @@ import { migrate } from "./migrations.js";
 import { opaqueId, anonymisedDossier, gridOf, validateEvaluation, verifyQuotes, toStoredEval, ORIGINES, replaceable } from "./evaluation.js";
 import { scoreLogic } from "./scoring.js";
 import * as PL from "./pipeline.js";
+import { makeStore } from "./pipeline-store.js";
 import { makeLogger, dirSize, backupNow, listBackups, retentionScan, anonymiseApplication, deleteCandidate } from "./ops.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -671,69 +672,10 @@ const servedItems = (lt) => lt.items.map(({ id, perm }) => { const it = logicBan
    Stages, decisions, versioned feedback, prepared e-mails and interviewer accounts live in their own tables
    (migration 008): a candidate can never read them. THE ATS NEVER SENDS AN E-MAIL: drafts wait in a queue, the recruiter
    copies them and marks them sent by hand (part 2: Odoo sends them after the recruiter's click). */
-const APP_KEY_RE = /^([a-f0-9]{32})__([A-Za-z0-9_-]{1,64})$/; // « uid__campaign »
-function plDossier(key) {
-  const m = APP_KEY_RE.exec(String(key || "")); if (!m) return null;
-  const d = docData(`dossiers/${m[1]}/c/${m[2]}`); if (!d) return null;
-  return { key, uid: m[1], camp: m[2], d, c: docData("campagnes/" + m[2]) || {} };
-}
-const plState = (x) => db.prepare("SELECT * FROM pipeline_state WHERE key = ?").get(x.key) || { key: x.key, etape: PL.defaultStage(x.d), entered_at: Date.parse(x.d.termineAt || x.d.candidatureAt || x.d.createdAt || 0) || Date.now(), a_decider: null, derive: true };
-const plDecision = (key, etape) => db.prepare("SELECT decision, motif, par, at FROM stage_decision WHERE key = ? AND etape = ? ORDER BY id DESC LIMIT 1").get(key, etape) || null;
-function plTemplates() { const t = docData("config/emails")?.modeles || {}; const out = {}; for (const [k, v] of Object.entries(PL.EMAIL_TEMPLATES_DEF)) out[k] = { ...v, ...(t[k] || {}) }; return out; }
-function plPrepareEmail(x, modele, par, extra = {}) {
-  if (!modele) return null; const t = plTemplates()[modele]; if (!t) return null;
-  const lien = (PUBLIC_URL || "").replace(/\/$/, "") + "/#espace";
-  const f = PL.fillTemplate(t, { prenom: x.d.prenom || "", poste: x.c.titre || x.d.campagne || "", lien, etape: extra.etape || "", date: extra.date || "" });
-  const r = db.prepare("INSERT INTO email_queue(key, modele, destinataire, objet, corps, statut, cree_par, cree_at, maj_at) VALUES(?, ?, ?, ?, ?, 'brouillon', ?, ?, ?)").run(x.key, modele, x.d.email || null, f.objet, f.corps, par, Date.now(), Date.now());
-  return Number(r.lastInsertRowid);
-}
-// the stage the candidate sees in « Mon espace candidat » (a mirror in the dossier; « etape » is server-owned)
-function plMirror(x, to, at) {
-  const L = PL.candidateStages(x.c), index = to === PL.NON_RETENU.id ? -1 : L.findIndex(s => s.id === to), label = PL.stageLabel(x.c, to);
-  const cur = docData(`dossiers/${x.uid}/c/${x.camp}`) || x.d, iso = new Date(at).toISOString();
-  cur.etape = { index, label, at: iso, v2: to, historique: [...(cur.etape?.historique || []), { index, label, at: iso }].slice(-30) };
-  const p = `dossiers/${x.uid}/c/${x.camp}`; q.put.run(p, p.split("/").slice(0, -1).join("/"), JSON.stringify(cur), Date.now());
-  const ix = docData("dossiers/" + x.uid); if (ix) q.put.run("dossiers/" + x.uid, "dossiers", JSON.stringify({ ...ix, maj: iso }), Date.now());
-  bump();
-}
-function plMove(x, to, { motif, par, decision }) {
-  const st = plState(x), from = st.etape, dec = decision || plDecision(x.key, from)?.decision;
-  const err = PL.checkMove(x.c, from, to, { decision: dec, motif });
-  if (err) return { error: err };
-  const S = PL.stagesOf(x.c), i = S.findIndex(s => s.id === from), j = S.findIndex(s => s.id === to), now = Date.now();
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    db.prepare("INSERT INTO pipeline_state(key, uid, camp, etape, entered_at, updated_at, a_decider) VALUES(?, ?, ?, ?, ?, ?, NULL) ON CONFLICT(key) DO UPDATE SET etape = excluded.etape, entered_at = excluded.entered_at, updated_at = excluded.updated_at, a_decider = NULL").run(x.key, x.uid, x.camp, to, now, now);
-    db.prepare("INSERT INTO pipeline_history(key, from_etape, to_etape, motif, saut, par, at) VALUES(?, ?, ?, ?, ?, ?, ?)").run(x.key, from, to, String(motif || "").trim() || null, i >= 0 && j > i + 1 ? 1 : 0, par, now);
-    db.exec("COMMIT");
-  } catch (e) { try { db.exec("ROLLBACK"); } catch {} throw e; }
-  plMirror(x, to, now);
-  const emailId = plPrepareEmail(x, PL.templateForMove(to), par, { etape: PL.stageLabel(x.c, to) });
-  journal(par, "pipeline_etape", opaqueId(x.key, ADMIN_PASSWORD), `${PL.stageLabel(x.c, from)} → ${PL.stageLabel(x.c, to)}${i >= 0 && j > i + 1 ? " (étape sautée : motif saisi)" : ""}`);
-  return { ok: true, etape: to, emailId };
-}
-const plFeedback = (key) => db.prepare("SELECT id, etape, intervieweur, version, data, auteur, source, brouillon, remplace_par, at FROM stage_feedback WHERE key = ? ORDER BY etape, intervieweur, version").all(key).map(r => ({ ...r, data: JSON.parse(r.data) }));
-function plSaveFeedback(x, etape, f, auteur, { source = "saisie", brouillon = 0 } = {}) {
-  const S = PL.stagesOf(x.c); if (!S.some(s => s.id === etape && s.entretien)) return { error: "étape sans entretien" };
-  const errs = PL.checkFeedback(f, PL.gridOfStage(x.c, etape)); if (errs.length) return { error: errs.join(" ; ") };
-  const prev = db.prepare("SELECT id, version FROM stage_feedback WHERE key = ? AND etape = ? AND intervieweur = ? AND remplace_par IS NULL ORDER BY version DESC LIMIT 1").get(x.key, etape, f.intervieweur);
-  const data = { date: f.date, mode: f.mode, notes: f.notes, forts: f.forts || "", vigilance: f.vigilance || "", commentaire: f.commentaire || "", decision: f.decision, motif: String(f.motif || "").trim() };
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const r = db.prepare("INSERT INTO stage_feedback(key, etape, intervieweur, version, data, auteur, source, brouillon, at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)").run(x.key, etape, String(f.intervieweur).slice(0, 80), (prev?.version || 0) + 1, JSON.stringify(data), auteur, source, brouillon ? 1 : 0, Date.now());
-    if (prev) db.prepare("UPDATE stage_feedback SET remplace_par = ? WHERE id = ?").run(Number(r.lastInsertRowid), prev.id); // the older version stays, marked as replaced
-    db.exec("COMMIT");
-    return { ok: true, id: Number(r.lastInsertRowid), version: (prev?.version || 0) + 1 };
-  } catch (e) { try { db.exec("ROLLBACK"); } catch {} throw e; }
-}
-function plDecide(x, etape, decision, motif, par) {
-  if (!Object.hasOwn(PL.DECISIONS, decision)) return { error: "décision : passe, ne_passe_pas ou en_attente" };
-  if (decision !== "passe" && String(motif || "").trim().length < 3) return { error: "motif obligatoire pour « Ne passe pas » ou « En attente »" };
-  db.prepare("INSERT INTO stage_decision(key, etape, decision, motif, par, at) VALUES(?, ?, ?, ?, ?, ?)").run(x.key, etape, decision, String(motif || "").trim() || null, par, Date.now());
-  journal(par, "pipeline_decision", opaqueId(x.key, ADMIN_PASSWORD), `${PL.stageLabel(x.c, etape)} : ${PL.DECISIONS[decision]}`);
-  if (decision === "ne_passe_pas") return plMove(x, PL.NON_RETENU.id, { motif, par });
-  return { ok: true };
-}
+const PS = makeStore({ db, docData, putDoc: (p, data) => q.put.run(p, p.split("/").slice(0, -1).join("/"), data, Date.now()), bump: () => bump(),
+  journal: (...a) => journal(...a), opaque: (k) => opaqueId(k, ADMIN_PASSWORD), publicUrl: PUBLIC_URL });
+const { dossier: plDossier, state: plState, decision: plDecision, templates: plTemplates, feedback: plFeedback, saveFeedback: plSaveFeedback } = PS;
+const plMove = (x, to, o) => PS.move(x, to, o), plDecide = (x, etape, d, motif, par) => PS.decide(x, etape, d, motif, par);
 const intOf = (req) => { const t = cookies(req).mc_int; if (!t) return null; const s = db.prepare("SELECT interviewer, expires FROM interviewer_sessions WHERE token = ?").get(t); if (!s || s.expires < Date.now()) return null; return db.prepare("SELECT id, login, nom, role, actif FROM interviewers WHERE id = ? AND actif = 1").get(s.interviewer) || null; };
 const assigned = (iv) => db.prepare("SELECT key, etape FROM stage_assignment WHERE interviewer = ?").all(iv.id);
 async function pipelineRoute(req, res, url, p, who) {

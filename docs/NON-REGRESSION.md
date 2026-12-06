@@ -53,7 +53,7 @@ Tout ce qui est décrit dans `ETAT-ET-PROMPTS.txt` (partie 1) doit fonctionner �
   - vue RH et mode administrateur.
   - Tests : `e2e`, `phase2`, `lot-b`, `lot-e`, `lot-f`, `lot-h`, `lot-j`, `lot-m`.
 - **Claude Code** :
-  - serveur MCP `matine-recrutement` (16 outils, ressources, prompt) ;
+  - serveur MCP `matine-recrutement` (16 outils, ressources, prompt ; 18 outils à partir du lot 1C) ;
   - `/evaluer-candidatures` ;
   - skills `trier-cv`, `calibrer-evaluation`, `creer-campagne`, `enrichir-relances`, `preparer-entretien-manager`, `rapprocher-vivier`, `evaluer-langues`.
   - Tests : `lot-i`, `lot-k`.

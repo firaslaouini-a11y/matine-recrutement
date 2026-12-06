@@ -8,6 +8,8 @@
    user's confirmation in Claude Code at each call (see .claude/settings.json); each write is journaled on the server.
    v1.1 (v3 lot B): get_dossier, evaluation_agreement, match_vivier, integrity_overview, campaign_config_get/preview/
    update; resources matine://grilles/<campaign>; prompt "evaluation".
+   v1.2 (pipeline v2, part 1 lot 1C): pipeline_overview, submit_stage_feedback_draft (a draft the recruiter validates),
+   move_stage on the v2 stages (refused without the recruiter's « Passe »).
    Tests: MATINE_MCP_LOCAL_APP=<app folder> runs the scripts locally with node instead of SSH. */
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -19,7 +21,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HOST = process.env.MATINE_SSH_HOST || "matine-prod", APP = process.env.MATINE_APP_DIR || "recrutement";
 const LOCAL = process.env.MATINE_MCP_LOCAL_APP || "";
 const { validateEvaluation, verifyQuotes } = await import(pathToFileURL(path.join(ROOT, "evaluation.js")).href);
-const VERSION = "1.1.0", PROTOCOL = "2025-06-18";
+const VERSION = "1.2.0", PROTOCOL = "2025-06-18";
 
 // runs one platform script on the server (or locally in tests); arguments are validated before, never free text
 // a value coming from Claude (campaign id, opaque id…) must start with a letter or a digit: never read as an option
@@ -80,10 +82,26 @@ const TOOLS = [
     annotations: { readOnlyHint: true, openWorldHint: false },
     run: () => asJson(remote("mcp-remote.js", ["retention"])) },
   { name: "move_stage", title: "Changer l’étape du recrutement",
-    description: "Fait passer un candidat (identifiant opaque) à une étape du recrutement de sa campagne : numéro à partir de 0 (0 = Dossier en cours d’étude, 1 = Entretien manager, 2 = Entretien partner, 3 = Entretien RH… selon la campagne) ou « non_retenu ». Le candidat le voit dans son espace. La décision du recruteur suit (entretien manager planifié, embauché, non retenu).",
-    inputSchema: { type: "object", required: ["id", "stage"], properties: { id: { type: "string", pattern: "^d_[a-f0-9]{20}$" }, stage: { oneOf: [{ type: "integer", minimum: 0, maximum: 11 }, { type: "string", enum: ["non_retenu"] }] } }, additionalProperties: false },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    run: ({ id, stage }) => asJson(remote("mcp-remote.js", ["move-stage", id, stage])) },
+    description: "Fait passer un candidat (identifiant opaque) à une autre étape du recrutement. PIPELINE v2 (si activé, voir pipeline_overview) : « stage » = identifiant d’étape (evaluation, entretien_rh, entretien_manager, entretien_partner, proposition, embauche ou non_retenu) ; REFUSÉ tant que le recruteur n’a pas pris la décision « Passe » sur l’étape actuelle (Claude ne prend jamais cette décision) ; « motif » obligatoire pour sauter une étape, revenir en arrière ou passer en non_retenu ; l’e-mail au candidat est seulement PRÉPARÉ (file « E-mails à envoyer »), jamais envoyé. Sans pipeline v2 : numéro d’étape à partir de 0 ou « non_retenu ». Le candidat voit l’étape dans son espace.",
+    inputSchema: { type: "object", required: ["id", "stage"], properties: { id: { type: "string", pattern: "^d_[a-f0-9]{20}$" }, stage: { oneOf: [{ type: "integer", minimum: 0, maximum: 11 }, { type: "string", pattern: "^[a-z_]{2,30}$" }] }, motif: { type: "string", maxLength: 500, description: "raison (étape sautée, retour en arrière, non retenu)" } }, additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    run: ({ id, stage, motif }) => asJson(remote("mcp-remote.js", ["move-stage", id, stage], JSON.stringify({ motif: motif ? String(motif).slice(0, 500) : undefined }))) },
+  /* ---- pipeline v2 (part 1, lot 1C) */
+  { name: "pipeline_overview", title: "Vue du pipeline de recrutement",
+    description: "Pipeline v2 : nombre de candidats par étape (Nouveau → Embauché, Non retenu), et pour chaque dossier (identifiant opaque) : étape, jours dans l’étape, décision du recruteur, intervieweurs assignés, feedbacks reçus et attendus, brouillons à valider ; nombre d’e-mails à envoyer. Aucune donnée personnelle. Erreur si le pipeline v2 n’est pas activé.",
+    inputSchema: { type: "object", properties: { campaign_id: { type: "string" } }, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: ({ campaign_id }) => asJson(remote("mcp-remote.js", ["pipeline", ...(campaign_id ? ["--campaign", campaign_id] : [])])) },
+  { name: "submit_stage_feedback_draft", title: "Proposer un brouillon de feedback d’entretien",
+    description: "Enregistre un BROUILLON du feedback d’un intervieweur (entretien RH, manager ou partner) pour un candidat (identifiant opaque), par exemple à partir du compte rendu d’une réunion Claude Meetings (skill /synthese-entretien). Le brouillon apparaît sur la fiche du candidat, « brouillon à valider » : il ne compte pour rien (ni décision, ni changement d’étape, ni e-mail) tant que le recruteur ne l’a pas validé ou corrigé. Notes 1 à 5 sur chaque critère de la grille de l’étape (voir get_dossier / campaign_config_get : grillesEntretien, sinon grille par défaut), décision PROPOSÉE (passe, ne_passe_pas, en_attente ; motif si pas « passe »). Jamais le nom ni les coordonnées du candidat dans les textes (refusé) : écrire « le candidat ».",
+    inputSchema: { type: "object", required: ["id", "etape", "intervieweur", "date", "mode", "notes", "decision"], additionalProperties: false, properties: {
+      id: { type: "string", pattern: "^d_[a-f0-9]{20}$" }, etape: { type: "string", pattern: "^[a-z_]{2,30}$", description: "entretien_rh, entretien_manager, entretien_partner (ou une étape d’entretien propre à la campagne)" },
+      intervieweur: { type: "string", minLength: 2, maxLength: 80, description: "la personne qui a mené l’entretien (membre de Matine)" }, date: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
+      mode: { type: "string", enum: ["presentiel", "teams", "telephone"] }, notes: { type: "object", additionalProperties: { type: "integer", minimum: 1, maximum: 5 }, description: "{ <id du critère>: 1..5 }" },
+      forts: { type: "string", maxLength: 3000 }, vigilance: { type: "string", maxLength: 3000 }, commentaire: { type: "string", maxLength: 3000 },
+      decision: { type: "string", enum: ["passe", "ne_passe_pas", "en_attente"] }, motif: { type: "string", maxLength: 500 } } },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    run: ({ id, ...f }) => asJson(remote("mcp-remote.js", ["feedback-draft", id], JSON.stringify(f))) },
   /* ---- v3, lot B */
   { name: "get_dossier", title: "Dossier anonymisé",
     description: "Un dossier complet, ANONYMISÉ, désigné par son identifiant opaque : CV anonymisé (marqueurs [NOM], [EMAIL]…), réponses et transcription, test de raisonnement, signaux d’intégrité, grille de la campagne, statut, étape et évaluation existante. Aucune photo.",
@@ -159,7 +177,7 @@ function handle(msg) {
   const { id, method, params } = msg;
   if (method === "initialize") return reply(id, { protocolVersion: params?.protocolVersion || PROTOCOL, capabilities: { tools: { listChanged: false }, resources: { listChanged: false }, prompts: { listChanged: false } },
     serverInfo: { name: "matine-recrutement", title: "Matine Recrutement", version: VERSION },
-    instructions: "Plateforme de recrutement Matine. Les candidats sont désignés par des identifiants opaques (d_…) ; ne cherche jamais à les identifier. Pour évaluer : list_pending_evaluations, consignes de prompts/evaluation.md, puis submit_evaluation pour chaque dossier. Les évaluations arrivent « IA, à valider » : le recruteur décide. Pour modifier une campagne : campaign_config_get, puis campaign_config_preview (montrer l’aperçu à l’utilisateur), puis campaign_config_update. Grilles : ressources matine://grilles/<campagne> ; consignes : prompt « evaluation »." });
+    instructions: "Plateforme de recrutement Matine. Les candidats sont désignés par des identifiants opaques (d_…) ; ne cherche jamais à les identifier. Pour évaluer : list_pending_evaluations, consignes de prompts/evaluation.md, puis submit_evaluation pour chaque dossier. Les évaluations arrivent « IA, à valider » : le recruteur décide. Pour modifier une campagne : campaign_config_get, puis campaign_config_preview (montrer l’aperçu à l’utilisateur), puis campaign_config_update. Grilles : ressources matine://grilles/<campagne> ; consignes : prompt « evaluation ». Pipeline v2 : pipeline_overview pour l’état ; les décisions « Passe / Ne passe pas » sont prises par le recruteur, jamais par Claude ; submit_stage_feedback_draft dépose un brouillon que le recruteur valide ; aucun e-mail n’est envoyé par l’ATS." });
   if (method === "ping") return reply(id, {});
   if (method === "resources/list") { try { return reply(id, { resources: resourcesList() }); } catch (e) { return error(id, -32603, e.message); } }
   if (method === "resources/templates/list") return reply(id, { resourceTemplates: [{ uriTemplate: "matine://grilles/{campaign_id}", name: "grille", title: "Grille d’évaluation d’une campagne", mimeType: "application/json" }] });

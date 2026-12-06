@@ -15,6 +15,10 @@
 //   node scripts/mcp-remote.js config-get --campaign <id>         editable configuration of a campaign
 //   node scripts/mcp-remote.js config-update --campaign <id> [--apply] [--force] < patch.json
 //                                                                 diff preview; WRITE only with --apply (journaled)
+//   pipeline v2 (PIPELINE_V2_ENABLED), part 1 lot 1C:
+//   node scripts/mcp-remote.js pipeline [--campaign <id>]         applications per stage, decisions, feedback expected
+//   node scripts/mcp-remote.js move-stage <id> <stage id> [< {"motif":…}]   WRITE: needs « Passe » taken by the recruiter
+//   node scripts/mcp-remote.js feedback-draft <id> < feedback.json          WRITE: a feedback DRAFT, to be validated
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,6 +28,8 @@ import { scoreCandidate, scoreLogic, logicAnswers } from "../scoring.js";
 import { configOf, applyPatch, diffLines } from "../campaign-config.js";
 import "../evaluation-regles.js"; // globalThis.EvaluationRegles.niveauLangue (shared with the recruiter page)
 import { makeLogger, dirSize, listBackups, retentionScan } from "../ops.js";
+import * as PL from "../pipeline.js";
+import { makeStore } from "../pipeline-store.js";
 
 const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 if (fs.existsSync(path.join(HERE, ".env"))) process.loadEnvFile(path.join(HERE, ".env"));
@@ -34,7 +40,8 @@ const TZ = process.env.TZ_REF || "Africa/Tunis";
 const out = (o) => { process.stdout.write(JSON.stringify(o, null, 1) + "\n"); };
 const fail = (code, msg) => { console.error("REFUSÉ : " + msg); process.exit(code); };
 if (!SECRET) fail(2, "ADMIN_PASSWORD absent du .env");
-const write = action === "move-stage" || (action === "config-update" && process.argv.includes("--apply")); // also --create --apply
+const write = action === "move-stage" || action === "feedback-draft" || (action === "config-update" && process.argv.includes("--apply")); // also --create --apply
+const PIPELINE_V2 = /^(1|true|yes|oui)$/i.test(String(process.env.PIPELINE_V2_ENABLED || "").trim());
 const db = new DatabaseSync(path.join(DATA, "recrutement.sqlite"), write ? {} : { readOnly: true });
 db.exec("PRAGMA busy_timeout = 5000");
 const get = db.prepare("SELECT data FROM docs WHERE path = ?");
@@ -62,6 +69,12 @@ const byId = (id) => {
   if (!hit) fail(2, "aucune candidature ne correspond à cet identifiant");
   return hit;
 };
+// pipeline v2: the same store as the server (rules, history, prepared e-mails, journal)
+const putDocRaw = (p, data) => db.prepare("INSERT INTO docs(path, parent, data, updated) VALUES(?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET data = excluded.data, updated = excluded.updated").run(p, p.split("/").slice(0, -1).join("/"), data, Date.now());
+const PS = makeStore({ db, docData: json, putDoc: putDocRaw, opaque: (k) => opaqueId(k, SECRET), publicUrl: process.env.PUBLIC_URL || "",
+  journal: (par, outil, cible, resume) => { try { db.prepare("INSERT INTO journal_ecritures(at, par, outil, cible, resume) VALUES(?, ?, ?, ?, ?)").run(Date.now(), String(par).slice(0, 80), outil, String(cible).slice(0, 80), String(resume).slice(0, 300)); } catch (e) { log("journal_failed", { msg: e.message }); } } });
+const stdinJson = () => { try { const s = fs.readFileSync(0, "utf8").replace(/^﻿/, "").trim(); return s ? JSON.parse(s) : {}; } catch (e) { if (e instanceof SyntaxError) fail(1, "données JSON illisibles (" + e.message + ")"); return {}; } };
+const needV2 = () => { if (!PIPELINE_V2) fail(1, "le pipeline v2 n’est pas activé sur cette plateforme (PIPELINE_V2_ENABLED)"); };
 const campArg = () => { const c = arg("campaign", null); if (!c || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(c)) fail(1, "--campaign <identifiant de campagne> requis"); const camp = json("campagnes/" + c); if (!camp) fail(2, "campagne inconnue : " + c); return [c, camp]; };
 const answersOf = (d) => (d.transcript?.length ? d.transcript : d.iv?.log || []);
 const NORM = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -127,6 +140,17 @@ if (action === "stats") {
   const r = retentionScan(db, { months: setting("retention_months", 12), monthsPool: setting("retention_months_vivier", 24), now: Date.now() });
   const map = (l) => l.map(x => ({ id: opaqueId(x.key, SECRET), campagne: x.campagne, le: x.dueAt.slice(0, 10), vivier: x.vivier }));
   out({ maintenant: map(r.due), dans30Jours: map(r.soon) });
+} else if (action === "move-stage" && PIPELINE_V2) {
+  // pipeline v2: the stage id (entretien_rh, entretien_manager…, non_retenu); the same rules as the recruiter space —
+  // moving on needs the decision « Passe » taken BY THE RECRUITER on the current stage (never by Claude), a skipped
+  // stage, a step back or « Non retenu » need a reason; the e-mail is only PREPARED (queue « E-mails à envoyer »)
+  const x0 = byId(a1), x = PS.dossier(x0.key), S = PL.stagesOf(x.c);
+  if (!S.some(s => s.id === a2) && a2 !== PL.NON_RETENU.id) fail(1, `étape attendue : ${S.map(s => s.id).join(", ")} ou ${PL.NON_RETENU.id}`);
+  const { motif } = stdinJson();
+  const r = PS.move(x, a2, { motif, par: "Claude Code (MCP)" });
+  if (r.error) fail(1, r.error);
+  log("mcp_move_stage", { etape: a2 });
+  out({ ok: true, id: a1, de: PL.stageLabel(x.c, r.de), etape: PL.stageLabel(x.c, r.etape), emailPrepare: r.emailId ? "oui, à relire dans « E-mails à envoyer » (jamais envoyé automatiquement)" : "non" });
 } else if (action === "move-stage") {
   if (!/^d_[a-f0-9]{20}$/.test(a1 || "")) fail(1, "identifiant attendu : d_ suivi de 20 caractères hexadécimaux");
   const hit = applications().find(x => opaqueId(x.key, SECRET) === a1);
@@ -335,7 +359,46 @@ if (action === "stats") {
       out({ id: cid, applique: true, modifications: lines });
     }
   }
+} else if (action === "pipeline") {
+  // pipeline v2 overview: per stage, the applications (opaque ids), days in the stage, decision, interviewers,
+  // feedback expected and drafts to validate. No name, e-mail, CV or answer.
+  needV2();
+  const only = arg("campaign", null), now = Date.now(), etapes = {}, dossiers = [];
+  const asg = db.prepare("SELECT a.key, a.etape, i.nom FROM stage_assignment a JOIN interviewers i ON i.id = a.interviewer").all();
+  for (const a of applications(only)) {
+    const x = PS.dossier(a.key); if (!x) continue;
+    const st = PS.state(x), S = PL.stagesOf(x.c), lab = PL.stageLabel(x.c, st.etape);
+    const ivs = asg.filter(r => r.key === x.key && r.etape === st.etape).map(r => r.nom);
+    const fb = PS.feedback(x.key).filter(f => !f.remplace_par);
+    const recus = fb.filter(f => f.etape === st.etape && !f.brouillon);
+    const dec = PS.decision(x.key, st.etape);
+    etapes[lab] = (etapes[lab] || 0) + 1;
+    dossiers.push({ id: opaqueId(x.key, SECRET), campagne: x.camp, etape: lab, etapeId: st.etape, joursDansEtape: Math.floor((now - st.entered_at) / 864e5),
+      aDecider: st.a_decider ? true : undefined, decision: dec ? PL.DECISIONS[dec.decision] : null, intervieweurs: ivs,
+      entretien: S.find(s => s.id === st.etape)?.entretien ? { feedbacksRecus: recus.map(f => ({ intervieweur: f.intervieweur, avis: PL.DECISIONS[f.data.decision] })), enAttenteDe: ivs.filter(n => !recus.some(f => f.intervieweur === n)) } : undefined,
+      brouillonsAValider: fb.filter(f => f.brouillon).length });
+  }
+  const emails = db.prepare("SELECT COUNT(*) AS n FROM email_queue WHERE statut = 'brouillon'").get().n;
+  log("mcp_pipeline", { dossiers: dossiers.length });
+  out({ genereLe: new Date().toISOString(), parEtape: etapes, emailsAEnvoyer: emails, dossiers: dossiers.sort((a, b) => b.joursDansEtape - a.joursDansEtape),
+    lecture: "Les décisions (« Passe », « Ne passe pas », « En attente ») sont prises par le recruteur dans l’onglet Pipeline. Un brouillon de feedback (submit_stage_feedback_draft) attend la validation du recruteur sur la fiche du candidat." });
+} else if (action === "feedback-draft") {
+  // a DRAFT of an interviewer's feedback (skill /synthese-entretien, from the notes of a meeting): it waits on the
+  // candidate's sheet, marked « brouillon à valider »; it counts nowhere (no decision, no move, no e-mail) until the
+  // recruiter validates or corrects it. Never the candidate's name or contact details in the text.
+  needV2();
+  const x0 = byId(a1), x = PS.dossier(x0.key), f = stdinJson();
+  const S = PL.stagesOf(x.c);
+  if (!S.some(s => s.id === f.etape && s.entretien)) fail(1, `« etape » attendue : ${S.filter(s => s.entretien).map(s => s.id).join(", ")}`);
+  const ident = [x.d.prenom, x.d.nom, x.d.email, x.d.telephone].filter(v => v && String(v).trim().length >= 3).map(v => NORM(v).trim());
+  const txt = NORM([f.forts, f.vigilance, f.commentaire, f.motif].join(" "));
+  if (ident.some(v => txt.includes(v))) fail(1, "le texte contient le nom ou les coordonnées du candidat : désignez-le par « le candidat » (rien n’a été enregistré)");
+  const r = PS.saveFeedback(x, f.etape, f, "Claude Code (MCP)", { source: "brouillon Claude", brouillon: 1 });
+  if (r.error) fail(1, "brouillon refusé (rien n’a été enregistré) : " + r.error);
+  journal("submit_stage_feedback_draft", a1, `${PL.stageLabel(x.c, f.etape)} : brouillon du feedback de ${String(f.intervieweur).slice(0, 80)} (à valider)`);
+  log("mcp_feedback_draft", {});
+  out({ ok: true, id: a1, etape: PL.stageLabel(x.c, f.etape), statut: "brouillon à valider", ouEstIl: "fiche du candidat, onglet Pipeline : bouton « Valider ou corriger »" });
 } else {
-  fail(1, "action inconnue. Actions : stats, status, oral-diag, retention, move-stage, dossier, agreement, vivier, integrity, grids, config-get, config-update");
+  fail(1, "action inconnue. Actions : stats, status, oral-diag, retention, move-stage, dossier, agreement, vivier, integrity, grids, config-get, config-update, pipeline, feedback-draft");
 }
 db.close();

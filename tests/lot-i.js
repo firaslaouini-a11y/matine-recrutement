@@ -36,8 +36,8 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     ok("initialize: server info, tools capability, instructions", init.result?.serverInfo?.name === "matine-recrutement" && init.result.capabilities.tools && /identifiants opaques/.test(init.result.instructions), JSON.stringify(init));
     mcp.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
     const list = (await rpc("tools/list", {})).result.tools;
-    ok("tools/list: the 16 tools (7 of v1 + 9 of v3) with input schemas", list.length === 16 && list.every(t => t.inputSchema?.type === "object" && t.description), list.map(t => t.name).join(","));
-    ok("read tools marked readOnlyHint, write tools not", list.filter(t => !t.annotations.readOnlyHint).map(t => t.name).sort().join(",") === "campaign_config_update,move_stage,submit_evaluation" && ["campaign_stats", "list_pending_evaluations", "oral_diagnostics", "retention_preview", "system_status"].every(n => list.find(t => t.name === n).annotations.readOnlyHint));
+    ok("tools/list: the 18 tools (7 of v1 + 9 of v3 + 2 of the pipeline v2) with input schemas", list.length === 18 && list.every(t => t.inputSchema?.type === "object" && t.description), list.map(t => t.name).join(","));
+    ok("read tools marked readOnlyHint, write tools not", list.filter(t => !t.annotations.readOnlyHint).map(t => t.name).sort().join(",") === "campaign_config_update,move_stage,submit_evaluation,submit_stage_feedback_draft" && ["campaign_stats", "list_pending_evaluations", "oral_diagnostics", "retention_preview", "system_status"].every(n => list.find(t => t.name === n).annotations.readOnlyHint));
     // pending evaluations, anonymised
     let r = await call("list_pending_evaluations", { limit: 5 });
     const txt = r.content[0].text, d1 = r.structuredContent.dossiers.find(d => /stage de conseil/.test(JSON.stringify(d.transcription)));
