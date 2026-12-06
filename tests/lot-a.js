@@ -123,7 +123,7 @@ const MIN = 60000;
     ok("test announced: 6 questions, 8 minutes", /6 questions/.test(await C.$eval("#ok-sub", e => e.textContent).catch(() => "")) || /6 questions/.test(await C.$eval("#s-ok", e => e.textContent)));
     await C.click("#b-next"); await waitFor(C, () => !document.getElementById("s-lt-intro").classList.contains("hidden"));
     ok("test rules: 6 questions, 75 s, 8 minutes max", /^6 questions.*75 secondes.*8 minutes/.test(await C.$eval("#lt-rules", e => e.textContent)), await C.$eval("#lt-rules", e => e.textContent));
-    await C.click("#b-lt");
+    await C.click("#b-lt"); await C.waitForFunction(() => !document.getElementById("s-lt").classList.contains("hidden") || /Parcours terminé|indisponible/.test(document.getElementById("ok-title")?.textContent || ""), { timeout: 10000 }).catch(() => {});
     ok("question counter shows / 6", await waitFor(C, () => /1 \/ 6/.test(document.getElementById("lt-num").textContent)));
     const items = await C.evaluate(() => __mc.LT.items.map(x => x.cat + x.lvl));
     ok("6 questions covering the 4 categories", items.length === 6 && new Set(items.map(x => x[0])).size === 4, items.join(","));

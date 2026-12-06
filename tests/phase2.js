@@ -96,7 +96,7 @@ const recv = http.createServer((req, res) => { let b = ""; req.on("data", c => b
     await waitFor(C, () => { const b = [...document.querySelectorAll("#idc-lt button")].find(x => x.textContent.includes("Prendre")); return b && !b.disabled; });
     await clickText(C, "#idc-lt button", "📷 Prendre la photo");
     await waitFor(C, () => !document.getElementById("b-lt").disabled);
-    await C.click("#b-lt");
+    await C.click("#b-lt"); await C.waitForFunction(() => !document.getElementById("s-lt").classList.contains("hidden") || /Parcours terminé|indisponible/.test(document.getElementById("ok-title")?.textContent || ""), { timeout: 10000 }).catch(() => {});
     for (let i = 0; i < 12 && await C.evaluate(() => !document.getElementById("s-lt").classList.contains("hidden")); i++) { await waitFor(C, () => document.querySelector("#lt-opts button:not([disabled])")); await C.click("#lt-opts button"); await sleep(420); }
     ok("cand: journey finished", await waitFor(C, () => document.getElementById("ok-title").textContent === "Parcours terminé"));
 

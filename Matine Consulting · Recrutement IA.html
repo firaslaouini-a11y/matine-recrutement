@@ -1076,14 +1076,22 @@ const LOGIC = [
 ];
 const BANQUES = { relances:{ textes:{}, questions:{} } };
 const BANQUES_READY = (window.__SELF_HOSTED ? Promise.all([
-  fetch("/api/banques/logique").then(r => r.ok ? r.json() : null).then(b => { if (b?.items?.length >= LOGIC.length && b.items.every(x => x.id && x.cat && x.q && Array.isArray(x.o) && x.r === undefined)) LOGIC.splice(0, LOGIC.length, ...b.items); }),
+  // the bank's questions (id, type, level, text; no options, no keys) for the recruiter's statistics and the scoring
+  fetch("/api/banques/logique").then(r => r.ok ? r.json() : null).then(b => { (b?.items || []).forEach(x => { if (x.id && x.cat && !LOGIC.some(y => y.id === x.id)) LOGIC.push({ id:x.id, cat:x.cat, lvl:x.lvl, q:x.q }); }); }),
   fetch("/api/banques/relances").then(r => r.ok ? r.json() : null).then(b => { if (b?.questions) BANQUES.relances = b; }),
 ]) : Promise.resolve()).catch(() => {});
 /* scoring of the logic test — runs on the recruiter side only, with the key read from the db */
-function scoreLogic(lt, cles){
+/* KEEP IN SYNC with logicAnswers in scoring.js: with a server draw (ltS = dossier.ltServeur) exactly the drawn
+   questions count, their answer mapped back to the bank's option order (perm); otherwise each question once */
+function logicAnswers(lt, ltS){
+  const rep = Array.isArray(lt?.reponses) ? lt.reponses : [];
+  if (ltS?.items?.length) return ltS.items.map(({ id, perm }) => { const a = rep.find(x => x?.id === id); const c = Number.isInteger(a?.choix) && Array.isArray(perm) ? perm[a.choix] : null; return { ...(a || {}), id, choix: c ?? null }; });
+  const seen = new Set(); return rep.filter(a => a?.id && !seen.has(a.id) && seen.add(a.id));
+}
+function scoreLogic(lt, cles, ltS){
   if (!lt?.reponses) return lt || null;
   // always recomputed from the answer key: "score" and "correct" written in the dossier come from the candidate and are ignored
-  const rep = lt.reponses.map(a => { const it = LOGIC.find(x => x.id === a.id) || {}; const k = cles?.[a.id]; return { ...a, cat:it.cat ?? a.cat, lvl:it.lvl ?? a.lvl, correct: typeof k === "number" && a.choix === k }; });
+  const rep = logicAnswers(lt, ltS).map(a => { const it = LOGIC.find(x => x.id === a.id) || {}; const k = cles?.[a.id]; return { ...a, cat:it.cat ?? a.cat, lvl:it.lvl ?? a.lvl, correct: typeof k === "number" && a.choix === k }; });
   const total = rep.length, parCat = {};
   rep.forEach(a => { const c = parCat[a.cat] || (parCat[a.cat] = { ok:0, n:0 }); c.n++; if (a.correct) c.ok++; });
   if (!cles) return { ...lt, reponses:rep, total, parCat, bonnes:null, score:null, cleAbsente:true };
@@ -2918,7 +2926,7 @@ function pickItems(){
   const n = cfg("nbQuestionsTest"), cats = shuffle(["S","N","P","V"]), pools = {};
   // questions excluded by the campaign (too easy, too hard or leaked: see the per-question statistics)
   const excl = new Set(Array.isArray(J.camp?.testExclues) ? J.camp.testExclues : []);
-  cats.forEach(c => [1, 2].forEach(l => pools[c + l] = shuffle(LOGIC.filter(x => x.cat === c && x.lvl === l && !excl.has(x.id)))));
+  cats.forEach(c => [1, 2].forEach(l => pools[c + l] = shuffle(LOGIC.filter(x => x.cat === c && x.lvl === l && !excl.has(x.id) && Array.isArray(x.o)))));
   const out = [];
   for (let k = 0; k < n; k++) {
     const c = cats[k % 4], want = lvl === "avance" && k % 3 !== 0 ? 2 : 1;
@@ -2933,17 +2941,29 @@ function saveLT(cur){
 }
 $("b-lt").addEventListener("click", async () => {
   if (LT.running) return;
-  await BANQUES_READY; // the full question bank (draw and resume both need it)
+  await BANQUES_READY;
+  // hosted platform: the SERVER draws the questions (same ones on a resume) and shuffles their options for this
+  // candidate; only these questions are scored. Elsewhere (no server), the former draw in the page.
+  let served = null;
+  if (window.__SELF_HOSTED) {
+    $("b-lt").disabled = true;
+    try { const r = await fetch("/api/lt/start", { method:"POST", headers:{ "content-type":"application/json", "x-mc":"1" }, body:JSON.stringify({ camp:J.campId }) }); if (r.ok) served = await r.json(); } catch {}
+    $("b-lt").disabled = false;
+    if (!served?.items?.length) { okScreen("Test momentanément indisponible", "Vérifiez votre connexion, puis rouvrez cette page : le test reprendra au même endroit.", null, null); return; }
+    LT.level = served.niveau || "standard";
+  }
+  const pool = served ? served.items : LOGIC;
   const loc = localGet("lt");
   const s = (loc?.answers?.length || 0) > (J.C.lt?.answers?.length || 0) ? loc : J.C.lt; // the most advanced copy wins
   if (s?.items?.length) {
     // resume: answers already given stay; a question that was on screen when the page was left counts as unanswered
-    LT.items = s.items.map(id => LOGIC.find(x => x.id === id)).filter(Boolean);
-    LT.ordres = { ...(s.ordres || {}) }; LT.answers = (s.answers || []).map(a => ({ ...a })); LT.level = s.niveau || "standard";
+    LT.items = (served ? served.items : s.items.map(id => pool.find(x => x.id === id))).filter(Boolean);
+    LT.ordres = { ...(s.ordres || {}) }; LT.answers = (s.answers || []).map(a => ({ ...a })); LT.level = served?.niveau || s.niveau || "standard";
     LT.t0 = Date.parse(s.t0) || Date.now(); LT.interrompues = s.interrompues || 0; LT.i = LT.answers.length;
     if (s.cur && s.cur.i === LT.i && LT.i < LT.items.length) { LT.answers.push({ id:LT.items[LT.i].id, choix:null, sec:ltSec(), interrompu:true }); LT.interrompues++; LT.i++; }
   } else {
-    LT.items = pickItems(); LT.ordres = {}; LT.items.forEach(it => LT.ordres[it.id] = shuffle(it.o.map((_, k) => k)));
+    // served options are already shuffled by the server: shown in that order (the answer is their served index)
+    LT.items = served ? served.items : pickItems(); LT.ordres = {}; LT.items.forEach(it => LT.ordres[it.id] = served ? it.o.map((_, k) => k) : shuffle(it.o.map((_, k) => k)));
     LT.answers = []; LT.i = 0; LT.t0 = Date.now(); LT.interrompues = 0;
     saveC({ testAt:nowIso() });
   }
@@ -3071,7 +3091,7 @@ function mergeC(key, d, ev){
   const camp = ADM.camps.find(x => x.id === d.campagneId) || null;
   const q = d.questionnaire?.reponses ? { ...d.questionnaire, ...scoreQuest(d.questionnaire.reponses, camp) } : null;
   return { ...d, id:key, key, cv:ev.cv || null, eval:ev.eval || null, decision:ev.decision || null, evalErreur:ev.erreur || null,
-    questionnaire:q, logique: d.logique ? scoreLogic(d.logique, ADM.cles) : null };
+    questionnaire:q, logique: d.logique ? scoreLogic(d.logique, ADM.cles, d.ltServeur) : null };
 }
 function rebuild(){
   const out = Object.entries(ADM.dossiers).map(([key, d]) => mergeC(key, d, ADM.evals[key] || {}));
@@ -3727,10 +3747,11 @@ function renderSheet(id, silent){
   if (c.eval && c.statut === "termine") { const gb = el("button","btn ghost sm","Préparer l’entretien manager"); gb.id = "b-guide"; gb.onclick = () => guideEntretien(c); act.append(gb); }
   // instant pre-evaluation by rules (no AI), in this page
   if (c.key && !c.demo && c.statut === "termine" && window.EvaluationRegles) {
-    const validated = c.eval && c.eval.statutValidation !== "a_valider";
+    const validated = c.eval && c.eval.statutValidation !== "a_valider", other = c.eval && c.eval.origine !== ORIG_REGLES;
     const ev = el("button","btn sm", !c.eval ? "Évaluer ce dossier" : "Recalculer la pré-évaluation"); ev.id = "b-eval-regles";
     ev.onclick = async () => {
-      if (validated && !confirm("Ce dossier a déjà une évaluation validée. La remplacer par une nouvelle pré-évaluation, à valider de nouveau ?")) return;
+      // an AI analysis (or a validated evaluation) is never replaced without asking
+      if ((validated || other) && !confirm(validated ? "Ce dossier a déjà une évaluation validée. La remplacer par une nouvelle pré-évaluation, à valider de nouveau ?" : "Ce dossier a une analyse IA plus détaillée. La remplacer par la pré-évaluation automatique ?")) return;
       ev.disabled = true; ev.textContent = "Évaluation…";
       try { await reloadDossier(c); await evalRegles(ADM.cands.find(x => x.key === c.key) || c); } catch { ev.disabled = false; ev.textContent = "Échec, réessayer"; }
     };
@@ -3938,9 +3959,10 @@ function idCard(c){
   else if (!ph.length) k.append(el("p",null, c.identite?.cameraIndisponible ? "Caméra inaccessible pendant le parcours : vérifiez sa pièce d’identité lors de l’entretien manager." : "Aucune photo pour l’instant."));
   else {
     const g = el("div","photos");
-    const showPhotos = () => { g.textContent = ""; ph.forEach(p => { const f = el("figure"); const i = el("img"); i.src = "/_blob/" + p.id + "?t=" + Date.now(); i.alt = "Photo prise au début " + (p.etape === "test" ? "du test" : "de l’entretien"); i.loading = "lazy"; f.append(i, el("figcaption",null,(p.etape === "test" ? "Début du test" : "Début de l’entretien") + " · " + fmtDate(p.at))); g.append(f); }); };
+    // the photo id is written by the candidate: only a real asset id may become an address (no path, no query)
+    const showPhotos = () => { g.textContent = ""; ph.filter(p => /^[a-f0-9]{32}$/.test(String(p?.id || ""))).forEach(p => { const f = el("figure"); const i = el("img"); i.src = "/_blob/" + p.id + "?t=" + Date.now(); i.alt = "Photo prise au début " + (p.etape === "test" ? "du test" : "de l’entretien"); i.loading = "lazy"; f.append(i, el("figcaption",null,(p.etape === "test" ? "Début du test" : "Début de l’entretien") + " · " + fmtDate(p.at))); g.append(f); }); };
     // blind review (v3): hidden until the score is validated; opening it earlier is journaled (who, when)
-    if (c.eval && c.eval.statutValidation !== "a_valider") showPhotos();
+    if (["validee","corrigee"].includes(c.eval?.statutValidation)) showPhotos();
     else {
       const m = el("div","photo-masquee"); m.append(el("p","small",`${ph.length} photo${ph.length > 1 ? "s" : ""} masquée${ph.length > 1 ? "s" : ""} jusqu’à la validation du score, pour une évaluation à l’aveugle.`));
       const b = el("button","btn ghost sm","Afficher la photo"); b.id = "b-photo-reveal";

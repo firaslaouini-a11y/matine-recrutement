@@ -62,7 +62,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     await C.reload(); await waitFor(C, () => !document.getElementById("s-iv-intro").classList.contains("hidden"), 8000); await C.click("#b-iv");
     await waitFor(C, () => /Temps écoulé/.test(document.getElementById("ok-title").textContent), 10000);
     await fetch(BASE + "api/test/clock", { method: "POST", headers: H, body: JSON.stringify({ offsetMs: 0 }) });
-    await C.click("#b-next"); await waitFor(C, () => !document.getElementById("s-lt-intro").classList.contains("hidden")); await C.click("#b-lt");
+    await C.click("#b-next"); await waitFor(C, () => !document.getElementById("s-lt-intro").classList.contains("hidden")); await C.click("#b-lt"); await C.waitForFunction(() => !document.getElementById("s-lt").classList.contains("hidden") || /Parcours terminé|indisponible/.test(document.getElementById("ok-title")?.textContent || ""), { timeout: 10000 }).catch(() => {});
     for (let i = 0; i < 12 && await C.evaluate(() => !document.getElementById("s-lt").classList.contains("hidden")); i++) { await waitFor(C, () => document.querySelector("#lt-opts button:not([disabled])")); await C.click("#lt-opts button"); await sleep(420); }
     ok("journey finished", await waitFor(C, () => document.getElementById("ok-title").textContent === "Parcours terminé", 10000));
 

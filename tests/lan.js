@@ -65,7 +65,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     ok("interview completed in writing (" + n + " answers)", await visible(C, "#s-ok") && n >= 13, n);
     ok("Lina never spoke", await C.evaluate(() => (window.__spoken || []).length === 0), await C.evaluate(() => JSON.stringify(window.__spoken || []).slice(0, 200)));
     ok("microphone never started", await C.evaluate(() => (window.__srInstances || 0) === 0 || (Array.isArray(window.__srInstances) && window.__srInstances.length === 0)));
-    await C.click("#b-next"); await waitFor(C, () => !document.getElementById("s-lt-intro").classList.contains("hidden")); await C.click("#b-lt");
+    await C.click("#b-next"); await waitFor(C, () => !document.getElementById("s-lt-intro").classList.contains("hidden")); await C.click("#b-lt"); await C.waitForFunction(() => !document.getElementById("s-lt").classList.contains("hidden") || /Parcours terminé|indisponible/.test(document.getElementById("ok-title")?.textContent || ""), { timeout: 10000 }).catch(() => {});
     for (let i = 0; i < 12 && await C.evaluate(() => !document.getElementById("s-lt").classList.contains("hidden")); i++) { await waitFor(C, () => document.querySelector("#lt-opts button:not([disabled])")); await C.click("#lt-opts button"); await sleep(420); }
     ok("journey finished", await waitFor(C, () => document.getElementById("ok-title").textContent === "Parcours terminé", 10000));
 

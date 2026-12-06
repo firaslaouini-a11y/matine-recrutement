@@ -33,6 +33,10 @@ export const gridOf = (camp) => Array.isArray(camp?.modele?.grille) && camp.mode
   : EMBAUCHE.has(camp?.typeContrat) ? GRID_CDI : GRID9;
 export const RECOMMANDATIONS = { rec: "Entretien manager recommandé", rev: "À examiner selon les besoins", np: "Non prioritaire" };
 export const ORIGINES = { ssh: "Claude Code (SSH)", manuel: "claude.ai (manuel)" };
+// origin of the automatic pre-evaluation computed in the recruiter page (evaluation-regles.js, no AI); KEEP IN SYNC
+// with ORIG_REGLES in the page. Not yet validated, it may be replaced by an AI evaluation without --force.
+export const PRE_EVAL = "Pré-évaluation automatique";
+export const replaceable = (e) => !e || (e.origine === PRE_EVAL && e.statutValidation === "a_valider");
 
 /* ---- opaque identifier: HMAC of the dossier key with a server secret (read from .env, never exported) */
 export const opaqueId = (key, secret) => "d_" + crypto.createHmac("sha256", String(secret)).update("eval:" + key).digest("hex").slice(0, 20);

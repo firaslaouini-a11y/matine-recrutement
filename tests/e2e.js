@@ -98,7 +98,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     ok("cand: English part dictated in en-US", await C.evaluate(() => (window.__srLangs || []).includes("en-US")));
     ok("cand: English questions spoken in en-US", await C.evaluate(() => __spoken.some(s => s.lang === "en-US" && /introduce yourself/.test(s.text))));
     await C.click("#b-next"); await waitFor(C, () => !document.getElementById("s-lt-intro").classList.contains("hidden"));
-    await C.click("#b-lt");
+    await C.click("#b-lt"); await C.waitForFunction(() => !document.getElementById("s-lt").classList.contains("hidden") || /Parcours terminé|indisponible/.test(document.getElementById("ok-title")?.textContent || ""), { timeout: 10000 }).catch(() => {});
     for (let i = 0; i < 12 && await C.evaluate(() => !document.getElementById("s-lt").classList.contains("hidden")); i++) { await waitFor(C, () => !document.getElementById("s-lt").classList.contains("hidden") && document.querySelector("#lt-opts button:not([disabled])")); await C.click("#lt-opts button"); await sleep(420); }
     ok("cand: journey finished", await waitFor(C, () => document.getElementById("ok-title").textContent === "Parcours terminé"));
 

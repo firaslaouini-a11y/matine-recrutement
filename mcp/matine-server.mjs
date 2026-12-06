@@ -22,8 +22,13 @@ const { validateEvaluation, verifyQuotes } = await import(pathToFileURL(path.joi
 const VERSION = "1.1.0", PROTOCOL = "2025-06-18";
 
 // runs one platform script on the server (or locally in tests); arguments are validated before, never free text
+// a value coming from Claude (campaign id, opaque id…) must start with a letter or a digit: never read as an option
+const VALUE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/;
 function remote(script, args = [], input) {
-  const safe = args.every(a => /^[A-Za-z0-9_.:-]{1,64}$/.test(String(a)));
+  // options are added by this server itself and come from a fixed list; the token after an option that takes a value
+  // must be a VALUE (« --apply » given as a campaign id must never be read as an option)
+  const OPTS = new Set(["--limit", "--campaign", "--days", "--create", "--apply", "--force"]), WITH_VALUE = new Set(["--limit", "--campaign", "--days"]);
+  const safe = args.every((a, i) => OPTS.has(String(a)) ? !WITH_VALUE.has(String(a)) || VALUE.test(String(args[i + 1] ?? "")) : VALUE.test(String(a)));
   if (!safe) return { ok: false, error: "argument refusé" };
   const r = LOCAL
     ? spawnSync(process.execPath, [path.join(LOCAL, "scripts", script), ...args.map(String)], { cwd: LOCAL, input, encoding: "utf8", maxBuffer: 64 << 20, env: process.env })

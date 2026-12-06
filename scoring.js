@@ -48,23 +48,31 @@ export function scoreQuest(ans, camp, now = new Date()) {
   return Math.round(total);
 }
 
-export function scoreLogic(lt, cles) {
+/* The answers that count: with a server draw (ltS = dossier.ltServeur), exactly the drawn questions, in the served
+   option order (perm maps it back to the bank's); otherwise (dossiers of earlier versions), each question once. */
+export function logicAnswers(lt, ltS) {
+  const rep = Array.isArray(lt?.reponses) ? lt.reponses : [];
+  if (ltS?.items?.length) return ltS.items.map(({ id, perm }) => { const a = rep.find(x => x?.id === id); const c = Number.isInteger(a?.choix) && Array.isArray(perm) ? perm[a.choix] : null; return { ...(a || {}), id, choix: c ?? null }; });
+  const seen = new Set(); return rep.filter(a => a?.id && !seen.has(a.id) && seen.add(a.id));
+}
+export function scoreLogic(lt, cles, ltS) {
   if (!lt?.reponses) return null;
   // always recomputed from the answer key: "score" and "correct" in the dossier are written by the candidate
-  if (!cles) return { score: null, bonnes: null, total: lt.reponses.length };
+  const rep = logicAnswers(lt, ltS);
+  if (!cles) return { score: null, bonnes: null, total: rep.length };
   let earned = 0, max = 0, bonnes = 0;
-  for (const a of lt.reponses) {
-    const [, lvl] = LOGIC[a.id] || [null, a.lvl || 1];
+  for (const a of rep) {
+    const [, lvl] = LOGIC[a.id] || [null, 1];
     const w = lvl === 2 ? 1.5 : 1; max += w;
     if (typeof cles[a.id] === "number" && a.choix === cles[a.id]) { earned += w; bonnes++; }
   }
-  return { score: max ? Math.round(earned / max * 100) : 0, bonnes, total: lt.reponses.length };
+  return { score: max ? Math.round(earned / max * 100) : 0, bonnes, total: rep.length };
 }
 
 /* One candidate = raw dossier + evaluation (+ campaign, answer key) → the same numbers the recruiter screen shows. */
 export function scoreCandidate(d, ev, camp, cles) {
   const q = d.questionnaire?.reponses ? scoreQuest(d.questionnaire.reponses, camp) : null;
-  const lg = d.logique ? scoreLogic(d.logique, cles) : null;
+  const lg = d.logique ? scoreLogic(d.logique, cles, d.ltServeur) : null;
   const s = { cv: ev?.cv?.adequation, formation: ev?.cv?.formation_experience, questionnaire: q, entretien: ev?.eval?.entretienScore, logique: lg?.score };
   const w = W(camp); let num = 0, den = 0; const missing = [];
   for (const k of COMPS) { if (typeof s[k] === "number" && isFinite(s[k])) { num += w[k] * s[k]; den += w[k]; } else if (w[k] > 0) missing.push(k); }

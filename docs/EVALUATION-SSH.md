@@ -41,6 +41,20 @@ Dans Claude Code, ouvert dans le dossier du projet :
 ```
 La commande récupère les dossiers, les évalue un par un, les envoie, vide `evaluations/`, puis affiche un récapitulatif : dossiers évalués, dossiers en erreur, et nombre de dossiers restant à évaluer. Comptez une à deux minutes par dossier. 10 dossiers au plus par lancement permettent de ménager votre quota.
 
+**Le plus simple** : double-cliquez sur `Analyse-IA-Claude.cmd` à la racine du projet, puis choisissez :
+1. évaluer les dossiers terminés ;
+2. trier une campagne (`/trier-cv`) ;
+3. calibrer l'évaluation (`/calibrer-evaluation`).
+
+Claude Code s'ouvre avec votre forfait, sans clé API.
+
+**Preuves (v3)** :
+- chaque critère porte une **citation exacte** du CV ou d'une réponse, ou « non trouvé » ;
+- la plateforme refuse une citation qu'elle ne retrouve pas mot pour mot dans le dossier anonymisé ;
+- un critère obligatoire sans preuve impose la recommandation `rev` (à examiner).
+
+**Remarque** : chaque dossier terminé reçoit d'abord une pré-évaluation automatique (sans IA), au statut « à valider ». Tant qu'un recruteur ne l'a pas validée, le dossier reste proposé à l'analyse IA, et votre évaluation la remplace. Une fois validée ou corrigée par un recruteur, elle n'est remplacée qu'avec `--force`.
+
 ## Valider les résultats
 Dans l'espace recruteur, onglet **Candidats** :
 - le compteur « X dossiers à évaluer · Y IA à valider » s'affiche ;

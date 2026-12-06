@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import { opaqueId, gridOf, validateEvaluation, verifyQuotes, anonymisedDossier, toStoredEval, ORIGINES } from "../evaluation.js";
+import { opaqueId, gridOf, validateEvaluation, verifyQuotes, anonymisedDossier, toStoredEval, ORIGINES, replaceable, PRE_EVAL } from "../evaluation.js";
 import { makeLogger } from "../ops.js";
 
 const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -37,9 +37,10 @@ try {
   db.exec("BEGIN IMMEDIATE");
   try {
     const cur = get.get(p), ev = cur ? JSON.parse(cur.data) : { uid: hit.uid, campagneId: hit.camp };
-    if (ev.eval && !force) { db.exec("ROLLBACK"); fail(1, "une évaluation existe déjà pour cette candidature (" + (ev.eval.origine || "origine inconnue") + ") : relancez avec --force pour la remplacer"); }
+    if (!replaceable(ev.eval) && !force) { db.exec("ROLLBACK"); fail(1, "une évaluation existe déjà pour cette candidature (" + (ev.eval.origine || "origine inconnue") + ") : relancez avec --force pour la remplacer"); }
     ev.eval = toStoredEval(input, grille, ORIGINES.ssh);
-    if (input.cv && (!ev.cv || force)) ev.cv = { adequation: input.cv.adequation, formation_experience: input.cv.formation_experience, score10: Math.round(input.cv.adequation) / 10, resume: input.cv.resume || "", origine: ORIGINES.ssh, at: new Date().toISOString() };
+    // Claude's CV analysis replaces the automatic one (rules), as the evaluation does
+    if (input.cv && (!ev.cv || force || ev.cv.origine === PRE_EVAL)) ev.cv = { adequation: input.cv.adequation, formation_experience: input.cv.formation_experience, score10: Math.round(input.cv.adequation) / 10, resume: input.cv.resume || "", origine: ORIGINES.ssh, at: new Date().toISOString() };
     ev.erreur = null;
     db.prepare("INSERT INTO docs(path, parent, data, updated) VALUES(?, 'evaluations', ?, ?) ON CONFLICT(path) DO UPDATE SET data = excluded.data, updated = excluded.updated").run(p, JSON.stringify(ev), Date.now());
     // journal of writes (Système tab): who, which tool, which application (opaque id), a summary without content

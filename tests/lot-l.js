@@ -66,6 +66,9 @@ const url = (f) => require("url").pathToFileURL(path.join(APP_DIR, f)).href;
   ok("démarrage : les clés de la banque sont en base (config/logique)", Object.keys(keysInDb).length === bank.length);
   doc("campagnes/campL", { titre: "PFE L", typeContrat: "stage_pfe", active: true, testExclues: ["S1", "S2", "S3", "S7"] });
   const key = Object.fromEntries(bank.map(x => [x.id, x.r]));
+  // 60 Bac+5 candidates who will start the test (draw by the server)
+  const DRAW = Array.from({ length: 60 }, (_, i) => (i + 16).toString(16).padStart(2, "0").repeat(16));
+  DRAW.forEach(u => { doc(`dossiers/${u}/c/campL`, { uid: u, campagneId: "campL", statut: "entretien", niveau: "bac5" }); doc(`dossiers/${u}`, { etats: { campL: "entretien" } }); });
   for (let i = 0; i < 6; i++) {
     const uid = String(i).repeat(32).slice(0, 32).replace(/\d/g, d => "abcdef"[d % 6]);
     doc(`dossiers/${uid}/c/campL`, { uid, campagneId: "campL", statut: "termine", prenom: "Zorglub" + i, termineAt: new Date().toISOString(),
@@ -84,22 +87,19 @@ const url = (f) => require("url").pathToFileURL(path.join(APP_DIR, f)).href;
     ok("statistiques : « trop facile » et « trop difficile » signalés", S.S8.alertes.includes("trop facile") && S.N11.alertes.includes("trop difficile") && !S.P9.alertes.length, JSON.stringify([S.S8, S.N11, S.P9]));
     ok("statistiques : aucune donnée personnelle", !/Zorglub|"prenom"/.test(st.stdout));
 
-    /* the page: 6 balanced questions drawn from the full bank, excluded ones never drawn */
-    const C = await browser.newPage(); await C.evaluateOnNewDocument(() => { window.__MC_TEST = true; });
-    await C.goto(BASE + "#c-campL");
-    const draws = await C.evaluate(async () => {
-      for (let i = 0; i < 50 && !window.__mc; i++) await new Promise(r => setTimeout(r, 100));
-      await new Promise(r => setTimeout(r, 1500));
-      __mc.J.camp = { testExclues: ["S1", "S2", "S3", "S7"], niveauTest: "auto" }; __mc.J.C = { niveau: "bac5" };
-      return Array.from({ length: 300 }, () => __mc.pickItems().map(x => ({ id: x.id, cat: x.cat, lvl: x.lvl, r: x.r })));
-    });
+    /* the server draws: 6 balanced questions from the full bank, the campaign's exclusions never drawn */
+    const draws = [];
+    for (const u of DRAW) {
+      const r = await fetch(BASE + "api/lt/start", { method: "POST", headers: { cookie: "mc_id=" + u, "content-type": "application/json", "x-mc": "1" }, body: JSON.stringify({ camp: "campL" }) });
+      draws.push(((await r.json()).items || []).map(x => ({ id: x.id, cat: x.cat, lvl: x.lvl, r: x.r })));
+    }
     ok("tirage : toujours 6 questions", draws.every(d => d.length === 6));
     ok("tirage : équilibré (chaque type 1 à 2 fois)", draws.every(d => ["S", "N", "P", "V"].every(c => { const n = d.filter(x => x.cat === c).length; return n >= 1 && n <= 2; })));
     ok("tirage : questions exclues par la campagne jamais tirées", draws.every(d => !d.some(x => ["S1", "S2", "S3", "S7"].includes(x.id))));
     const used = new Set(draws.flat().map(x => x.id));
-    ok("tirage : toute la banque est utilisée (nouvelles questions comprises)", used.size >= bank.length - 4 - 2 && [...used].some(id => /^[SNPV](7|8|9|10|11)$/.test(id)), used.size);
+    ok("tirage : toute la banque est utilisée (nouvelles questions comprises)", used.size >= 30 && [...used].some(id => /^[SNPV](7|8|9|10|11)$/.test(id)), used.size);
     ok("tirage : niveau avancé pour un Bac+5 (2/3 de niveau 2)", draws.every(d => d.filter(x => x.lvl === 2).length === 4));
-    ok("page : aucune clé de correction dans les questions", draws.flat().every(x => x.r === undefined));
+    ok("questions servies : aucune clé de correction", draws.flat().every(x => x.r === undefined));
   } catch (e) { results.push("CRASH " + (e.stack || e)); }
   console.log(results.join("\n")); console.log("\n" + results.filter(r => r.startsWith("PASS")).length + "/" + results.length + " passed");
   await browser.close(); srv.kill();

@@ -18,7 +18,8 @@
   const LABEL_END = "(?=\\s*(?:$|\\n|\\||•|·|;))";
   const RULES = [
     // labelled fields first: the whole value after the label goes
-    [/((?:date\s+(?:et\s+lieu\s+)?de\s+naissance|lieu\s+de\s+naissance|date\s+of\s+birth|place\s+of\s+birth|birth\s*date|d\.?o\.?b\.?|né(?:e)?\s+le|née?\s+à|born(?:\s+on|\s+in)?)\s*[:\-–]?\s*)[^\n|•;]{1,60}/giu, "$1[NAISSANCE]"],
+    // (labels as whole words: « mené le », « Adobe », « stubborn », « Stage : » must stay untouched)
+    [/((?<![\p{L}])(?:date\s+(?:et\s+lieu\s+)?de\s+naissance|lieu\s+de\s+naissance|date\s+of\s+birth|place\s+of\s+birth|birth\s*date|d\.o\.b\.?|dob|née?\s+le|née?\s+à|born(?:\s+on|\s+in))(?![\p{L}])\s*[:\-–]?\s*)[^\n|•;]{1,60}/giu, "$1[NAISSANCE]"],
     [/((?:nationalit[ée]|nationality|citizenship)\s*[:\-–]?\s*)[^\n|•;,]{1,40}/giu, "$1[NATIONALITE]"],
     [/(de\s+nationalit[ée]\s+)[\p{L}-]{3,}/giu, "$1[NATIONALITE]"],
     [/((?:situation\s+(?:familiale|matrimoniale)|[ée]tat\s+civil|marital\s+status|family\s+status)\s*[:\-–]?\s*)[^\n|•;]{1,40}/giu, "$1[SITUATION]"],
@@ -26,13 +27,14 @@
     [/(^|[^\p{L}])\d{1,2}\s+enfants?(?=$|[^\p{L}])/giu, "$1[SITUATION]"],
     [/((?:adresse|address|domicile|residence|résidence)\s*[:\-–]\s*)[^\n|•]{3,120}/giu, "$1[ADRESSE]"],
     [/\b\d{1,4}\s*(?:bis|ter)?,?\s+(?:rue|avenue|av\.|bd|boulevard|impasse|cité|cite|résidence|lotissement|route|street|st\.|road|rd\.|lane|allée|place)\b[^\n|•;]{2,80}/giu, "[ADRESSE]"],
-    [/((?:âge|age)\s*[:\-–]\s*)\d{1,2}(?:\s*(?:ans|years?(?:\s+old)?))?/giu, "$1[AGE]"],
+    [/((?<![\p{L}])(?:âge|age)\s*[:\-–]\s*)\d{1,2}(?:\s*(?:ans|years?(?:\s+old)?))?/giu, "$1[AGE]"],
     [/(^|[^\p{L}\d])(1[6-9]|[2-6]\d)\s*(?:ans|years?\s+old|yo)(?![\p{L}])(?!\s*(?:d['’]|de\s|en\s|chez|au\s|dans|of\s|in\s|at\s|d’))/giu, "$1[AGE]"],
     // identity numbers: the label must be a whole word (« pricing » contains « cin »), the value must hold a digit
     [/((?<![\p{L}])(?:c\.?\s?i\.?\s?n(?![\p{L}])\.?|carte\s+d['’]identit[ée](?:\s+nationale)?|n°\s*cin|passeport|passport(?:\s+(?:no\.?|number))?|id\s+(?:card|number)|num[ée]ro\s+d['’]identit[ée]|matricule)\s*(?:n°|no\.?|num(?:éro)?)?\s*[:\-–]?\s*)(?=[A-Z0-9 ]{0,12}\d)[A-Z0-9][A-Z0-9 ]{4,20}[A-Z0-9]/giu, "$1[ID]"],
     [/((?:photo|photograph)\s*[:\-–]\s*)[^\n|•;]{1,60}/giu, "$1[PHOTO]"],
     // e-mails, including obfuscated "name [at] domain [dot] com"
-    [/[\p{L}\d._%+-]+\s*(?:@|\[at\]|\(at\)|\s+at\s+)\s*[\p{L}\d-]+(?:\s*(?:\.|\[dot\]|\(dot\)|\s+dot\s+)\s*[\p{L}\d-]+)*\s*(?:\.|\[dot\]|\(dot\)|\s+dot\s+)\s*(?:com|net|org|fr|tn|io|edu|gov|info|biz|me|co|uk|de|ma|dz|sn|ci|ae|sa|qa|eu|ch|be|ca|us)\b/giu, "[EMAIL]"],
+    // obfuscated e-mails need an explicit [at]/(at) and a domain without spaces (« internship at Orange. Me » is text)
+    [/[\p{L}\d._%+-]+\s*(?:\[at\]|\(at\))\s*[\p{L}\d-]+(?:\s*(?:\.|\[dot\]|\(dot\))\s*[\p{L}\d-]+)*\s*(?:\.|\[dot\]|\(dot\))\s*(?:com|net|org|fr|tn|io|edu|gov|info|biz|me|co|uk|de|ma|dz|sn|ci|ae|sa|qa|eu|ch|be|ca|us)\b/giu, "[EMAIL]"],
     [/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[EMAIL]"],
     // links: full URLs, www., and bare profiles (linkedin.com/in/…, github.com/…, any domain with a path)
     [/(?:https?:\/\/|www\.)\S+/gi, "[URL]"],
@@ -48,7 +50,8 @@
     who = who || {};
     let t = String(text || "").normalize("NFC");
     for (const [re, rep] of RULES) t = t.replace(re, rep);
-    t = t.replace(PHONE, (m) => isYears(m) || m.replace(/\D/g, "").length < 8 ? m : "[TEL]");
+    // a figure followed by a unit (12 000 000 habitants, 2 500 000 DT, 1 200 000 €) is a quantity, not a phone number
+    t = t.replace(PHONE, (m, off, all) => isYears(m) || m.replace(/\D/g, "").length < 8 || /^\s*(habitants?|personnes|clients|dt|tnd|eur|euros?|usd|dollars?|€|\$|k|m|millions?|milliards?|%|m2|m²|km|tonnes?|unités|units|people|users)\b/i.test(all.slice(off + m.length, off + m.length + 14)) ? m : "[TEL]");
     // labelled name fields
     t = t.replace(/((?:^|\n|\|)\s*(?:nom(?:\s+de\s+famille)?|pr[ée]nom|nom\s+et\s+pr[ée]nom|full\s+name|first\s+name|last\s+name|name|surname)\s*[:\-–]\s*)[^\n|•;]{1,60}/giu, "$1[NOM]");
     // the candidate's own name: full forms first, then each significant part

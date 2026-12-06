@@ -4,28 +4,40 @@
 
 **1. Ouvrir une campagne** (onglet *Campagnes*, bouton *Nouvelle campagne*)
 - **Type** : Stage PFE ou CDI. Les questions, la grille d'évaluation et les champs du formulaire suivent le type choisi.
-- **Mode d'entretien** : *Oral si disponible, sinon écrit* est le choix recommandé. L'entretien passe tout seul à l'écrit si le navigateur ne sait pas reconnaître la voix sur l'ordinateur, si le micro est refusé ou si le plafond du jour est atteint.
-- **Durées** : entretien de 20 minutes au maximum ; test de 6 questions de 75 secondes. Les deux se règlent par campagne.
+- **Entretien** : il se fait à l'oral, avec Lina. La voix du candidat est transcrite sur son propre ordinateur ; s'il n'a pas la dictée, la page lui explique comment l'activer.
+- **Durées** : entretien de 20 minutes au maximum ; test de 6 questions de 75 secondes, tirées dans une banque de 44 questions. Les deux se règlent par campagne.
+- **Critères** : chaque critère de la grille est *obligatoire* ou *souhaitable*.
 - Partagez le lien de la campagne, ou son QR code. Un stage paraît dans le *PFE Book*, un CDI dans *Offres d'emploi*.
+- **Profils du vivier** : sur chaque campagne, ce bouton liste les anciens candidats qui ont accepté d'être recontactés et qui correspondent à l'offre.
 
 **2. Suivre les candidats** (onglets *Vue d'ensemble* et *Candidats*)
-- La jauge *Entretiens oraux aujourd'hui* indique le nombre d'entretiens oraux sur le maximum du jour.
-- Vous pouvez filtrer par campagne, **type de contrat**, recommandation, décision ou sujet. L'export Excel et le CSV pour l'ATS reprennent ces filtres.
+- La liste affiche 25 candidats par page. Filtrez par campagne, type de contrat, recommandation, décision, sujet ou évaluation (*À évaluer*, *À valider*, *Évaluation validée*).
+- L'export Excel et le CSV pour l'ATS reprennent ces filtres.
 
-**3. Lire une fiche**
-- Score sur 100, recommandation, CV, questionnaire, test (« x/6 bonnes réponses, score /100 ») et transcription.
-- **Signaux à examiner** : sorties de la page, textes collés, texte apparu sans frappe, réponses tapées au lieu d'être dictées, transcriptions corrigées, silence avant de répondre, présence devant la caméra.
-  - Ce sont **des indices, jamais des preuves** : une coupure réseau ou un micro défaillant produisent les mêmes signaux.
-- *Entretien terminé (temps écoulé)* : la limite de 20 minutes a été atteinte. Le serveur a refusé les réponses arrivées après la limite.
-- *Vivier* : le candidat accepte d'être recontacté pour d'autres offres.
+**3. Évaluer**
+- Chaque dossier terminé reçoit **automatiquement une pré-évaluation**, sans IA. Les boutons *Évaluer ce dossier* (sur la fiche) et *Évaluer les dossiers à évaluer* (dans la liste) la relancent.
+- Elle donne une note de 1 à 5 par critère. Chaque note s'appuie sur une **preuve** : une phrase du CV ou d'une réponse. Cliquez sur la preuve : le passage est surligné.
+- Un critère obligatoire sans preuve met le dossier *À examiner*. Il n'y a jamais de rejet automatique.
+- Vous **validez** la pré-évaluation, ou vous la **corrigez**. Vos corrections servent à mesurer l'accord dans *Audit et contrôles*.
 
-**4. Évaluer sans clé API** : bouton *Évaluer via claude.ai (gratuit)*. Le texte est anonymisé : vous le collez dans claude.ai, puis vous recollez la réponse.
+**4. Lire une fiche**
+- Score sur 100, recommandation, lecture du CV, questionnaire, test, réponses de l'entretien et transcription.
+- **Photo d'identité** : elle reste masquée jusqu'à la validation du score, pour une évaluation à l'aveugle. *Afficher la photo* l'ouvre plus tôt, et cette ouverture est notée dans le journal.
+- **Signaux à examiner** : sorties de la page, textes collés, texte apparu sans frappe, silences, présence devant la caméra. Ce sont **des indices, jamais des preuves**.
+- *Préparer l'entretien manager* : un guide d'une page, avec les points à creuser, 8 questions et les points de vigilance. Il s'imprime, et rien n'est enregistré.
 
-**5. Décider** : la décision vous appartient toujours (*En attente*, *Entretien manager planifié*, *À revoir*, *Non retenu*, *Embauché*). Vous pouvez proposer des créneaux d'entretien manager.
+**5. Décider** : la décision vous appartient toujours (*En attente*, *Entretien manager planifié*, *À revoir*, *Non retenu*, *Embauché*). Vous choisissez l'étape du recrutement, et le candidat la voit dans son espace.
 
-**6. Données personnelles** (loi organique 2004-63, INPDP)
+**6. Audit et contrôles**
+- Écarts de recommandation entre groupes de candidats (audit de biais).
+- **Contrôles qualité** :
+  - l'accord entre les pré-évaluations et vos validations ;
+  - les réponses très proches entre candidats (un indice de questions qui circulent) ;
+  - les questions du test trop faciles ou trop difficiles.
+
+**7. Données personnelles** (loi organique 2004-63, INPDP)
 - Une candidature non retenue est anonymisée 12 mois après la dernière activité, ou 24 mois si le candidat a choisi le vivier.
-- L'onglet *Système* liste les candidatures concernées dans les 30 jours. Le bouton *Conserver 6 mois de plus* permet d'en garder une plus longtemps.
+- L'onglet *Système* liste les candidatures concernées dans les 30 jours. Le bouton *Conserver 6 mois de plus* permet d'en garder une plus longtemps. Le *Journal des actions sensibles* y figure aussi.
 - Le candidat peut tout supprimer lui-même depuis *Mon espace candidat*.
 
-**7. En cas de problème** : regardez l'onglet *Système* (version, dernière sauvegarde, stockage, erreurs), puis `docs/EXPLOITATION.md`.
+**8. En cas de problème** : regardez l'onglet *Système* (version, dernière sauvegarde, stockage), puis prévenez l'administrateur de la plateforme.

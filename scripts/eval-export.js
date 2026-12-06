@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import { anonymisedDossier, RECOMMANDATIONS } from "../evaluation.js";
+import { anonymisedDossier, RECOMMANDATIONS, PRE_EVAL } from "../evaluation.js";
 import { scoreLogic } from "../scoring.js";
 import { makeLogger } from "../ops.js";
 
@@ -28,10 +28,12 @@ for (const r of rows) {
   if (d.statut !== "termine" || d.demo || d.anonymiseAt) continue;
   if (only && camp !== only) continue;
   const key = uid + "__" + camp, ev = json("evaluations/" + key);
-  if (ev?.eval) continue; // already evaluated (claude.ai or Claude Code)
+  // already evaluated (claude.ai or Claude Code); an automatic pre-evaluation (rules, no AI) not yet validated by a
+  // recruiter stays available for a finer AI analysis, which then replaces it
+  if (ev?.eval && !(ev.eval.origine === PRE_EVAL && ev.eval.statutValidation === "a_valider")) continue;
   pending++;
   if (out.length >= limit) continue;
-  out.push(anonymisedDossier({ key, d, camp: json("campagnes/" + camp), logic: d.logique ? scoreLogic(d.logique, cles) : null, secret: SECRET }));
+  out.push(anonymisedDossier({ key, d, camp: json("campagnes/" + camp), logic: d.logique ? scoreLogic(d.logique, cles, d.ltServeur) : null, secret: SECRET }));
 }
 db.close();
 process.stdout.write(JSON.stringify({ version: 1, genereLe: new Date().toISOString(), restantsApresCeLot: pending - out.length, recommandations: RECOMMANDATIONS, dossiers: out }, null, 1) + "\n");

@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { scoreCandidate, RECO, DECISIONS } from "./scoring.js";
 import { migrate } from "./migrations.js";
-import { opaqueId, anonymisedDossier, gridOf, validateEvaluation, verifyQuotes, toStoredEval, ORIGINES } from "./evaluation.js";
+import { opaqueId, anonymisedDossier, gridOf, validateEvaluation, verifyQuotes, toStoredEval, ORIGINES, replaceable } from "./evaluation.js";
 import { scoreLogic } from "./scoring.js";
 import { makeLogger, dirSize, backupNow, listBackups, retentionScan, anonymiseApplication, deleteCandidate } from "./ops.js";
 
@@ -222,6 +222,9 @@ function dbOp(body, who) {
   }
   if (!canWrite(p, who)) return [403, "invalid_argument"];
   if (op === "delete") {
+    // a candidate never deletes an application document here (that would drop the server-owned stage, interview clock
+    // and test draw, then a re-created copy would start afresh): « Supprimer mes données » goes through /api/cand/delete-me
+    if (!who.admin && DOSSIER_RE.test(p)) return [403, "not_granted"];
     q.del.run(p); bump();
     // the recruiter deletes a candidate's whole dossier (its index document): the candidate account goes with it (RGPD)
     const m = /^dossiers\/([a-f0-9]{32})$/.exec(p); if (m && who.admin) q.accDel.run(m[1]);
@@ -296,6 +299,8 @@ function guardInterview(p, prev, data) {
   if (prev?.ivServeur) data.ivServeur = { ...prev.ivServeur }; else delete data.ivServeur; // server-owned field
   // the recruitment stage is moved by the recruiter only: a candidate's write can never change it
   if (prev?.etape) data.etape = prev.etape; else delete data.etape;
+  // the questions of the reasoning test are drawn by the server (/api/lt/start): never chosen by the candidate
+  if (prev?.ltServeur) data.ltServeur = prev.ltServeur; else delete data.ltServeur;
   if (!data.ivServeur && (data.entretienAt || data.iv || ivLog(data).length)) data.ivServeur = ivStamp(m[2]);
   const S = data.ivServeur;
   if (!S || nowMs() <= S.fin + IV_GRACE_MS) return;
@@ -633,6 +638,30 @@ function logicBank() {
   if (!LOGIC_BANK) { try { LOGIC_BANK = JSON.parse(fs.readFileSync(path.join(HERE, "banques", "logique.json"), "utf8")).items || []; } catch { LOGIC_BANK = []; } }
   return LOGIC_BANK;
 }
+/* draw of the reasoning test, by the server (v3, security review): N questions balanced across the 4 categories (1 or
+   2 each for 6), level from the campaign or the candidate's degree, campaign exclusions applied; the options of each
+   question are shuffled for this candidate (perm[served index] = index in the bank). Stored in the dossier as
+   « ltServeur », which the candidate cannot write; scoring only counts these questions. */
+// at start: a question added to the bank later gets its key in config/logique (an existing key is never changed)
+(function syncLogicKeys() {
+  try {
+    const r = q.get.get("config/logique"), d = r ? JSON.parse(r.data) : {}; d.cles ??= {};
+    let n = 0; for (const it of logicBank()) if (typeof it.r === "number" && typeof d.cles[it.id] !== "number") { d.cles[it.id] = it.r; n++; }
+    if (n) { q.put.run("config/logique", "config", JSON.stringify(d), Date.now()); LOG.log("info", "logic_keys_added", { n }); }
+  } catch (e) { LOG.log("error", "logic_keys_failed", { msg: e.message }); }
+})();
+const shuffleArr = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+function drawTest(camp, d) {
+  const n = Math.min(12, Math.max(4, Number(camp?.nbQuestionsTest) || 6));
+  const lvl = camp?.niveauTest && camp.niveauTest !== "auto" ? camp.niveauTest : (d?.niveau === "bac5" ? "avance" : "standard");
+  const excl = new Set(Array.isArray(camp?.testExclues) ? camp.testExclues : []);
+  const cats = shuffleArr(["S", "N", "P", "V"]), pools = {};
+  for (const c of cats) for (const l of [1, 2]) pools[c + l] = shuffleArr(logicBank().filter(x => x.cat === c && x.lvl === l && !excl.has(x.id)));
+  const out = [];
+  for (let k = 0; k < n; k++) { const c = cats[k % 4], want = lvl === "avance" && k % 3 !== 0 ? 2 : 1; const it = pools[c + want].shift() || pools[c + (3 - want)].shift(); if (it) out.push(it); }
+  return { items: out.map(it => ({ id: it.id, perm: shuffleArr(it.o.map((_, i) => i)) })), niveau: lvl, at: new Date(nowMs()).toISOString() };
+}
+const servedItems = (lt) => lt.items.map(({ id, perm }) => { const it = logicBank().find(x => x.id === id); return it ? { id, cat: it.cat, lvl: it.lvl, q: it.q, o: perm.map(i => it.o[i]) } : null; }).filter(Boolean);
 const photoReveals = new Map(); // "uid__camp" -> expiry (ms)
 function identityPhotoOf(a) {
   if (!/^image\//.test(a.type)) return null;
@@ -640,9 +669,10 @@ function identityPhotoOf(a) {
   for (const r of rows) { const d = JSON.parse(r.data); if ((d.identite?.photos || []).some(x => x.id === a.id)) return { uid: a.owner, camp: r.path.split("/")[3] }; }
   return null;
 }
+// validated = explicitly validated or corrected by a recruiter (an evaluation without status is NOT validated)
 function scoreValidated(uid, camp) {
   const r = q.get.get(`evaluations/${uid}__${camp}`); if (!r) return false;
-  const e = JSON.parse(r.data).eval; return !!e && e.statutValidation !== "a_valider";
+  const e = JSON.parse(r.data).eval; return !!e && ["validee", "corrigee"].includes(e.statutValidation);
 }
 const journal = (par, outil, cible, resume) => { try { db.prepare("INSERT INTO journal_ecritures(at, par, outil, cible, resume) VALUES(?, ?, ?, ?, ?)").run(Date.now(), String(par).slice(0, 80), String(outil).slice(0, 60), String(cible).slice(0, 80), String(resume).slice(0, 300)); } catch (e) { LOG.log("error", "journal_failed", { msg: e.message }); } };
 function sendBlob(req, res, a, cache = "private, max-age=3600") { return sendRange(req, res, path.join(UPLOADS, a.id), a.type, cache); }
@@ -719,7 +749,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && p === "/anonymise.js") return serveFile(res, path.join(HERE, "anonymise.js"), "text/javascript; charset=utf-8");
     if (req.method === "GET" && p === "/evaluation-regles.js") return serveFile(res, path.join(HERE, "evaluation-regles.js"), "text/javascript; charset=utf-8");
     /* v3 lot D: question banks (versioned in banques/). The reasoning test is served WITHOUT its answer keys. */
-    if (req.method === "GET" && p === "/api/banques/logique") return json(res, 200, { items: logicBank().map(({ r, ...it }) => it) });
+    // without the keys AND without the options: the candidate's options come from /api/lt/start, shuffled for them
+    if (req.method === "GET" && p === "/api/banques/logique") return json(res, 200, { items: logicBank().map(({ id, cat, lvl, q }) => ({ id, cat, lvl, q })) });
     if (req.method === "GET" && p === "/api/banques/relances") { try { return json(res, 200, JSON.parse(fs.readFileSync(path.join(HERE, "banques", "relances.json"), "utf8"))); } catch { return json(res, 200, { textes: {}, questions: {} }); } }
     if (req.method === "GET" && p === "/healthz") return json(res, 200, { ok: true });
     if (req.method === "GET" && p === "/health") {
@@ -766,8 +797,11 @@ const server = http.createServer(async (req, res) => {
       const who = whoOf(req), a = q.assetGet.get(p.slice(7));
       if (!a || !(who.admin || a.owner === who.id)) return fail(res, 404, "not_found");
       if (who.admin && a.owner !== who.id) {
-        const ref = identityPhotoOf(a);
-        if (ref && !scoreValidated(ref.uid, ref.camp) && !((photoReveals.get(ref.uid + "__" + ref.camp) || 0) > Date.now())) return fail(res, 403, "photo_masquee");
+        // every image a candidate uploaded is an identity photo for this rule, listed in a dossier or not
+        const ref = identityPhotoOf(a) || (/^image\//.test(a.type) && ID_RE.test(a.owner) ? { uid: a.owner, camp: null } : null);
+        const open = ref && (ref.camp ? scoreValidated(ref.uid, ref.camp) || (photoReveals.get(ref.uid + "__" + ref.camp) || 0) > Date.now()
+          : [...photoReveals.entries()].some(([k, t]) => k.startsWith(ref.uid + "__") && t > Date.now()));
+        if (ref && !open) return fail(res, 403, "photo_masquee");
         // never cached by the recruiter's browser: hiding it again after the hour must really hide it
         if (ref) return sendBlob(req, res, a, "no-store");
       }
@@ -830,7 +864,7 @@ const server = http.createServer(async (req, res) => {
         const cur = q.get.get(dp); if (!cur) return fail(res, 404, "not_found");
         const d = JSON.parse(cur.data), cr = q.get.get("campagnes/" + camp), c = cr ? JSON.parse(cr.data) : null, kr = q.get.get("config/logique");
         let prompt = ""; try { prompt = fs.readFileSync(path.join(HERE, "prompts", "evaluation.md"), "utf8"); } catch { return fail(res, 500, "unavailable"); }
-        const dossier = anonymisedDossier({ key: uid + "__" + camp, d, camp: c, logic: d.logique ? scoreLogic(d.logique, kr ? JSON.parse(kr.data).cles : null) : null, secret: ADMIN_PASSWORD });
+        const dossier = anonymisedDossier({ key: uid + "__" + camp, d, camp: c, logic: d.logique ? scoreLogic(d.logique, kr ? JSON.parse(kr.data).cles : null, d.ltServeur) : null, secret: ADMIN_PASSWORD });
         return json(res, 200, { prompt, dossier });
       }
       if (p === "/api/admin/eval-import" && req.method === "POST") {
@@ -843,7 +877,7 @@ const server = http.createServer(async (req, res) => {
         if (!errs.length) errs.push(...verifyQuotes(r, anonymisedDossier({ key: uid + "__" + camp, d, camp: c, logic: null, secret: ADMIN_PASSWORD })));
         if (errs.length) return json(res, 422, { error: "invalid_result", details: errs });
         const ep = `evaluations/${uid}__${camp}`, er = q.get.get(ep), ev = er ? JSON.parse(er.data) : { uid, campagneId: camp };
-        if (ev.eval && !b.force) return json(res, 409, { error: "exists", details: ["une évaluation existe déjà pour ce dossier"] });
+        if (!replaceable(ev.eval) && !b.force) return json(res, 409, { error: "exists", details: ["une évaluation existe déjà pour ce dossier"] });
         ev.eval = toStoredEval(r, grille, ORIGINES.manuel);
         if (r.cv) ev.cv = { adequation: r.cv.adequation, formation_experience: r.cv.formation_experience, score10: Math.round(r.cv.adequation) / 10, resume: r.cv.resume || "", origine: ORIGINES.manuel, at: new Date().toISOString() };
         ev.erreur = null; ev.manuel = true;
@@ -955,6 +989,15 @@ const server = http.createServer(async (req, res) => {
       const d = JSON.parse(cur.data);
       if (!d.ivServeur) { d.ivServeur = ivStamp(String(b.camp)); q.put.run(dp, dp.split("/").slice(0, -1).join("/"), JSON.stringify(d), Date.now()); bump(); }
       return json(res, 200, { ...d.ivServeur, now: nowMs(), graceMs: IV_GRACE_MS });
+    }
+    /* ---- reasoning test: the server draws the questions once (a resume gets the same ones, same option order) */
+    if (p === "/api/lt/start" && req.method === "POST") {
+      const b = await readJson(req, 4096), camp = String(b.camp || ""), dp = `dossiers/${who.id}/c/${camp}`;
+      if (!who.id || !checkPath(dp, true)) return fail(res, 400, "invalid_argument");
+      const cur = q.get.get(dp); if (!cur) return fail(res, 404, "not_found");
+      const d = JSON.parse(cur.data);
+      if (!d.ltServeur?.items?.length) { d.ltServeur = drawTest(docData("campagnes/" + camp), d); q.put.run(dp, dp.split("/").slice(0, -1).join("/"), JSON.stringify(d), Date.now()); bump(); }
+      return json(res, 200, { niveau: d.ltServeur.niveau, items: servedItems(d.ltServeur) });
     }
     /* ---- oral interview: reserve today's place (or reuse it), give it back if abandoned at the very start */
     if ((p === "/api/oral/reserve" || p === "/api/oral/release") && req.method === "POST") {

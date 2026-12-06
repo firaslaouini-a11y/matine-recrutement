@@ -1,5 +1,40 @@
 # Journal des modifications
 
+## 3.0.0 (décembre 2026)
+
+### Équité et protection
+- L'entretien reste **obligatoirement oral**, avec la transcription sur l'appareil du candidat. Les démarrages bloqués sont comptés par cause et par navigateur, pour le diagnostic seulement.
+- **Photo d'identité masquée** côté serveur tant que le score n'est pas validé. *Afficher la photo* est journalisé.
+- **Anonymisation des CV renforcée**, avec un module unique (`anonymise.js`) pour le serveur et la page :
+  - marqueurs [NOM], [EMAIL], [TEL], [ADRESSE], [NAISSANCE], [AGE], [NATIONALITE], [SITUATION], [URL], [ID], [PHOTO] ;
+  - testé sur 6 CV piégés ;
+  - le texte copié pour claude.ai est désormais anonymisé, lui aussi.
+
+### Évaluation
+- **Pré-évaluation par règles, sans IA**, dans la page :
+  - automatique pour chaque dossier terminé, ou sur un bouton (un dossier ou tous) ;
+  - une preuve réelle par critère, surlignée sur la fiche ;
+  - lecture du CV.
+- Critères **obligatoires / souhaitables**, avec des indices (migration 005). Un critère obligatoire sans preuve donne *À examiner*.
+- Une **preuve par critère**, vérifiée mot pour mot, pour les évaluations par IA (Claude Code, claude.ai). Consignes v2 : pas de prestige d'école, pas de pénalité pour une interruption de parcours.
+- La correction d'un recruteur conserve la proposition d'origine, pour mesurer l'accord.
+
+### Questions et relances
+- Test de raisonnement : **banque de 44 questions** (`banques/logique.json`). Chaque candidat en reçoit 6, équilibrées. Les clés de correction restent côté serveur (migration 006). Une campagne peut exclure des questions.
+- Relances : notions avec synonymes français et anglais, abréviations et erreurs de dictée, 2 à 3 variantes tirées au hasard (`banques/relances.json`).
+
+### Espace recruteur
+- **Vue RH par défaut**, sans réglages techniques. La case *Mode administrateur* les affiche : modèles détaillés, intégrations, vidéos de l'avatar, analyse IA.
+- Pagination de la liste des candidats (25 par page).
+- *Préparer l'entretien manager* (fiche), *Profils du vivier* (campagne), *Contrôles qualité* (onglet *Audit et contrôles*).
+- *Journal des actions sensibles* (onglet Système, export CSV). Recommandations en français. Libellés en mots simples.
+- Accueil : durées alignées sur les réglages.
+
+### Claude Code (PC de l'administrateur, forfait Claude, sans clé API)
+- Serveur MCP « matine-recrutement » : 15 outils, les grilles en ressources, les consignes en prompt. Chaque écriture demande confirmation et est journalisée. Création d'une campagne, toujours **inactive**.
+- 6 skills : `/trier-cv`, `/calibrer-evaluation`, `/creer-campagne`, `/enrichir-relances`, `/preparer-entretien-manager`, `/rapprocher-vivier`.
+- Raccourci `Analyse-IA-Claude.cmd` : double-clic pour lancer l'analyse IA avec le forfait.
+
 ## 2.0.0 (décembre 2026)
 
 ### Lot 0 : fondations

@@ -11,13 +11,17 @@ echo   1. Evaluer les dossiers termines (10 au plus)
 echo   2. Trier une campagne (classement en 3 groupes)
 echo   3. Calibrer l'evaluation sur vos validations
 echo.
-set /p CHOIX=Votre choix (1, 2 ou 3) :
+set "CHOIX="
+set /p "CHOIX=Votre choix (1, 2 ou 3) : "
 if "%CHOIX%"=="2" goto trier
 if "%CHOIX%"=="3" goto calibrer
 claude "/evaluer-candidatures 10"
 goto :eof
 :trier
-set /p CAMP=Identifiant de la campagne (par exemple demo-pfe-2027) :
+set "CAMP="
+set /p "CAMP=Identifiant de la campagne (par exemple demo-pfe-2027) : "
+rem only letters, digits, - and _ (nothing that the command line could interpret)
+echo(%CAMP%| findstr /r /x "[A-Za-z0-9][A-Za-z0-9_-]*" >nul || (echo Identifiant invalide : lettres, chiffres, - et _ seulement. & pause & goto :eof)
 claude "/trier-cv %CAMP% 10"
 goto :eof
 :calibrer

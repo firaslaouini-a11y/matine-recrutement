@@ -91,6 +91,18 @@ const CV = "Yasmine Ben Salah\nMaster finance d’entreprise, IHEC Carthage (202
     ok("clic sur une preuve : passage surligné", await waitFor(A, () => !!document.querySelector("mark.hl")));
     const stored = await A.evaluate(async (k) => (await (await claude.use("db")).doc("evaluations/" + k).get()).data(), U1 + "__campM");
     ok("enregistrée comme toute évaluation (critères, preuves, score, analyse du CV)", stored.eval?.origine === "Pré-évaluation automatique" && stored.eval.statutValidation === "a_valider" && stored.eval.criteres.length === 9 && stored.eval.criteres.every(c => c.preuve) && stored.cv?.adequation >= 0, JSON.stringify(stored).slice(0, 300));
+    /* a pre-evaluation not yet validated stays open to the finer AI analysis (Claude Code), which replaces it */
+    const { spawnSync } = require("child_process"), EENV = { ...process.env, DATA_DIR: DATA, ADMIN_PASSWORD: PW };
+    const ex = spawnSync(process.execPath, [path.join(APP_DIR, "scripts", "eval-export.js"), "--limit", "5"], { cwd: APP_DIR, env: EENV, encoding: "utf8" });
+    const dx = (JSON.parse(ex.stdout || "{}").dossiers || []).find(d => /Yasmine|\[NOM\]/.test(JSON.stringify(d.transcription)) || d.cv);
+    ok("pré-évaluation non validée : toujours proposée à l’analyse IA (export)", !!dx, ex.stderr || ex.stdout.slice(0, 200));
+    if (dx) {
+      const res = { score: 40, criteres: dx.grille.map(g => ({ id: g.id, note: 2, justification: "Analyse IA de test." })), preuves: dx.grille.map(g => ({ critere: g.id, citation: "non trouvé", source: "non_trouve" })), forts: ["Test"], vigilance: [], recommandation: "rev", analyse: "Analyse IA de test." };
+      const im = spawnSync(process.execPath, [path.join(APP_DIR, "scripts", "eval-import.js"), dx.id], { cwd: APP_DIR, env: EENV, input: JSON.stringify(res), encoding: "utf8" });
+      ok("l’analyse IA remplace la pré-évaluation sans --force", im.status === 0, im.stderr);
+      const im2 = spawnSync(process.execPath, [path.join(APP_DIR, "scripts", "eval-import.js"), dx.id], { cwd: APP_DIR, env: EENV, input: JSON.stringify(res), encoding: "utf8" });
+      ok("mais une évaluation IA n’est jamais écrasée sans --force", im2.status === 1 && /--force/.test(im2.stderr), im2.stderr);
+    }
     /* batch: the other finished dossier */
     await A.click('.side a[data-tab="cands"]');
     ok("liste : « 1 dossier à évaluer · 1 à valider » et bouton d’évaluation en lot", await waitFor(A, () => /^1 dossier à évaluer · 1 à valider/.test(document.getElementById("eval-count").textContent) && !document.getElementById("b-eval-all").classList.contains("hidden")), await A.$eval("#eval-count", e => e.textContent));

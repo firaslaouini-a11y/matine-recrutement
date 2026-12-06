@@ -51,7 +51,8 @@
     const fromAns = (list, score) => { const s = best(list, score); return s ? { citation: quote(s), source: "reponse" } : null; };
     const offerWords = new Set(content([ctx.offre, ctx.specialite].join(" ")).map(stem));
     const overlap = (t) => { const w = new Set(content(t).map(stem)); return offerWords.size ? [...offerWords].filter(x => w.has(x)).length / offerWords.size : 0; };
-    const cvLines = String(ctx.cvTexte || "").split(/\n|•|·|\|/).map(s => s.trim()).filter(s => s.split(/\s+/).length >= 3);
+    // lines of the CV; a CV extracted from a PDF may have no line breaks: long lines are cut into sentences
+    const cvLines = String(ctx.cvTexte || "").split(/\n|•|·|\|/).flatMap(s => s.length > 200 ? (s.match(/[^.!?;]+[.!?;]?/g) || [s]) : [s]).map(s => s.trim()).filter(s => s.split(/\s+/).length >= 3);
     const cvLine = (re) => { const l = cvLines.find(s => re.test(norm(s))); return l ? { citation: quote(l), source: "cv" } : null; };
 
     const R = {

@@ -116,7 +116,7 @@ async function cleanup() {
     await waitFor(C, () => { const b = [...document.querySelectorAll("#idc-lt button")].find(x => /Prendre/.test(x.textContent)); return b && !b.disabled; }, 15000);
     await C.evaluate(() => [...document.querySelectorAll("#idc-lt button")].find(x => /Prendre/.test(x.textContent))?.click());
     await waitFor(C, () => !document.getElementById("b-lt").disabled, 15000);
-    await C.click("#b-lt");
+    await C.click("#b-lt"); await C.waitForFunction(() => !document.getElementById("s-lt").classList.contains("hidden") || /Parcours terminé|indisponible/.test(document.getElementById("ok-title")?.textContent || ""), { timeout: 10000 }).catch(() => {});
     for (let i = 0; i < 12 && await C.evaluate(() => !document.getElementById("s-lt").classList.contains("hidden")); i++) { await waitFor(C, () => document.querySelector("#lt-opts button:not([disabled])")); await C.click("#lt-opts button"); await sleep(450); }
     ok("7. Parcours terminé", await waitFor(C, () => document.getElementById("ok-title").textContent === "Parcours terminé", 20000));
     // candidate space

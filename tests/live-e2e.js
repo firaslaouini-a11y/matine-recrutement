@@ -82,7 +82,7 @@ async function cleanup() {
     ok("entretien écrit terminé (" + n + " réponses)", await visible(C, "#s-ok") && n >= 13, n);
     note("Délai max entre une réponse et la question suivante : " + (turnMax / 1000).toFixed(1) + " s");
     await C.click("#b-next"); await waitFor(C, () => !document.getElementById("s-lt-intro").classList.contains("hidden"));
-    await C.click("#b-lt");
+    await C.click("#b-lt"); await C.waitForFunction(() => !document.getElementById("s-lt").classList.contains("hidden") || /Parcours terminé|indisponible/.test(document.getElementById("ok-title")?.textContent || ""), { timeout: 10000 }).catch(() => {});
     for (let i = 0; i < 12 && await C.evaluate(() => !document.getElementById("s-lt").classList.contains("hidden")); i++) { await waitFor(C, () => document.querySelector("#lt-opts button:not([disabled])")); await C.click("#lt-opts button"); await sleep(450); }
     ok("parcours terminé", await waitFor(C, () => document.getElementById("ok-title").textContent === "Parcours terminé", 20000));
 

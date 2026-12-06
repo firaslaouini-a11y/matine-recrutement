@@ -19,8 +19,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import { opaqueId, anonymisedDossier, gridOf, redact } from "../evaluation.js";
-import { scoreCandidate, scoreLogic } from "../scoring.js";
+import { opaqueId, anonymisedDossier, gridOf, redact, PRE_EVAL } from "../evaluation.js";
+import { scoreCandidate, scoreLogic, logicAnswers } from "../scoring.js";
 import { configOf, applyPatch, diffLines } from "../campaign-config.js";
 import { makeLogger, dirSize, listBackups, retentionScan } from "../ops.js";
 
@@ -61,7 +61,7 @@ const byId = (id) => {
   if (!hit) fail(2, "aucune candidature ne correspond à cet identifiant");
   return hit;
 };
-const campArg = () => { const c = arg("campaign", null); if (!c || !/^[A-Za-z0-9_-]{1,64}$/.test(c)) fail(1, "--campaign <identifiant de campagne> requis"); const camp = json("campagnes/" + c); if (!camp) fail(2, "campagne inconnue : " + c); return [c, camp]; };
+const campArg = () => { const c = arg("campaign", null); if (!c || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(c)) fail(1, "--campaign <identifiant de campagne> requis"); const camp = json("campagnes/" + c); if (!camp) fail(2, "campagne inconnue : " + c); return [c, camp]; };
 const answersOf = (d) => (d.transcript?.length ? d.transcript : d.iv?.log || []);
 const NORM = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const STOP = new Set("les des une pour dans avec sur par que qui est sont aux ces ses son mon mes vos nos leur plus pas tout tous etre avoir fait faire comme mais donc car elle elles nous vous ils the and for with that this from have has are was were you your our their will can not its into about poste stage candidat profil equipe matine consulting mission missions".split(" "));
@@ -149,7 +149,7 @@ if (action === "stats") {
   const x = byId(a1), cles = json("config/logique")?.cles || null;
   const sc = scoreCandidate(x.d, x.ev, x.c, cles), E = x.ev.eval;
   log("mcp_dossier", {});
-  out({ ...anonymisedDossier({ key: x.key, d: x.d, camp: x.c, logic: x.d.logique ? scoreLogic(x.d.logique, cles) : null, secret: SECRET }),
+  out({ ...anonymisedDossier({ key: x.key, d: x.d, camp: x.c, logic: x.d.logique ? scoreLogic(x.d.logique, cles, x.d.ltServeur) : null, secret: SECRET }),
     statut: x.d.statut || null, etape: x.d.etape?.label || null,
     evaluation: E ? { statut: E.statutValidation === "a_valider" ? "IA, à valider" : E.statutValidation === "corrigee" ? "corrigée par le recruteur" : "validée", scoreEntretien: E.entretienScore ?? null, recommandationIA: E.recommandationIA || null, origine: E.origine || null } : null,
     scoreGlobal: sc.score, recommandation: sc.reco, complet: sc.complete });
@@ -158,7 +158,8 @@ if (action === "stats") {
   const rows = [], crit = {};
   for (const x of applications(only)) {
     const E = x.ev.eval;
-    if (!E || !["validee", "corrigee"].includes(E.statutValidation) || !E.origine) continue;
+    // Claude's evaluations only (Claude Code, claude.ai): the automatic pre-evaluation by rules is not Claude's
+    if (!E || !["validee", "corrigee"].includes(E.statutValidation) || !E.origine || E.origine === PRE_EVAL) continue;
     if (since && Date.parse(E.valideeAt || 0) < since) continue;
     const ia = E.ia || { entretienScore: E.entretienScore, criteres: E.criteres, recommandation: E.recommandationIA };
     // recommendation from the global score over the parts available (an application may lack its CV analysis or test)
@@ -244,7 +245,7 @@ if (action === "stats") {
   for (const x of applications(only)) {
     const L = x.d.logique; if (!Array.isArray(L?.reponses)) continue;
     const isRecent = Date.parse(L.at || x.d.termineAt || 0) >= recent;
-    for (const a of L.reponses) {
+    for (const a of logicAnswers(L, x.d.ltServeur)) { // the drawn questions, answers mapped back to the bank's order
       const s = st[a.id] ??= { posee: 0, bonnes: 0, sansReponse: 0, temps: 0, recentes: 0, bonnesRecentes: 0 };
       const ok = typeof cles[a.id] === "number" && a.choix === cles[a.id];
       s.posee++; if (ok) s.bonnes++; if (a.choix == null) s.sansReponse++; s.temps += a.sec || 0;
@@ -270,7 +271,7 @@ if (action === "stats") {
 } else if (action === "config-update" && process.argv.includes("--create")) {
   // a NEW campaign (skill creer-campagne): created INACTIVE, the recruiter activates it in the recruiter space
   const cid = arg("campaign", null);
-  if (!cid || !/^[A-Za-z0-9_-]{3,64}$/.test(cid)) fail(1, "--campaign <identifiant> : 3 à 64 caractères (lettres, chiffres, - et _)");
+  if (!cid || !/^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$/.test(cid)) fail(1, "--campaign <identifiant> : 3 à 64 caractères (lettres, chiffres, - et _), en commençant par une lettre ou un chiffre");
   if (json("campagnes/" + cid)) fail(1, "une campagne porte déjà cet identifiant : " + cid);
   let patch; try { patch = JSON.parse(fs.readFileSync(0, "utf8").replace(/^﻿/, "")); } catch (e) { fail(1, "patch JSON illisible (" + e.message + ")"); }
   const typeContrat = patch?.typeContrat; delete patch?.typeContrat;
@@ -281,6 +282,7 @@ if (action === "stats") {
     poids: { cv: 20, formation: 15, questionnaire: 10, entretien: 35, logique: 20 }, seuils: { haut: 80, moyen: 60 }, dateDebut: "", createdAt: new Date().toISOString(), creePar: "Claude Code (MCP)" };
   const { errors, next } = applyPatch(base, patch);
   if (errors.length) fail(1, "patch refusé (rien n’a été créé) :\n  - " + errors.join("\n  - "));
+  next.active = false; // always created closed: only the recruiter opens it, in the recruiter space
   const lines = diffLines({}, configOf(next));
   if (!process.argv.includes("--apply")) out({ id: cid, creation: true, apercu: lines, applique: false });
   else {
