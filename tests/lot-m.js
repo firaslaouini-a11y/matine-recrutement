@@ -47,6 +47,11 @@ const CV = "Yasmine Ben Salah\nMaster finance d’entreprise, IHEC Carthage (202
   ok("critère obligatoire sans preuve (anglais absent) → « non trouvé », 2/5 au plus, « à examiner »", en.source === "non_trouve" && weak.criteres.find(c => c.id === "anglais").note <= 2 && weak.recommandation === "rev" && weak.vigilance.some(v => /obligatoire/.test(v)));
   ok("raisonnement : preuve tirée du test", strong.preuves.find(p => p.critere === "raisonnement").source === "test" && /5\/6/.test(strong.preuves.find(p => p.critere === "raisonnement").citation));
   ok("analyse du CV : correspondance avec l’offre", strong.cv && strong.cv.adequation > 0 && /finance/.test(strong.cv.resume));
+  /* indicative language level (CEFR), without AI */
+  const nl = (t, l) => ER.niveauLangue(t, l).niveau;
+  ok("niveau de langue : réponses développées et structurées > réponses minimales", ["B2", "C1"].includes(nl(STRONG.filter(x => x[1] !== 3).map(x => x[2]), "fr")) && [null, "A2"].includes(nl(WEAK.map(x => x[2]), "fr")), nl(STRONG.filter(x => x[1] !== 3).map(x => x[2]), "fr") + " / " + nl(WEAK.map(x => x[2]), "fr"));
+  ok("niveau d’anglais : partie anglaise répondue en français → A2", nl(["Je pense que ce projet était intéressant pour moi et pour toute mon équipe de travail au quotidien, avec beaucoup de choses à faire."], "en") === "A2");
+  ok("fiche : le niveau estimé figure dans la partie langues", /Niveau estimé (A2|B1|B2|C1) \(indicatif, sans IA\)/.test(strong.langues.francais));
   ok("textes sans jargon technique", !/IA générative|JSON|API|MCP|Claude/.test(JSON.stringify(strong)));
 
   /* ---------- in the page */

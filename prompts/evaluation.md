@@ -54,10 +54,11 @@ Tu évalues **un** dossier anonymisé de candidature chez Matine Consulting (con
   "recommandation": "rec",
   "analyse": "3 à 6 phrases : profil, éléments marquants, ajustement du score",
   "questions_manager": ["3 questions à poser en entretien manager"],
-  "langues": { "francais": "1 phrase", "anglais": "1 phrase" },
+  "langues": { "francais": "B2 : 1 phrase qui justifie le niveau", "anglais": "B1 : 1 phrase qui justifie le niveau" },
   "cv": { "adequation": 70, "formation_experience": 65, "resume": "2 phrases sur le CV" }
 }
 ```
 - `criteres` et `preuves` : exactement un élément par critère de la grille.
+- `langues` : commence chaque texte par le niveau CECRL observé dans les réponses (A1 à C2), puis justifie-le. Ne juge pas l'orthographe des réponses dictées ; une réponse en français dans la partie anglaise ne prouve aucun niveau d'anglais.
 - `lacunes`, `questions_manager`, `langues` et `cv` sont facultatifs mais recommandés (`cv` alimente le score global du recruteur).
 - Aucun autre champ n'est accepté.

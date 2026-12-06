@@ -55,7 +55,7 @@ const PII = /Leila|Mansour|Omar|Gharbi|Sami|Trabelsi|Rania|Khalil|@example|98 11
     const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
     ok("initialize : outils, ressources et prompts annoncés", init.result.capabilities.resources && init.result.capabilities.prompts && init.result.serverInfo.version === "1.1.0");
     const list = (await rpc("tools/list", {})).result.tools, names = list.map(t => t.name);
-    ok("tools/list : 15 outils", list.length === 15 && ["get_dossier", "evaluation_agreement", "match_vivier", "integrity_overview", "campaign_config_get", "campaign_config_preview", "campaign_config_update"].every(n => names.includes(n)), names.join(","));
+    ok("tools/list : 16 outils", list.length === 16 && ["get_dossier", "evaluation_agreement", "match_vivier", "integrity_overview", "campaign_config_get", "campaign_config_preview", "campaign_config_update"].every(n => names.includes(n)), names.join(","));
     ok("écritures : seulement submit_evaluation, move_stage, campaign_config_update", list.filter(t => !t.annotations.readOnlyHint).map(t => t.name).sort().join(",") === "campaign_config_update,move_stage,submit_evaluation");
 
     let r = await call("get_dossier", { id: oid(U.a + "__campK") });
@@ -65,6 +65,9 @@ const PII = /Leila|Mansour|Omar|Gharbi|Sami|Trabelsi|Rania|Khalil|@example|98 11
     r = await call("get_dossier", { id: "d_" + "0".repeat(20) });
     ok("get_dossier : identifiant inconnu refusé", r.isError);
 
+    r = await call("language_level", { id: oid(U.a + "__campK") });
+    const ll = r.structuredContent;
+    ok("language_level : niveau indicatif par langue, réponses anonymisées, aucune donnée personnelle", !r.isError && /^(A2|B1|B2|C1)$/.test(ll.francais.niveau) && ll.anglais.niveau === null && ll.francais.reponses.length === 1 && !PII.test(r.content[0].text), r.content[0].text.slice(0, 300));
     r = await call("evaluation_agreement", {});
     const ag = r.structuredContent;
     ok("evaluation_agreement : écart moyen, absolu, accord de recommandation, par critère", ag.dossiers === 2 && ag.corriges === 1 && ag.ecartMoyen === 10 && ag.ecartAbsoluMoyen === 10 && ag.parCritere.analyse.ecartMoyen === 0.5 && typeof ag.tauxAccordRecommandation === "number", r.content[0].text.slice(0, 400));

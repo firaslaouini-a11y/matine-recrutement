@@ -31,6 +31,27 @@
   const DEGREE = /(master|mastere|ingenieur|licence|bachelor|mba|doctorat|diplome|bac\s?\+|ecole|universite|faculte|institut|cycle)/;
   const DATED = /((19|20)\d{2}\s*[-–à]\s*((19|20)\d{2}|aujourd|present|actuel|now)|\d+\s*(ans|mois|years|months))/;
 
+  /* Indicative CEFR level of one language, from the candidate's answers in that language, WITHOUT AI: amount of speech,
+     lexical diversity (distinct words over the first 150), mean sentence length, variety of connectors and, for
+     English, the share of English words. Capped at C1: C2 needs a human (or an AI) judgement. A transcription by voice
+     has no punctuation errors to count, so grammar is not measured here: the level stays « indicatif ». */
+  const CONN_FR = ["d'abord", "d’abord", "ensuite", "enfin", "cependant", "toutefois", "pourtant", "par consequent", "donc", "en effet", "ainsi", "alors que", "tandis que", "bien que", "puisque", "car", "en revanche", "par ailleurs", "de plus", "en conclusion", "pour conclure", "c'est pourquoi", "afin de", "grace a"];
+  const CONN_EN = ["first", "then", "finally", "however", "therefore", "because", "although", "while", "moreover", "furthermore", "in addition", "as a result", "for example", "for instance", "on the other hand", "in conclusion", "so that", "whereas", "since", "thanks to"];
+  function niveauLangue(textes, langue) {
+    const all = textes.join(" "), w = words(all), n = w.length;
+    if (n < 15) return { niveau: null, raison: n ? "trop peu de mots" : "aucune réponse", mots: n, reponses: textes.length };
+    const head = w.slice(0, 150), diversite = new Set(head).size / head.length;
+    const phrases = textes.flatMap(t => String(t).split(/[.!?;]+/)).map(s => words(s).length).filter(x => x >= 3);
+    const longueur = phrases.length ? phrases.reduce((a, b) => a + b, 0) / phrases.length : n / Math.max(1, textes.length);
+    const flat = " " + norm(all).replace(/[’']/g, "'") + " ", list = langue === "en" ? CONN_EN : CONN_FR;
+    const connecteurs = list.filter(c => flat.includes(" " + norm(c).replace(/[’']/g, "'") + " ")).length;
+    const e = (all.match(EN) || []).length, f = (all.match(FR) || []).length, partLangue = langue === "en" ? (e + f ? e / (e + f) : 0) : (e + f ? f / (e + f) : 1);
+    const s = 0.3 * Math.min(1, n / (langue === "en" ? 180 : 260)) + 0.25 * clamp((diversite - 0.35) / 0.35, 0, 1) + 0.2 * clamp((longueur - 6) / 12, 0, 1) + 0.25 * Math.min(1, connecteurs / 6);
+    let niveau = s < 0.25 ? "A2" : s < 0.45 ? "B1" : s < 0.65 ? "B2" : "C1";
+    if (langue === "en" && partLangue < 0.6) niveau = "A2"; // English part answered mostly in French
+    return { niveau, indice: Math.round(s * 100), mots: n, reponses: textes.length, diversite: Math.round(diversite * 100) / 100, longueurPhrase: Math.round(longueur), connecteurs, partLangue: Math.round(partLangue * 100) };
+  }
+
   /* ctx = { grille, parts:[{id, titre, langue}], transcript, cvTexte, questionnaire:{score, reponses}, logique:{score,
      bonnes, total}, integrite, offre: texte de l'offre, specialite, notions(question) → [[équivalents]…], seuils } */
   function evaluer(ctx) {
@@ -105,7 +126,8 @@
       const lang = cvLines.find(s => /^(langues?|languages?)\b/.test(norm(s)));
       return { adequation: ad, formation_experience: fe, resume: `Termes de l’offre retrouvés dans le CV : ${common.join(", ") || "aucun"}.`,
         diplomes: pick(DEGREE, 3), experiences_pertinentes: pick(DATED, 4), langues: lang ? [quote(lang)] : [], manquants: [!cvLines.some(s => DATED.test(norm(s))) ? "dates des expériences" : "", !lang ? "niveau de langues" : ""].filter(Boolean) }; })() : undefined;
-    const lg = (l, nom) => l.length ? `${l.length} réponse${l.length > 1 ? "s" : ""} en ${nom}, ${Math.round(avg(l, a => nWords(a.text)))} mots en moyenne.` : `Aucune réponse en ${nom}.`;
+    const lg = (l, nom, code) => { if (!l.length) return `Aucune réponse en ${nom}.`; const N = niveauLangue(l.map(a => a.text), code);
+      return (N.niveau ? `Niveau estimé ${N.niveau} (indicatif, sans IA). ` : "") + `${l.length} réponse${l.length > 1 ? "s" : ""} en ${nom}, ${Math.round(avg(l, a => nWords(a.text)))} mots en moyenne` + (N.niveau ? `, vocabulaire varié à ${Math.round(N.diversite * 100)} %, ${N.connecteurs} connecteur${N.connecteurs > 1 ? "s" : ""} logique${N.connecteurs > 1 ? "s" : ""}.` : "."); };
     return {
       score, criteres, preuves, recommandation,
       forts: strong.length ? strong.map(c => label(c.id)) : ["Parcours complet en ligne (candidature, entretien et test)"],
@@ -113,11 +135,11 @@
       lacunes: missingMandatory.map(label),
       questions_manager: weak.slice(0, 3).map(c => `Pouvez-vous donner un exemple concret qui montre : ${label(c.id).toLowerCase()} ?`),
       analyse: `Pré-évaluation calculée par des règles fixes, sans IA, à partir des réponses, du CV, du questionnaire et du test. Points solides : ${strong.map(c => label(c.id).toLowerCase()).join(", ") || "aucun point nettement au-dessus"}. À vérifier : ${weak.map(c => label(c.id).toLowerCase()).join(", ") || "rien de particulier"}.`,
-      langues: { francais: lg(fr, "français"), anglais: lg(en, "anglais") },
+      langues: { francais: lg(fr, "français", "fr"), anglais: lg(en, "anglais", "en") },
       ...(cv ? { cv } : {}),
     };
   }
-  const api = { evaluer };
+  const api = { evaluer, niveauLangue };
   root.EvaluationRegles = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -22,6 +22,7 @@ import { DatabaseSync } from "node:sqlite";
 import { opaqueId, anonymisedDossier, gridOf, redact, PRE_EVAL } from "../evaluation.js";
 import { scoreCandidate, scoreLogic, logicAnswers } from "../scoring.js";
 import { configOf, applyPatch, diffLines } from "../campaign-config.js";
+import "../evaluation-regles.js"; // globalThis.EvaluationRegles.niveauLangue (shared with the recruiter page)
 import { makeLogger, dirSize, listBackups, retentionScan } from "../ops.js";
 
 const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -156,6 +157,22 @@ if (action === "stats") {
     statut: x.d.statut || null, etape: x.d.etape?.label || null,
     evaluation: E ? { statut: E.statutValidation === "a_valider" ? "IA, à valider" : E.statutValidation === "corrigee" ? "corrigée par le recruteur" : "validée", scoreEntretien: E.entretienScore ?? null, recommandationIA: E.recommandationIA || null, origine: E.origine || null } : null,
     scoreGlobal: sc.score, recommandation: sc.reco, complet: sc.complete });
+} else if (action === "langues") {
+  // language level of one application: the same indicative calculation as the recruiter sheet (no AI), per language,
+  // with the candidate's answers ANONYMISED so that Claude can refine the level (skill /evaluer-langues)
+  const x = byId(a1), who = { prenom: x.d.prenom, nom: x.d.nom };
+  const partsLang = new Map((Array.isArray(x.c?.modele?.parts) ? x.c.modele.parts : []).map(p => [p.id, p.langue]));
+  const langOf = (part) => partsLang.get(part) || (part === 3 ? "en" : "fr"); // standard templates: part 3 = English
+  const ans = answersOf(x.d).filter(m => m.who === "cand" && String(m.text || "").trim());
+  const out1 = {};
+  for (const [code, nom] of [["fr", "francais"], ["en", "anglais"]]) {
+    const t = ans.filter(m => langOf(m.part) === code).map(m => String(m.text));
+    out1[nom] = { ...globalThis.EvaluationRegles.niveauLangue(t, code), reponses: t.map(s => redact(s, who)) };
+  }
+  const q = x.d.questionnaire?.reponses || {};
+  log("mcp_langues", {});
+  out({ id: a1, declare: { francais: q.fr || null, anglais: q.en || null }, mode: x.d.integrite?.modeEntretien || null, ...out1,
+    lecture: "« niveau » = estimation indicative A2 à C1 calculée sans IA (quantité, diversité du vocabulaire, longueur des phrases, connecteurs, part de la bonne langue). Les réponses dictées sont transcrites automatiquement : ne jugez pas l’orthographe ni la ponctuation. « declare » = niveau déclaré par le candidat au questionnaire." });
 } else if (action === "agreement") {
   const only = arg("campaign", null), since = arg("days", null) ? Date.now() - Math.max(1, Number(arg("days"))) * 864e5 : 0, cles = json("config/logique")?.cles || null;
   const rows = [], crit = {};
