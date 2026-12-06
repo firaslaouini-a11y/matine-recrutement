@@ -72,7 +72,9 @@ Tout ce qui est décrit dans `ETAT-ET-PROMPTS.txt` (partie 1) doit fonctionner �
    git switch -c retour-v3 v3-avant-pipeline
    .\deploy\push-alwaysdata.ps1
    ```
-   Les migrations n'ajoutent que des éléments, l'ancien code ignore les nouveaux champs, et les candidatures reçues entre-temps sont conservées. Ce retour arrière sera testé sur une copie locale avant la fin de la partie 1.
+   Les migrations n'ajoutent que des éléments, l'ancien code ignore les nouveaux champs, et les candidatures reçues entre-temps sont conservées.
+   **Testé le 6 décembre 2026 sur une copie locale** (`node tests/retour-arriere.js`, 9/9) : données écrites par la v4 (étapes, décisions, feedback, e-mails, intervieweurs), puis servies par le code `v3-avant-pipeline`, puis de nouveau par la v4. La v3 démarre, garde toutes les candidatures, et chaque candidat voit la bonne étape ; au retour en v4, rien n'est perdu.
+   Pour cela, l'étape recopiée dans le dossier (`etape.index`) garde le sens de la v3 (position dans la liste d'étapes de la v3) ; la v4 lit l'identifiant d'étape (`etape.v2`). Un dossier déplacé à l'ancienne pendant que l'interrupteur est désactivé est repris au bon endroit à l'activation (même règle que la migration 008).
 3. **Restaurer les données** avec `scripts/restore.cjs` : en dernier recours seulement, et **uniquement sur demande explicite de l'administrateur**. Tout ce qui a été reçu depuis la sauvegarde serait perdu. Sur le serveur :
    1. arrêter le site dans l'administration alwaysdata ;
    2. lancer `node recrutement/scripts/restore.cjs <dossier de sauvegarde> recrutement/data --force` ;

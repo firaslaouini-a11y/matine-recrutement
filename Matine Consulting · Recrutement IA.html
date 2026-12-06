@@ -364,8 +364,15 @@ body:not(.pipe-v2) .pipe-only{display:none !important}
 .pl-dlg{border:0;border-radius:18px;padding:22px;max-width:640px;width:calc(100% - 32px);background:var(--surface);color:var(--ink);box-shadow:0 30px 80px rgba(30,0,15,.35)}
 .pl-dlg::backdrop{background:rgba(30,8,18,.55)}
 .em-item textarea{min-height:160px;font-size:14px}
+/* the stepper of the candidate space sits on a dark band; on the recruiter's (light) sheet it needs dark labels */
+#pipeline-card .stepper i{background:var(--line)}
+#pipeline-card .stepper span{color:var(--muted)}
+#pipeline-card .stepper .now span,#pipeline-card .stepper .done span{color:var(--ink)}
+#pipeline-card .stepper .now span{font-weight:700}
+.int-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;background:var(--surface);color:var(--ink);padding:12px 18px;border-radius:var(--r);box-shadow:0 8px 24px rgba(30,0,15,.08)}
 @media (max-width:860px){
   .kanban{grid-auto-flow:row;grid-auto-columns:auto}
+  .kb-col{min-height:0}
   .kb-card{cursor:default}
   .kb-move{display:block}
 }
@@ -1518,7 +1525,7 @@ async function renderEspace(){
     card.append(st, el("p",null,ESP_TEXT[d.statut] || "Candidature en cours."));
     // after the online journey: the recruitment stages, moved by the recruiter
     if (d.statut === "termine") {
-      const L = etapesOf(d.camp), cur = d.etape?.index ?? 0;
+      const L = etapesOf(d.camp), cur = etapeIdx(d.etape, d.camp, 0);
       const box = el("div"); box.className = "esp-etapes"; box.append(el("h4",null,"Suite du recrutement"));
       if (cur === NON_RETENU) box.append(el("p",null,"Votre candidature n’a pas été retenue pour ce poste. Merci pour le temps que vous nous avez consacré ; nous vous souhaitons pleine réussite."));
       else {
@@ -4031,6 +4038,7 @@ async function renderPipeline(){
     if (s.id === "__a_decider" && !items.length) return;
     const col = el("div","kb-col" + (s.fin || s.id === "non_retenu" ? " kb-fin" : "")); col.dataset.stage = s.id;
     const h = el("h3"); h.append(el("span",null,s.label), el("span","chip",String(items.length))); col.append(h);
+    if (!items.length) col.append(el("p","small muted","Aucun dossier"));
     if (s.id !== "__a_decider") {
       col.ondragover = (e) => { e.preventDefault(); col.classList.add("over"); }; col.ondragleave = () => col.classList.remove("over");
       col.ondrop = (e) => { e.preventDefault(); col.classList.remove("over"); const c = ADM.cands.find(x => x.key === e.dataTransfer.getData("text/plain")); if (c) plMoveTo(c, s.id); };
@@ -4116,7 +4124,7 @@ async function renderIntervieweur(){
     b.onclick = async () => { er.textContent = ""; try { await intApi("/api/int/login", { login:lo.value, password:pw.value }); renderIntervieweur(); } catch (x) { er.textContent = x.message; } };
     k.append(field("Identifiant (e-mail)", lo), field("Mot de passe", pw), b, er); box.append(k); return;
   }
-  const head = el("div"); head.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"; head.append(el("b",null,"Bonjour " + D.nom));
+  const head = el("div","int-head"); head.append(el("b",null,"Bonjour " + D.nom));
   const out = el("button","btn ghost sm","Se déconnecter"); out.onclick = async () => { await intApi("/api/int/logout", {}); renderIntervieweur(); }; head.append(out); box.append(head);
   if (!D.dossiers.length) box.append(el("p","muted","Aucun dossier ne vous est assigné pour l’instant."));
   D.dossiers.forEach(x => {
@@ -4261,6 +4269,16 @@ const PIPE_CAND = ["Évaluation","Entretien RH","Entretien manager","Entretien p
 const etapesOf = (camp) => PIPE.on ? (Array.isArray(camp?.pipelineEtapes) && camp.pipelineEtapes.length >= 3 ? camp.pipelineEtapes.filter(s => s.id !== "nouveau").map(s => s.label) : PIPE_CAND)
   : Array.isArray(camp?.etapesRecrutement) && camp.etapesRecrutement.filter(Boolean).length ? camp.etapesRecrutement.filter(Boolean) : ETAPES_DEF;
 const NON_RETENU = -1;
+/* position of the dossier's stage in etapesOf(camp). « etape.index » keeps the v3 meaning (rollback safety); with the
+   pipeline v2 the stage is read from « etape.v2 » (its id), or from the v3 label for dossiers moved before v4 */
+const PIPE_CAND_IDS = ["evaluation","entretien_rh","entretien_manager","entretien_partner","proposition","embauche"];
+const V3_LABEL_TO_V2 = { "Dossier en cours d’étude":"evaluation", "Entretien manager":"entretien_manager", "Entretien partner":"entretien_partner", "Entretien RH":"entretien_rh", "Proposition d’embauche":"proposition", "Embauché":"embauche" };
+function etapeIdx(e, camp, dflt){
+  if (!e) return dflt;
+  if (!PIPE.on || e.index === NON_RETENU) return e.index ?? dflt;
+  const ids = Array.isArray(camp?.pipelineEtapes) && camp.pipelineEtapes.length >= 3 ? camp.pipelineEtapes.filter(s => s.id !== "nouveau").map(s => s.id) : PIPE_CAND_IDS;
+  const i = ids.indexOf(e.v2 || V3_LABEL_TO_V2[e.label]); return i >= 0 ? i : 0;
+}
 async function setEtape(c, camp, index){
   const L = etapesOf(camp), label = index === NON_RETENU ? "Non retenu" : L[index], at = nowIso();
   const etape = { index, label, at, historique:[...(c.etape?.historique || []), { index, label, at }].slice(-30) };
@@ -4272,7 +4290,7 @@ async function setEtape(c, camp, index){
 }
 function etapeCard(c, camp){
   const k = card("Étapes du recrutement"); k.id = "etape-card"; k.style.marginBottom = "16px";
-  const L = etapesOf(camp), cur = c.etape?.index ?? (c.statut === "termine" ? 0 : null), fini = c.statut === "termine";
+  const L = etapesOf(camp), cur = etapeIdx(c.etape, camp, c.statut === "termine" ? 0 : null), fini = c.statut === "termine";
   const st = el("div","stepper"); st.style.margin = "8px 0 12px";
   [["Parcours en ligne", fini], ...L.map((l, i) => [l, cur != null && cur >= 0 && i <= cur])].forEach(([l, done], i) => {
     const s = el("div", done ? (i > 0 && i - 1 === cur ? "now" : "done") : ""); s.append(el("i"), el("span",null,l)); st.append(s);

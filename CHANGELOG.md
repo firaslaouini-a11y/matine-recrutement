@@ -1,5 +1,27 @@
 # Journal des modifications
 
+## 4.0.0 (décembre 2026, branche feature/pipeline, pas encore en ligne)
+
+Derrière l'interrupteur `PIPELINE_V2_ENABLED` (désactivé par défaut : sans lui, la plateforme est identique à la 3.0).
+
+### Pipeline de recrutement
+- Étapes Nouveau → Évaluation → Entretien RH → Entretien manager → Entretien partner → Proposition → Embauché, ou Non retenu, dans des tables à part (migration 008, additive). Les étapes v3 sont reprises ; « Entretien RH » de la v3 (après partner) est mis « à décider ».
+- Avancer demande la décision **« Passe »** du recruteur ; un motif pour sauter une étape, revenir en arrière ou « Non retenu ».
+- **Feedback d'entretien** versionné, sur une grille par étape (réglable par campagne).
+- **E-mails préparés, jamais envoyés par la plateforme** : file « E-mails à envoyer », copier puis marquer comme envoyé ; modèles modifiables. L'envoi par Odoo viendra en partie 2.
+- **Comptes intervieweurs** (manager, partner, RH) : ils ne voient que les dossiers assignés, sans score ni signaux, et saisissent leur feedback.
+- Écrans : tableau en colonnes (glisser-déposer), liste sur téléphone, fiche avec chronologie, section dans le rapport PDF ; le candidat voit son étape.
+
+### Claude Code
+- Outils MCP `pipeline_overview` et `submit_stage_feedback_draft` (brouillon à valider) ; `move_stage` suit les règles du pipeline (jamais sans « Passe »). Serveur MCP 1.2.0, 18 outils.
+- Skill `/synthese-entretien` : compte rendu d'un entretien (Claude Meetings, ou notes collées) → brouillon de feedback, rien n'est conservé.
+
+### Sûreté
+- Règles du pipeline dans un module unique (`pipeline-store.js`) partagé par le serveur et les outils MCP.
+- Retour arrière vers la v3 testé (`tests/retour-arriere.js`) ; l'étape du dossier reste lisible par la v3.
+- Lien des e-mails : l'adresse du site (`PUBLIC_URL`, sinon celle utilisée par le recruteur).
+- Tests : 702 vérifications (lots O, P, Q) + 9 pour le retour arrière.
+
 ## 3.0.0 (décembre 2026)
 
 ### Équité et protection

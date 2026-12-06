@@ -71,7 +71,8 @@ const byId = (id) => {
 };
 // pipeline v2: the same store as the server (rules, history, prepared e-mails, journal)
 const putDocRaw = (p, data) => db.prepare("INSERT INTO docs(path, parent, data, updated) VALUES(?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET data = excluded.data, updated = excluded.updated").run(p, p.split("/").slice(0, -1).join("/"), data, Date.now());
-const PS = makeStore({ db, docData: json, putDoc: putDocRaw, opaque: (k) => opaqueId(k, SECRET), publicUrl: process.env.PUBLIC_URL || "",
+const PS = makeStore({ db, docData: json, putDoc: putDocRaw, opaque: (k) => opaqueId(k, SECRET),
+  publicUrl: () => process.env.PUBLIC_URL || (() => { try { return db.prepare("SELECT v FROM settings WHERE k = 'public_base'").get()?.v || ""; } catch { return ""; } })(),
   journal: (par, outil, cible, resume) => { try { db.prepare("INSERT INTO journal_ecritures(at, par, outil, cible, resume) VALUES(?, ?, ?, ?, ?)").run(Date.now(), String(par).slice(0, 80), outil, String(cible).slice(0, 80), String(resume).slice(0, 300)); } catch (e) { log("journal_failed", { msg: e.message }); } } });
 const stdinJson = () => { try { const s = fs.readFileSync(0, "utf8").replace(/^﻿/, "").trim(); return s ? JSON.parse(s) : {}; } catch (e) { if (e instanceof SyntaxError) fail(1, "données JSON illisibles (" + e.message + ")"); return {}; } };
 const needV2 = () => { if (!PIPELINE_V2) fail(1, "le pipeline v2 n’est pas activé sur cette plateforme (PIPELINE_V2_ENABLED)"); };

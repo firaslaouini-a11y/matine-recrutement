@@ -31,12 +31,15 @@ const ENV = { ...process.env, DATA_DIR: DATA, ADMIN_PASSWORD: PW, ADMIN_USER: "r
     doc("campagnes/campP", { titre: "Analyste PFE", typeContrat: "stage_pfe", active: true });
     const U1 = "c1".repeat(16), U2 = "d2".repeat(16);
     for (const [u, p] of [[U1, "Alice"], [U2, "Bruno"]]) { doc(`dossiers/${u}/c/campP`, { uid: u, campagneId: "campP", campagne: "Analyste PFE", statut: "termine", prenom: p, nom: "Test", email: p.toLowerCase() + "@example.org", cvTexte: "Master finance", transcript: [{ who: "ai", text: "Présentez-vous." }, { who: "cand", text: "Je suis " + p + ", étudiante en finance." }], termineAt: new Date().toISOString() }); doc(`dossiers/${u}`, { etats: { campP: "termine" } }); }
+    // a dossier moved by the v3 code before the pipeline v2 (index = position in the v3 list: 1 = Entretien manager)
+    const U3 = "e3".repeat(16);
+    doc(`dossiers/${U3}/c/campP`, { uid: U3, campagneId: "campP", campagne: "Analyste PFE", statut: "termine", prenom: "Chloe", nom: "Test", email: "chloe@example.org", termineAt: new Date().toISOString(), etape: { index: 1, label: "Entretien manager", at: new Date().toISOString() } }); doc(`dossiers/${U3}`, { etats: { campP: "termine" } });
     db.close();
     srv = spawn(process.execPath, [path.join(APP_DIR, "server.js")], { cwd: APP_DIR, env: { ...ENV, PIPELINE_V2_ENABLED: "true" } }); await sleep(1500);
     A = await adminPage();
     await waitFor(A, () => getComputedStyle(document.querySelector('.side a[data-tab="pipeline"]')).display !== "none");
     await A.click('.side a[data-tab="pipeline"]');
-    ok("Pipeline : une colonne par étape (Nouveau → Embauché, Non retenu), les 2 dossiers en Évaluation", await waitFor(A, () => { const cols = [...document.querySelectorAll("#kanban .kb-col")].map(c => c.dataset.stage); const ev = document.querySelector('#kanban .kb-col[data-stage="evaluation"]'); return cols.join() === "nouveau,evaluation,entretien_rh,entretien_manager,entretien_partner,proposition,embauche,non_retenu" && ev.querySelectorAll(".kb-card").length === 2; }), await A.evaluate(() => [...document.querySelectorAll("#kanban .kb-col")].map(c => c.dataset.stage + ":" + c.querySelectorAll(".kb-card").length).join(" ")));
+    ok("Pipeline : une colonne par étape (Nouveau → Embauché, Non retenu), 2 dossiers en Évaluation, le dossier déplacé en v3 en Entretien manager", await waitFor(A, () => { const cols = [...document.querySelectorAll("#kanban .kb-col")].map(c => c.dataset.stage); const n = (st) => document.querySelector('#kanban .kb-col[data-stage="' + st + '"]').querySelectorAll(".kb-card").length; return cols.join() === "nouveau,evaluation,entretien_rh,entretien_manager,entretien_partner,proposition,embauche,non_retenu" && n("evaluation") === 2 && n("entretien_manager") === 1; }), await A.evaluate(() => [...document.querySelectorAll("#kanban .kb-col")].map(c => c.dataset.stage + ":" + c.querySelectorAll(".kb-card").length).join(" ")));
     ok("carte : nom, poste, jours dans l’étape", await A.evaluate(() => { const c = document.querySelector('#kanban .kb-card'); return /Analyste PFE/.test(c.textContent) && /\d+ j/.test(c.textContent); }));
     // move without decision: the decision form opens (no move yet)
     await A.evaluate((u) => { const c = __mc.ADM.cands.find(x => x.uid === u); __mc.openSheet(c.id); }, U1);
@@ -52,9 +55,10 @@ const ENV = { ...process.env, DATA_DIR: DATA, ADMIN_PASSWORD: PW, ADMIN_USER: "r
     await A.evaluate(() => [...document.querySelectorAll("dialog.pl-dlg button")].find(b => /Enregistrer le feedback/.test(b.textContent)).click());
     ok("feedback saisi : affiché sur la fiche avec l’avis et les notes", await waitFor(A, () => /RH Une/.test(document.getElementById("pipeline-card")?.textContent || "") && /Avis : Passe/.test(document.getElementById("pipeline-card").textContent), 10000));
     ok("chronologie du dossier : étapes, décision et e-mail", await A.evaluate(() => /Chronologie/.test(document.getElementById("pipeline-card").textContent)));
+    ok("fiche : noms des étapes lisibles sur fond clair", await A.evaluate(() => { const s = document.querySelector("#pipeline-card .stepper .now span"); return !!s && /Entretien RH/.test(s.textContent) && !/255, 255, 255/.test(getComputedStyle(s).color); }));
     // e-mail queue
     await A.click('.side a[data-tab="emails"]');
-    ok("file des e-mails : l’invitation à l’entretien RH est à relire ; « Envoyer » désactivé (Odoo pas actif)", await waitFor(A, () => { const it = document.querySelector("#em-list .em-item"); return it && /Entretien RH/.test(it.querySelector("input").value) && /Bonjour Alice/.test(it.querySelector("textarea").value) && [...it.querySelectorAll("button")].find(b => b.textContent === "Envoyer").disabled; }));
+    ok("file des e-mails : l’invitation à l’entretien RH est à relire ; « Envoyer » désactivé (Odoo pas actif)", await waitFor(A, () => { const it = document.querySelector("#em-list .em-item"); return it && /Entretien RH/.test(it.querySelector("input").value) && /Bonjour Alice/.test(it.querySelector("textarea").value) && it.querySelector("textarea").value.includes("http://localhost:3134/#espace") && [...it.querySelectorAll("button")].find(b => b.textContent === "Envoyer").disabled; }));
     await A.evaluate(() => [...document.querySelectorAll("#em-list .em-item button")].find(b => /Marquer comme envoyé/.test(b.textContent)).click());
     ok("« Marquer comme envoyé manuellement » : retiré de la liste à envoyer", await waitFor(A, () => !document.querySelector("#em-list .em-item textarea")));
     // interviewer: account, assignment, own space
@@ -76,6 +80,9 @@ const ENV = { ...process.env, DATA_DIR: DATA, ADMIN_PASSWORD: PW, ADMIN_USER: "r
     const C = await (await browser.createBrowserContext()).newPage();
     await C.setCookie({ name: "mc_id", value: U1, url: BASE }); await C.goto(BASE + "#espace");
     ok("Mon espace candidat : étape « Entretien RH » affichée", await waitFor(C, () => /Entretien RH/.test(document.getElementById("v-espace").textContent), 10000), await C.evaluate(() => document.getElementById("v-espace").textContent.slice(0, 300)));
+    const C3 = await (await browser.createBrowserContext()).newPage();
+    await C3.setCookie({ name: "mc_id", value: U3, url: BASE }); await C3.goto(BASE + "#espace");
+    ok("dossier déplacé en v3 (Entretien manager) : même étape affichée avec le pipeline v2", await waitFor(C3, () => /Étape en cours : Entretien manager/.test(document.getElementById("v-espace").textContent), 10000), await C3.evaluate(() => document.getElementById("v-espace").textContent.slice(0, 300)));
     ok("pas d’erreur JavaScript", errors.length === 0, errors.join(" | "));
   } catch (e) { results.push("CRASH " + (e.stack || e)); }
   console.log(results.join("\n")); console.log("\n" + results.filter(r => r.startsWith("PASS")).length + "/" + results.length + " passed");

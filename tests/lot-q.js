@@ -58,7 +58,7 @@ function startMcp(env) {
     await M.rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
 
     let o = await M.call("pipeline_overview", {});
-    ok("pipeline_overview : dossiers par étape avec identifiants opaques", !o.err && o.data.dossiers.length === 2 && o.data.dossiers.every(d => /^d_[a-f0-9]{20}$/.test(d.id)) && o.data.parEtape["Évaluation"] === 2, o.text);
+    ok("pipeline_overview : dossiers par étape avec identifiants opaques (le dossier déplacé interrupteur désactivé est repris en Entretien manager)", !o.err && o.data.dossiers.length === 2 && o.data.dossiers.every(d => /^d_[a-f0-9]{20}$/.test(d.id)) && o.data.parEtape["Évaluation"] === 1 && o.data.parEtape["Entretien manager"] === 1, o.text);
     ok("pipeline_overview : aucune donnée personnelle", !PII.test(o.text), o.text.match(PII)?.[0]);
 
     let m = await M.call("move_stage", { id: I1, stage: "entretien_rh" });

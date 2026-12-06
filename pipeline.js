@@ -46,6 +46,15 @@ export const gridOfStage = (camp, stage) => {
 export const stageLabel = (camp, id) => id === NON_RETENU.id ? NON_RETENU.label : (stagesOf(camp).find(s => s.id === id)?.label || id);
 // what the candidate sees in « Mon espace candidat »: the stages after « Nouveau »
 export const candidateStages = (camp) => stagesOf(camp).filter(s => s.id !== "nouveau");
+/* Rollback safety (lot 1D): the v3 code reads dossier.etape.index as a position in ITS stage list (the campaign's
+   etapesRecrutement, else the default below). The mirror therefore keeps « index » in that v3 meaning, and the v2 stage
+   id in « v2 »: after a rollback to v3 the candidate still sees the right stage. */
+export const V3_STAGES_DEF = ["Dossier en cours d’étude", "Entretien manager", "Entretien partner", "Entretien RH", "Proposition d’embauche", "Embauché"];
+export function v3Index(camp, label) {
+  const L = Array.isArray(camp?.etapesRecrutement) && camp.etapesRecrutement.filter(Boolean).length ? camp.etapesRecrutement.filter(Boolean) : V3_STAGES_DEF;
+  const i = L.indexOf(label);
+  return i >= 0 ? i : 0; // « Évaluation », « Nouveau » or a stage unknown to v3: « Dossier en cours d’étude »
+}
 
 /* where an application stands when the recruiter has not moved it yet: derived from the online journey */
 export const defaultStage = (d) => ["invite", "ouvert", undefined, null, ""].includes(d?.statut) ? "nouveau" : "evaluation";

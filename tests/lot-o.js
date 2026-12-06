@@ -59,7 +59,7 @@ const url = (f) => require("url").pathToFileURL(path.join(APP_DIR, f)).href;
     ok("décision « Passe » puis déplacement vers Entretien RH", r.status === 200 && mv.etape === "entretien_rh" && mv.emailId > 0, JSON.stringify(mv));
     const dbr = () => new DatabaseSync(path.join(DATA, "recrutement.sqlite"), { readOnly: true });
     let d = dbr(); const dd = JSON.parse(d.prepare("SELECT data FROM docs WHERE path = ?").get(`dossiers/${U1}/c/campO`).data); d.close();
-    ok("le candidat voit l’étape dans son espace (reflet dans le dossier)", dd.etape?.label === "Entretien RH" && dd.etape.index === 1 && dd.etape.v2 === "entretien_rh", JSON.stringify(dd.etape));
+    ok("le candidat voit l’étape dans son espace (reflet dans le dossier)", dd.etape?.label === "Entretien RH" && dd.etape.index === 3 && dd.etape.v2 === "entretien_rh", JSON.stringify(dd.etape));
     // skip without reason, then with a reason
     await post("api/admin/pipeline/decision", { key: k1, etape: "entretien_rh", decision: "passe" });
     r = await post("api/admin/pipeline/move", { key: k1, to: "entretien_partner" });

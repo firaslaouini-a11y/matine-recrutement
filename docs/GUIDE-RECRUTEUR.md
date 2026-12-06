@@ -28,6 +28,13 @@
 
 **5. Décider** : la décision vous appartient toujours (*En attente*, *Entretien manager planifié*, *À revoir*, *Non retenu*, *Embauché*). Vous choisissez l'étape du recrutement, et le candidat la voit dans son espace.
 
+**5 bis. Pipeline de recrutement** (onglets *Pipeline* et *E-mails à envoyer*, visibles quand le pipeline est activé)
+- **Étapes** : Nouveau → Évaluation → Entretien RH → Entretien manager → Entretien partner → Proposition d'embauche → Embauché, ou Non retenu. Faites glisser une carte (sur téléphone : menu *Déplacer vers…*).
+- **Avancer demande votre décision « Passe »** sur l'étape en cours. Sauter une étape, revenir en arrière ou passer en *Non retenu* demande un motif, gardé dans la chronologie du dossier.
+- **Feedback d'entretien** : notes de 1 à 5 sur la grille de l'étape, points forts, vigilance, avis. Chaque correction crée une nouvelle version ; les anciennes restent visibles. Un *brouillon à valider* (préparé par Claude Code) ne compte pour rien tant que vous ne l'avez pas validé.
+- **Intervieweurs** : créez un compte (manager, partner, RH) dans l'onglet *Pipeline* ; donnez-lui le mot de passe provisoire affiché. Assignez-le depuis la fiche du candidat : il ne voit que ses dossiers (sans score ni signaux) sur *…/#intervieweur* et y saisit son feedback.
+- **E-mails** : chaque étape prépare un e-mail au candidat. Relisez-le, modifiez-le, puis *Copier le texte* et *Marquer comme envoyé manuellement*. **La plateforme n'envoie jamais d'e-mail elle-même** ; le bouton *Envoyer* passera par Odoo plus tard. Les modèles se modifient en bas de l'onglet.
+
 **6. Audit et contrôles**
 - Écarts de recommandation entre groupes de candidats (audit de biais).
 - **Contrôles qualité** :

@@ -673,13 +673,23 @@ const servedItems = (lt) => lt.items.map(({ id, perm }) => { const it = logicBan
    (migration 008): a candidate can never read them. THE ATS NEVER SENDS AN E-MAIL: drafts wait in a queue, the recruiter
    copies them and marks them sent by hand (part 2: Odoo sends them after the recruiter's click). */
 const PS = makeStore({ db, docData, putDoc: (p, data) => q.put.run(p, p.split("/").slice(0, -1).join("/"), data, Date.now()), bump: () => bump(),
-  journal: (...a) => journal(...a), opaque: (k) => opaqueId(k, ADMIN_PASSWORD), publicUrl: PUBLIC_URL });
+  journal: (...a) => journal(...a), opaque: (k) => opaqueId(k, ADMIN_PASSWORD), publicUrl: () => PUBLIC_URL || siteBase() });
+/* the site address for the links of prepared e-mails when PUBLIC_URL is not set: the one the recruiter uses (as the
+   other links of the platform), remembered in settings so that the MCP scripts (no request) use it too */
+let SITE_BASE = null;
+const siteBase = () => SITE_BASE ??= (db.prepare("SELECT v FROM settings WHERE k = 'public_base'").get()?.v || "");
+function rememberBase(req) {
+  if (PUBLIC_URL) return; const b = publicBase(req);
+  if (!/^https?:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(b) || b === siteBase()) return;
+  SITE_BASE = b; db.prepare("INSERT INTO settings(k, v) VALUES('public_base', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").run(b);
+}
 const { dossier: plDossier, state: plState, decision: plDecision, templates: plTemplates, feedback: plFeedback, saveFeedback: plSaveFeedback } = PS;
 const plMove = (x, to, o) => PS.move(x, to, o), plDecide = (x, etape, d, motif, par) => PS.decide(x, etape, d, motif, par);
 const intOf = (req) => { const t = cookies(req).mc_int; if (!t) return null; const s = db.prepare("SELECT interviewer, expires FROM interviewer_sessions WHERE token = ?").get(t); if (!s || s.expires < Date.now()) return null; return db.prepare("SELECT id, login, nom, role, actif FROM interviewers WHERE id = ? AND actif = 1").get(s.interviewer) || null; };
 const assigned = (iv) => db.prepare("SELECT key, etape FROM stage_assignment WHERE interviewer = ?").all(iv.id);
 async function pipelineRoute(req, res, url, p, who) {
   const by = who.admin ? (ADMIN_USER || "recruteur") : null;
+  if (who.admin) rememberBase(req);
   /* ---- interviewer (manager, partner): login, the dossiers assigned to them, their own feedback only */
   if (p === "/api/int/login" && req.method === "POST") {
     if (limited("intlogin:" + ipOf(req), 10, 15 * 60000)) return fail(res, 429, "rate_limited");

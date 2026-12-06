@@ -1,6 +1,8 @@
 MATINE RECRUTEMENT : ÉTAT DE L'APPLICATION ET PROMPTS POUR CLAUDE CODE
 Version en ligne : 4b87c3e (5 décembre 2026) · https://matine-recrutement.alwaysdata.net
-Tests automatiques : 485 vérifications, toutes au vert avant chaque déploiement.
+Tests automatiques : 702 vérifications, toutes au vert avant chaque déploiement.
+En préparation (branche feature/pipeline, pas en ligne) : pipeline de recrutement v4, derrière
+l'interrupteur PIPELINE_V2_ENABLED (voir CHANGELOG 4.0.0).
 
 ==============================================================================
 PARTIE 1 : CE QU'IL Y A DANS L'APPLICATION
@@ -43,21 +45,26 @@ PARTIE 1 : CE QU'IL Y A DANS L'APPLICATION
   relances, étapes, lien et code QR.
 - Évaluation : « Évaluer via claude.ai » sur chaque fiche, ou en lot avec Claude Code.
   Statut « IA, à valider », puis Valider ou Corriger.
+- Pipeline v4 (si activé) : onglet Pipeline (colonnes, décision « Passe », feedback versionné,
+  intervieweurs) et onglet « E-mails à envoyer » (préparés, jamais envoyés par la plateforme).
 - Audit de biais, Intégrations.
 - Onglet Système : état du serveur, stockage, sauvegardes, conservation, photo de l'avatar.
 - Exports : rapport PDF et fichier CSV.
 
 3. AUTOMATISATION AVEC CLAUDE CODE, SUR LE PC (fonctionne)
-- Serveur MCP local « matine-recrutement » (mcp/matine-server.mjs), avec 15 outils :
+- Serveur MCP local « matine-recrutement » (mcp/matine-server.mjs), avec 18 outils (version 1.2.0) :
   - lecture : list_pending_evaluations, campaign_stats, system_status, oral_diagnostics,
     retention_preview, get_dossier, evaluation_agreement, match_vivier, integrity_overview,
-    logic_test_stats, campaign_config_get, campaign_config_preview ;
+    logic_test_stats, campaign_config_get, campaign_config_preview, language_level,
+    pipeline_overview ;
   - écriture, avec confirmation à chaque appel : submit_evaluation, move_stage,
-    campaign_config_update (dont la création d'une campagne, inactive) ;
+    campaign_config_update (dont la création d'une campagne, inactive),
+    submit_stage_feedback_draft (brouillon de feedback, à valider par le recruteur) ;
   - ressources : matine://grilles/<campagne> ; prompt MCP : « evaluation » ;
   - chaque écriture est inscrite au journal (onglet Système, export CSV).
 - Skills projet (.claude/skills/) : /trier-cv, /calibrer-evaluation, /creer-campagne,
-  /enrichir-relances, /preparer-entretien-manager, /rapprocher-vivier (voir partie 3.9).
+  /enrichir-relances, /preparer-entretien-manager, /rapprocher-vivier, /evaluer-langues,
+  /synthese-entretien (voir partie 3.9).
 - Commande /evaluer-candidatures : évaluation en lot avec l'abonnement Claude, sans clé API.
 - Les candidats ne sont désignés que par des identifiants opaques (d_…), et aucune donnée
   de candidat ne reste sur le PC.
@@ -88,7 +95,8 @@ PARTIE 1 : CE QU'IL Y A DANS L'APPLICATION
   SharePoint pour activer la tâche planifiée.
 - Dépôt GitHub privé : il faut lancer « ! gh auth login ».
 - Déclaration INPDP : démarche administrative à faire par Matine.
-- E-mails aux candidats : hors périmètre.
+- E-mails aux candidats : préparés dans la plateforme (pipeline v4) ; l'envoi par Odoo est
+  prévu en partie 2.
 - Offre alwaysdata de 10 Go : préparée, pas souscrite.
 - Évaluation automatique par IA en direct : désactivée volontairement (pas de clé API,
   entretien en direct sans IA).

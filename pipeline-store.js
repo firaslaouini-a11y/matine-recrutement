@@ -13,19 +13,32 @@ export function makeStore({ db, docData, putDoc, bump = () => {}, journal = () =
     const d = docData(`dossiers/${m[1]}/c/${m[2]}`); if (!d) return null;
     return { key, uid: m[1], camp: m[2], d, c: docData("campagnes/" + m[2]) || {} };
   }
-  const state = (x) => db.prepare("SELECT * FROM pipeline_state WHERE key = ?").get(x.key) || { key: x.key, etape: PL.defaultStage(x.d), entered_at: Date.parse(x.d.termineAt || x.d.candidatureAt || x.d.createdAt || 0) || Date.now(), a_decider: null, derive: true };
+  // no row yet: the stage comes from the dossier. A stage set by the v3 code AFTER migration 008 (switch off, or a
+  // rollback period) is read with the same rule as the migration: mapped by its label, « Entretien RH » of v3 (which came
+  // after partner) or an unknown stage left « à décider »
+  const state = (x) => {
+    const row = db.prepare("SELECT * FROM pipeline_state WHERE key = ?").get(x.key); if (row) return row;
+    const e = x.d.etape, base = { key: x.key, derive: true };
+    if (e?.label && !e.v2) {
+      const to = e.index === -1 ? PL.NON_RETENU.id : PL.V3_TO_V2[e.label] || null, at = Date.parse(e.at || "") || Date.now();
+      return { ...base, etape: to, entered_at: at, a_decider: to ? null : `étape v3 « ${e.label} » : à décider (l’ordre est désormais RH, puis manager, puis partner)` };
+    }
+    return { ...base, etape: PL.defaultStage(x.d), entered_at: Date.parse(x.d.termineAt || x.d.candidatureAt || x.d.createdAt || 0) || Date.now(), a_decider: null };
+  };
   const decision = (key, etape) => db.prepare("SELECT decision, motif, par, at FROM stage_decision WHERE key = ? AND etape = ? ORDER BY id DESC LIMIT 1").get(key, etape) || null;
   function templates() { const t = docData("config/emails")?.modeles || {}; const out = {}; for (const [k, v] of Object.entries(PL.EMAIL_TEMPLATES_DEF)) out[k] = { ...v, ...(t[k] || {}) }; return out; }
   function prepareEmail(x, modele, par, extra = {}) {
     if (!modele) return null; const t = templates()[modele]; if (!t) return null;
-    const lien = String(publicUrl || "").replace(/\/$/, "") + "/#espace";
+    // publicUrl: the site address (a string, or a function when the server learns it from the recruiter's requests)
+    const lien = String((typeof publicUrl === "function" ? publicUrl() : publicUrl) || "").replace(/\/$/, "") + "/#espace";
     const f = PL.fillTemplate(t, { prenom: x.d.prenom || "", poste: x.c.titre || x.d.campagne || "", lien, etape: extra.etape || "", date: extra.date || "" });
     const r = db.prepare("INSERT INTO email_queue(key, modele, destinataire, objet, corps, statut, cree_par, cree_at, maj_at) VALUES(?, ?, ?, ?, ?, 'brouillon', ?, ?, ?)").run(x.key, modele, x.d.email || null, f.objet, f.corps, par, Date.now(), Date.now());
     return Number(r.lastInsertRowid);
   }
   // the stage the candidate sees in « Mon espace candidat » (a mirror in the dossier; « etape » is server-owned)
   function mirror(x, to, at) {
-    const L = PL.candidateStages(x.c), index = to === PL.NON_RETENU.id ? -1 : L.findIndex(s => s.id === to), label = PL.stageLabel(x.c, to);
+    // index: position in the v3 stage list (rollback safety, see PL.v3Index); v2: the stage id, read by the v4 page
+    const label = PL.stageLabel(x.c, to), index = to === PL.NON_RETENU.id ? -1 : PL.v3Index(x.c, label);
     const p = `dossiers/${x.uid}/c/${x.camp}`, cur = docData(p) || x.d, iso = new Date(at).toISOString();
     cur.etape = { index, label, at: iso, v2: to, historique: [...(cur.etape?.historique || []), { index, label, at: iso }].slice(-30) };
     putDoc(p, JSON.stringify(cur));
