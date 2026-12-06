@@ -2092,6 +2092,7 @@ function setMode(mode, raison, persist, diag){
    must come back tomorrow (setting "oral_cap_behavior"). */
 async function decideMode(){
   const pr = await probeMode();
+  J.lastProbe = pr.diag || null; // what the browser answered (kept for the diagnostics of a blocked start)
   if (pr.mode === "bloque") return "bloque:" + pr.raison;
   if (pr.mode === "ecrit" || !window.__SELF_HOSTED) { setMode(pr.mode, pr.raison, !pr.fixed, pr.diag); return pr.mode; }
   if (pr.install) {
@@ -2468,7 +2469,10 @@ $("b-iv").addEventListener("click", async () => {
     const why = mode.slice(7), env = $("iv-env");
     // diagnostics only (oral_diagnostics, Système): how often and why the start was blocked; never a signal nor a penalty
     const nav = /iPhone|iPad|iPod/.test(navigator.userAgent) ? "iOS" : /Firefox\//.test(navigator.userAgent) ? "Firefox" : (navigator.userAgent.match(/(Edg|Chrome)\/(\d+)/) || []).slice(1).join(" ") || (/Safari\//.test(navigator.userAgent) ? "Safari" : "autre");
-    const b0 = J.C?.oralBlocages || {}; const bl = { n:(b0.n || 0) + 1, parCause:{ ...(b0.parCause || {}), [why]:((b0.parCause || {})[why] || 0) + 1 }, derniere:{ raison:why, navigateur:nav, at:nowIso() } };
+    const b0 = J.C?.oralBlocages || {}; const bl = { n:(b0.n || 0) + 1, parCause:{ ...(b0.parCause || {}), [why]:((b0.parCause || {})[why] || 0) + 1 }, derniere:{ raison:why, navigateur:nav, at:nowIso(),
+      // the browser's exact answer: no engine at all, « unavailable » (no on-device model for the language), « downloadable »
+      // whose download failed…; and the languages the campaign needs
+      reponseNavigateur: J.lastProbe?.probe || null, installation: J.lastProbe?.install || null, fr: J.lastProbe?.fr || null, langues: sttLangs() } };
     if (J.C) J.C.oralBlocages = bl;
     saveC({ oralBlocages:bl }).catch?.(() => {});
     env.textContent = "L’entretien se fait obligatoirement à l’oral et ne peut pas démarrer pour l’instant, car " + (MODE_RAISON[why] || why) + ". " +

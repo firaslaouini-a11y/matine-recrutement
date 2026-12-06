@@ -108,6 +108,9 @@ if (action === "stats") {
       for (const [k, v] of Object.entries(b.parCause || {})) bloc.parCause[k] = (bloc.parCause[k] || 0) + v;
       const nv = String(b.derniere?.navigateur || "autre").replace(/ \d+$/, ""); bloc.parNavigateur[nv] = (bloc.parNavigateur[nv] || 0) + 1;
       bloc.debloques = (bloc.debloques || 0) + (x.d.entretienMode?.effectif === "oral" ? 1 : 0);
+      // the last blocked starts in detail (browser version and its exact answer), without any candidate data
+      (bloc.derniers ??= []).push({ id: opaqueId(x.key, SECRET), le: (b.derniere?.at || "").slice(0, 16), cause: b.derniere?.raison || null, navigateur: b.derniere?.navigateur || null,
+        reponseNavigateur: b.derniere?.reponseNavigateur ?? "non enregistrée (version antérieure)", installation: b.derniere?.installation ?? null, langues: b.derniere?.langues ?? null, tentatives: b.n });
     }
   }
   for (const x of applications()) {
