@@ -75,6 +75,16 @@ const ENV = { ...process.env, DATA_DIR: DATA, ADMIN_PASSWORD: PW, ADMIN_USER: "r
     const nc = JSON.parse(db3.prepare("SELECT data FROM docs WHERE path = 'campagnes/nouvelle-camp'").get()?.data || "{}"); db3.close();
     ok("création : toujours fermée, même si le patch demande active: true", !r.isError && nc.active === false, JSON.stringify(nc).slice(0, 120));
     mcp.kill();
+    /* ---------- Microsoft Edge (no speech recognition on the computer): told at once, with the link to copy */
+    const EDGE = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
+    if (fs.existsSync(EDGE)) {
+      const puppeteer = require("puppeteer-core");
+      const eb = await puppeteer.launch({ executablePath: EDGE, headless: "new", args: ["--no-sandbox"] });
+      const ep = await eb.newPage(); await ep.goto(BASE + "#c-campN", { waitUntil: "domcontentloaded" });
+      const seen = await ep.waitForFunction(() => { const b = document.getElementById("nav-check"); return b && !b.classList.contains("hidden") && /Microsoft Edge/.test(b.textContent) && /Google Chrome/.test(b.textContent) && !!document.getElementById("b-copy-link"); }, { timeout: 10000 }).then(() => true).catch(() => false);
+      ok("Edge : message immédiat « ouvrez ce lien dans Google Chrome » + bouton pour copier le lien", seen, await ep.evaluate(() => document.getElementById("nav-check")?.outerHTML.slice(0, 300)));
+      await eb.close();
+    }
     /* ---------- launcher: Windows line endings */
     const cmd = fs.readFileSync(path.join(APP_DIR, "Analyse-IA-Claude.cmd"));
     ok("Analyse-IA-Claude.cmd : fins de ligne Windows, identifiant vérifié", cmd.includes(Buffer.from("\r\n")) && !/[^\r]\n/.test(cmd.toString("latin1")) && /findstr/.test(cmd.toString()));

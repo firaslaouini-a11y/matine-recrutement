@@ -705,6 +705,8 @@ table.t.compact{min-width:0}
   <div class="wrap cj-body">
     <div class="panel">
       <div id="cj-bad" class="card hidden"></div>
+      <!-- this browser cannot do the oral interview: told at once, with the link to open in Chrome -->
+      <div id="nav-check" class="alert warn hidden" role="status" style="margin-bottom:16px"></div>
 
       <!-- Étape 0 : accueil -->
       <section id="s-welcome" class="card hidden">
@@ -1830,6 +1832,7 @@ async function openJourney(h){
   $("cj-camp").textContent = "Matine Consulting · " + J.camp.titre + (J.camp.demo ? " · DÉMO" : "");
   $("cj-title").textContent = J.C?.prenom ? "Bienvenue " + J.C.prenom : "Votre candidature";
   $("offer-desc").textContent = J.camp.description || TYPE(J.camp).label + " chez Matine Consulting.";
+  browserCheck(); // at every step before the end: the candidate learns at once if this browser cannot do the oral interview
   const st = J.C?.statut;
   if (st === "termine" && J.C.rdv) { showRdv(); return; }
   if (st === "termine") { stepper("done"); okScreen("Votre parcours est déjà terminé", "Merci. L’équipe Matine Consulting étudie votre dossier et reviendra vers vous.", null); return; }
@@ -2050,7 +2053,10 @@ const MODE_RAISON = {
   serveur_injoignable:"la plateforme n’a pas pu être jointe au démarrage",
 };
 // what the candidate can do when local speech recognition is missing
-const STT_AIDE = "Pour répondre à l’oral la prochaine fois : utilisez Google Chrome ou Microsoft Edge à jour sur ordinateur, puis dans les paramètres du navigateur, rubrique Accessibilité, activez « Sous-titres instantanés » en français (cela installe la reconnaissance vocale sur votre ordinateur).";
+// (Edge, Firefox, Safari have no speech recognition ON the computer: only Google Chrome can do the oral interview)
+const STT_AIDE = /Edg\/|OPR\/|Firefox\/|iPhone|iPad|iPod/.test(navigator.userAgent) || !/Chrome\//.test(navigator.userAgent)
+  ? "Ce navigateur ne peut pas transcrire la voix sur votre ordinateur : ouvrez le même lien dans Google Chrome, sur ordinateur (le bouton « Copier le lien de candidature », en haut de la page, vous y aide)."
+  : "Dans Google Chrome à jour : menu ⋮ › Paramètres › Accessibilité, activez « Sous-titres instantanés » en français (cela installe la reconnaissance vocale sur votre ordinateur).";
 const sttLangs = () => [...new Set(partsOf(J.camp, J.C?.specialite).map(p => p.langue))];
 // what this browser allows, before the start (nothing is reserved here)
 async function probeMode(){
@@ -2341,6 +2347,36 @@ function ltIntro(){
 /* ---- light identity check: one photo at the start of the interview and of the test.
    Stored for the recruiter, who compares it with the person (and an ID) at the manager interview.
    No automatic face recognition: nothing is computed from the face. */
+/* ---- browser help (candidate side). The oral interview needs speech recognition ON THE COMPUTER: Google Chrome offers
+   it (a one-click download); Microsoft Edge only has Microsoft's cloud recognition, which the platform never uses
+   (no voice leaves the computer), and Firefox / Safari have none. */
+const BROWSER = (() => { const u = navigator.userAgent; return /Edg\//.test(u) ? "Edge" : /OPR\//.test(u) ? "Opera" : /Firefox\//.test(u) ? "Firefox" : /iPhone|iPad|iPod/.test(u) ? "iOS" : /Chrome\//.test(u) ? "Chrome" : /Safari\//.test(u) ? "Safari" : "autre"; })();
+const BROWSER_FR = { Edge:"Microsoft Edge", Opera:"Opera", Firefox:"Firefox", iOS:"ce téléphone ou cette tablette", Safari:"Safari", autre:"ce navigateur", Chrome:"Google Chrome" };
+function camHelp(){
+  const steps = BROWSER === "Edge" ? "Dans Microsoft Edge : cliquez sur le cadenas à gauche de l’adresse, puis « Autorisations pour ce site » › Caméra : « Autoriser », et rechargez la page."
+    : BROWSER === "Chrome" ? "Dans Google Chrome : cliquez sur l’icône à gauche de l’adresse, puis Caméra : « Autoriser », et rechargez la page."
+    : "Autorisez la caméra pour ce site dans les réglages du navigateur (icône à gauche de l’adresse), puis rechargez la page.";
+  return steps + " Si la caméra reste refusée : Paramètres Windows › Confidentialité et sécurité › Caméra › activez « Autoriser les applications de bureau à accéder à votre caméra ». Fermez aussi Teams, Zoom ou toute application qui utilise déjà la caméra.";
+}
+// shown as soon as the journey opens, when this browser cannot do the oral interview (nothing is blocked yet)
+async function browserCheck(){
+  const box = $("nav-check"); if (!box) return; box.classList.add("hidden"); box.textContent = "";
+  if (!window.__SELF_HOSTED || campMode() === "ecrit" || ["termine"].includes(J.C?.statut)) return;
+  let a = "unavailable"; try { a = dict?.onDevice ? await dict.onDevice(sttLangs()) : "no-engine"; } catch {}
+  if (a === "available" || a === "downloadable" || a === "downloading") return;
+  const p = el("p",null, BROWSER === "Chrome"
+    ? "Votre version de Google Chrome ne propose pas la reconnaissance vocale sur l’ordinateur, nécessaire à l’entretien oral. Mettez Chrome à jour (menu ⋮ › Aide › À propos de Google Chrome), puis rouvrez ce lien."
+    : `L’entretien avec Lina se fait à l’oral, et ${BROWSER_FR[BROWSER]} ne peut pas transcrire la voix sur votre ordinateur (votre voix n’est jamais envoyée sur Internet). Ouvrez ce lien dans Google Chrome, sur ordinateur, pour passer l’entretien.`);
+  box.append(p);
+  if (BROWSER !== "Chrome") {
+    const row = el("div"); row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px";
+    const cp = el("button","btn sm","Copier le lien de candidature"); cp.type = "button"; cp.id = "b-copy-link";
+    cp.onclick = async () => { try { await navigator.clipboard.writeText(location.href); cp.textContent = "Lien copié ✓ : collez-le dans Chrome"; } catch { prompt("Copiez ce lien et ouvrez-le dans Google Chrome :", location.href); } };
+    const dl = el("a","btn ghost sm","Télécharger Google Chrome"); dl.href = "https://www.google.com/chrome/"; dl.target = "_blank"; dl.rel = "noopener";
+    row.append(cp, dl); box.append(row);
+  }
+  box.classList.remove("hidden");
+}
 function setupIdCheck(boxId, etape, btn){
   const box = $(boxId); box.innerHTML = "";
   const I = J.C?.identite || {};
@@ -2360,9 +2396,18 @@ function setupIdCheck(boxId, etape, btn){
     btn.disabled = false;
   };
   if (!assets || !navigator.mediaDevices?.getUserMedia) { skip("La photo ne peut pas être prise ici : votre identité sera vérifiée avec une pièce d’identité lors de l’entretien manager."); return; }
-  navigator.mediaDevices.getUserMedia({ video:{ width:{ ideal:640 }, height:{ ideal:480 }, facingMode:"user" } })
-    .then(s => { stream = s; v.srcObject = s; take.disabled = false; })
-    .catch(() => skip("Caméra inaccessible : vous pouvez continuer. Votre identité sera vérifiée avec une pièce d’identité lors de l’entretien manager."));
+  // camera refused: explain how to allow it in THIS browser, and let the candidate retry or go on without the photo
+  const open = () => navigator.mediaDevices.getUserMedia({ video:{ width:{ ideal:640 }, height:{ ideal:480 }, facingMode:"user" } })
+    .then(s => { stream = s; v.srcObject = s; take.disabled = false; st.textContent = ""; right.querySelectorAll(".cam-retry").forEach(x => x.remove()); })
+    .catch((e) => {
+      if (e?.name !== "NotAllowedError" && e?.name !== "NotReadableError") return skip("Caméra inaccessible : vous pouvez continuer. Votre identité sera vérifiée avec une pièce d’identité lors de l’entretien manager.");
+      st.textContent = (e.name === "NotReadableError" ? "La caméra est déjà utilisée par une autre application. " : "La caméra est bloquée pour ce site. ") + camHelp();
+      if (right.querySelector(".cam-retry")) return;
+      const re = el("button","btn ghost sm cam-retry","Réessayer"); re.type = "button"; re.onclick = () => open();
+      const no = el("button","link cam-retry","Continuer sans photo"); no.type = "button"; no.onclick = () => skip("Sans photo : votre identité sera vérifiée avec une pièce d’identité lors de l’entretien manager.");
+      right.append(re, no);
+    });
+  open();
   take.onclick = async () => {
     if (!stream) return;
     take.disabled = true; st.textContent = "Enregistrement de la photo…";
@@ -2453,7 +2498,8 @@ $("b-testmic").addEventListener("click", () => {
   clearTimeout(DICT.testTo);
   DICT.testTo = setTimeout(() => { if (micTest && listening) dict.stop().catch(() => {}); }, 7000);
 });
-$("b-testcam").addEventListener("click", async () => { $("chk-cam").textContent = "…"; const ok = await initCam(false); $("chk-cam").textContent = ok ? "OK" : cam.refused ? "Refusée" : "Indisponible ici"; });
+$("b-testcam").addEventListener("click", async () => { $("chk-cam").textContent = "…"; const ok = await initCam(false); $("chk-cam").textContent = ok ? "OK" : cam.refused ? "Refusée" : "Indisponible ici";
+  if (!ok && cam.refused) { const env = $("iv-env"); env.textContent = "Caméra refusée. " + camHelp(); env.classList.remove("hidden"); } });
 
 const IV = { running:false, spec:"strategie", parts:[], p:0, q:0, relance:0, lastCore:false, qNum:0, partStart:0, t0:0, log:[], busy:false, last:null, aiTurns:0, typed:false, timer:null, ansStart:0 };
 $("b-iv").addEventListener("click", async () => {
@@ -3474,10 +3520,10 @@ function renderTable(){
   const all = visibleCands(), todo = all.filter(c => evalState(c) === "todo").length, av = all.filter(c => evalState(c) === "avalider").length;
   $("eval-count").textContent = `${todo} dossier${todo > 1 ? "s" : ""} à évaluer` + (av ? ` · ${av} à valider` : "");
   const be = $("b-eval-all"); be.classList.toggle("hidden", !todo || !window.EvaluationRegles); if (!be.onclick) be.onclick = () => evalReglesTous(be);
-  // pagination: 25 candidates per page (a long list made the page heavy to scroll); back to page 1 on a new filter
+  // pagination: 10 candidates per page (a long list made the page heavy to scroll); back to page 1 on a new filter
   const fkey = ["f-camp","f-type","f-reco","f-dec","f-sujet","f-eval","f-q"].map(id => $(id)?.value || "").join("|") + "|" + ADM.sortKey + ADM.sortDir;
   if (fkey !== ADM.pageKey) { ADM.page = 1; ADM.pageKey = fkey; }
-  const PER = 25, pages = Math.max(1, Math.ceil(L.length / PER)); ADM.page = Math.min(Math.max(1, ADM.page || 1), pages);
+  const PER = 10, pages = Math.max(1, Math.ceil(L.length / PER)); ADM.page = Math.min(Math.max(1, ADM.page || 1), pages);
   const shown = L.slice((ADM.page - 1) * PER, ADM.page * PER);
   const pg = $("c-pages"); pg.innerHTML = ""; pg.classList.toggle("hidden", pages < 2);
   if (pages > 1) {

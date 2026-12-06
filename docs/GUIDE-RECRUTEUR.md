@@ -11,7 +11,7 @@
 - **Profils du vivier** : sur chaque campagne, ce bouton liste les anciens candidats qui ont accepté d'être recontactés et qui correspondent à l'offre.
 
 **2. Suivre les candidats** (onglets *Vue d'ensemble* et *Candidats*)
-- La liste affiche 25 candidats par page. Filtrez par campagne, type de contrat, recommandation, décision, sujet ou évaluation (*À évaluer*, *À valider*, *Évaluation validée*).
+- La liste affiche 10 candidats par page. Filtrez par campagne, type de contrat, recommandation, décision, sujet ou évaluation (*À évaluer*, *À valider*, *Évaluation validée*).
 - L'export Excel et le CSV pour l'ATS reprennent ces filtres.
 
 **3. Évaluer**

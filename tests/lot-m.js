@@ -131,9 +131,9 @@ const CV = "Yasmine Ben Salah\nMaster finance d’entreprise, IHEC Carthage (202
     ok("« Profils du vivier » : liste (vide ici, aucun accord vivier)", await waitFor(H, () => /Aucun profil du vivier/.test(document.getElementById("vivier-dlg")?.textContent || "")));
     await H.evaluate(() => document.querySelector("#vivier-dlg .dlg-close").click());
     await H.click('.side a[data-tab="cands"]');
-    ok("liste des candidats paginée : 25 par page, pages numérotées", await waitFor(H, () => document.querySelectorAll("#tbody tr").length === 25 && !document.getElementById("c-pages").classList.contains("hidden") && /1–25 sur 33 candidats/.test(document.getElementById("c-pages").textContent)), await H.evaluate(() => document.querySelectorAll("#tbody tr").length + " " + document.getElementById("c-pages").textContent));
-    await H.evaluate(() => [...document.querySelectorAll("#c-pages button")].find(b => /Suivant/.test(b.textContent)).click());
-    ok("page suivante : les 8 derniers", await waitFor(H, () => document.querySelectorAll("#tbody tr").length === 8 && /26–33 sur 33/.test(document.getElementById("c-pages").textContent)));
+    ok("liste des candidats paginée : 10 par page, pages numérotées", await waitFor(H, () => document.querySelectorAll("#tbody tr").length === 10 && !document.getElementById("c-pages").classList.contains("hidden") && /1–10 sur 33 candidats/.test(document.getElementById("c-pages").textContent)), await H.evaluate(() => document.querySelectorAll("#tbody tr").length + " " + document.getElementById("c-pages").textContent));
+    await H.evaluate(() => [...document.querySelectorAll("#c-pages button")].find(b => b.textContent === "4").click());
+    ok("dernière page : les 3 derniers", await waitFor(H, () => document.querySelectorAll("#tbody tr").length === 3 && /31–33 sur 33/.test(document.getElementById("c-pages").textContent)));
     await H.select("#f-camp", "campM");
     ok("un filtre ramène à la page 1 (3 candidats, sans pagination)", await waitFor(H, () => document.querySelectorAll("#tbody tr").length === 3 && document.getElementById("c-pages").classList.contains("hidden")));
     await H.click('.side a[data-tab="audit"]');

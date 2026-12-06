@@ -25,7 +25,7 @@
 
 ### Espace recruteur
 - **Vue RH par défaut**, sans réglages techniques. La case *Mode administrateur* les affiche : modèles détaillés, intégrations, vidéos de l'avatar, analyse IA.
-- Pagination de la liste des candidats (25 par page).
+- Pagination de la liste des candidats (10 par page).
 - *Préparer l'entretien manager* (fiche), *Profils du vivier* (campagne), *Contrôles qualité* (onglet *Audit et contrôles*).
 - *Journal des actions sensibles* (onglet Système, export CSV). Recommandations en français. Libellés en mots simples.
 - Accueil : durées alignées sur les réglages.
