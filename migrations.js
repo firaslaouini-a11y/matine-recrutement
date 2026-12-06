@@ -128,6 +128,40 @@ export const MIGRATIONS = [
       }
     },
   },
+  {
+    id: "008-pipeline-v2",
+    // part 1: the recruitment pipeline in its OWN tables (the candidate never reads feedback or decisions). The v3 stage of
+    // each application is carried over (« Dossier en cours d'étude » → Évaluation, manager / partner / proposition /
+    // embauché unchanged, non retenu unchanged). An application at the v3 « Entretien RH » (which came AFTER partner) or
+    // at an unknown custom stage is NOT moved: it is listed for a manual decision (a_decider). Nothing is deleted.
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS pipeline_state (key TEXT PRIMARY KEY, uid TEXT NOT NULL, camp TEXT NOT NULL, etape TEXT, entered_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, a_decider TEXT);
+        CREATE TABLE IF NOT EXISTS pipeline_history (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, from_etape TEXT, to_etape TEXT NOT NULL, motif TEXT, saut INTEGER NOT NULL DEFAULT 0, par TEXT NOT NULL, at INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS pipeline_history_key ON pipeline_history(key);
+        CREATE TABLE IF NOT EXISTS stage_feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, etape TEXT NOT NULL, intervieweur TEXT NOT NULL, version INTEGER NOT NULL, data TEXT NOT NULL, auteur TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'saisie', brouillon INTEGER NOT NULL DEFAULT 0, remplace_par INTEGER, at INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS stage_feedback_key ON stage_feedback(key, etape);
+        CREATE TABLE IF NOT EXISTS stage_decision (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, etape TEXT NOT NULL, decision TEXT NOT NULL, motif TEXT, par TEXT NOT NULL, at INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS stage_decision_key ON stage_decision(key, etape);
+        CREATE TABLE IF NOT EXISTS email_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, modele TEXT NOT NULL, destinataire TEXT, objet TEXT, corps TEXT, statut TEXT NOT NULL, cree_par TEXT NOT NULL, cree_at INTEGER NOT NULL, maj_at INTEGER NOT NULL, envoye_at INTEGER, par_envoi TEXT, ref_externe TEXT);
+        CREATE INDEX IF NOT EXISTS email_queue_statut ON email_queue(statut);
+        CREATE TABLE IF NOT EXISTS interviewers (id TEXT PRIMARY KEY, login TEXT NOT NULL UNIQUE, nom TEXT NOT NULL, role TEXT NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL, actif INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS interviewer_sessions (token TEXT PRIMARY KEY, interviewer TEXT NOT NULL, expires INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS stage_assignment (key TEXT NOT NULL, etape TEXT NOT NULL, interviewer TEXT NOT NULL, par TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (key, etape, interviewer));
+      `);
+      const MAP = { "Dossier en cours d’étude": "evaluation", "Entretien manager": "entretien_manager", "Entretien partner": "entretien_partner", "Proposition d’embauche": "proposition", "Embauché": "embauche", "Non retenu": "non_retenu" };
+      const has = db.prepare("SELECT 1 FROM pipeline_state WHERE key = ?"), ins = db.prepare("INSERT INTO pipeline_state(key, uid, camp, etape, entered_at, updated_at, a_decider) VALUES(?, ?, ?, ?, ?, ?, ?)");
+      const hist = db.prepare("INSERT INTO pipeline_history(key, from_etape, to_etape, motif, saut, par, at) VALUES(?, NULL, ?, ?, 0, 'migration 008', ?)");
+      for (const r of db.prepare("SELECT path, data FROM docs WHERE path LIKE 'dossiers/%/c/%'").all()) {
+        const d = JSON.parse(r.data); if (!d.etape?.label) continue;
+        const [, uid, , camp] = r.path.split("/"), key = uid + "__" + camp;
+        if (has.get(key)) continue;
+        const at = Date.parse(d.etape.at || "") || Date.now(), to = MAP[d.etape.label] || null;
+        ins.run(key, uid, camp, to, at, Date.now(), to ? null : `étape v3 « ${d.etape.label} » : à décider (l’ordre est désormais RH, puis manager, puis partner)`);
+        if (to) hist.run(key, to, `reprise de l’étape v3 « ${d.etape.label} »`, at);
+      }
+    },
+  },
 ];
 
 export function migrate(db, { log = () => {}, list = MIGRATIONS } = {}) {
