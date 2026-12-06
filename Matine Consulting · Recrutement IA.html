@@ -343,6 +343,32 @@ table.t tr:last-child td{border-bottom:0}
 .pager{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
 .pager .pg-nums{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
 .pager .pg-nums .btn{min-width:38px}
+/* recruitment pipeline v2: only when PIPELINE_V2_ENABLED is on */
+body:not(.pipe-v2) .pipe-only{display:none !important}
+.kanban{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;overflow-x:auto;padding-bottom:8px;align-items:start}
+.kb-col{background:var(--sunk);border-radius:var(--r);padding:10px;min-height:160px;display:flex;flex-direction:column;gap:8px}
+.kb-col.over{outline:2px dashed var(--m-primary);outline-offset:-2px}
+.kb-col h3{font-size:14px;display:flex;justify-content:space-between;align-items:center;margin:2px 4px 4px;color:var(--head)}
+.kb-col.kb-fin h3{color:var(--muted)}
+.kb-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;cursor:grab;display:grid;gap:4px;font-size:13px}
+.kb-card:active{cursor:grabbing}
+.kb-card b{font-size:14px}
+.kb-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--muted)}
+.kb-late{color:#B42350;font-weight:600}
+.kb-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--m-yellow);margin-right:4px}
+.kb-move{display:none;margin-top:4px}
+.fb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:10px}
+.fb-card{border:1px solid var(--line);border-radius:var(--r-sm);padding:12px 14px;font-size:14px}
+.fb-card.brouillon{border-style:dashed;border-color:var(--m-yellow)}
+.fb-old{opacity:.65;font-size:13px}
+.pl-dlg{border:0;border-radius:18px;padding:22px;max-width:640px;width:calc(100% - 32px);background:var(--surface);color:var(--ink);box-shadow:0 30px 80px rgba(30,0,15,.35)}
+.pl-dlg::backdrop{background:rgba(30,8,18,.55)}
+.em-item textarea{min-height:160px;font-size:14px}
+@media (max-width:860px){
+  .kanban{grid-auto-flow:row;grid-auto-columns:auto}
+  .kb-card{cursor:default}
+  .kb-move{display:block}
+}
 /* HR view by default: technical settings only in « Mode administrateur » */
 body:not(.adm-tech) .tech-only{display:none !important}
 details.adv-ia{display:inline-flex;align-items:center;gap:8px}
@@ -650,6 +676,11 @@ table.t.compact{min-width:0}
 </main>
 
 <!-- ======================= MON ESPACE CANDIDAT ======================= -->
+<!-- interviewer (manager, partner) space: their assigned dossiers and their own feedback only -->
+<main id="v-intervieweur" class="view">
+  <div class="cj-head"><div class="wrap"><h2 style="color:#fff">Espace intervieweur</h2><p style="color:rgba(255,255,255,.8);margin:6px 0 0">Les dossiers qui vous sont confiés, et votre avis après chaque entretien.</p></div></div>
+  <div class="wrap cj-body"><div class="panel" id="int-box"></div></div>
+</main>
 <main id="v-espace" class="view">
   <div class="cj-head"><div class="wrap">
     <h2>Mon espace candidat</h2>
@@ -863,6 +894,8 @@ table.t.compact{min-width:0}
     <aside class="side" aria-label="Menu recruteur">
       <a data-tab="overview" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Vue d’ensemble</a>
       <a data-tab="cands"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M17 11l2 2 4-4"/></svg>Candidats</a>
+      <a data-tab="pipeline" class="pipe-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>Pipeline</a>
+      <a data-tab="emails" class="pipe-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>E-mails à envoyer <span id="em-count" class="chip" style="margin-left:auto;padding:1px 8px"></span></a>
       <a data-tab="camps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Campagnes</a>
       <a data-tab="audit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M5 7h14M7 7l-3 7h6zM17 7l-3 7h6z"/></svg>Audit et contrôles</a>
       <a data-tab="integ" class="tech-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5"/></svg>Intégrations</a>
@@ -927,6 +960,26 @@ table.t.compact{min-width:0}
 
       <!-- candidate sheet -->
       <section id="tab-sheet" class="hidden"></section>
+
+      <!-- recruitment pipeline v2 (PIPELINE_V2_ENABLED) -->
+      <section id="tab-pipeline" class="hidden">
+        <div class="main-head"><div><h2>Pipeline</h2><p class="muted small" style="margin:4px 0 0">Faites glisser une carte vers l’étape suivante. Avancer demande la décision « Passe » de l’étape en cours ; sauter une étape ou « Non retenu » demande un motif.</p></div></div>
+        <div class="toolbar">
+          <select id="pf-camp" aria-label="Campagne"></select>
+          <select id="pf-type" aria-label="Type de contrat"><option value="">Tous les contrats</option></select>
+          <select id="pf-iv" aria-label="Intervieweur"><option value="">Tous les intervieweurs</option></select>
+          <select id="pf-orig" aria-label="Origine"><option value="">Toutes origines</option><option value="ats">ATS</option><option value="odoo">Odoo</option></select>
+          <label class="small muted" style="display:flex;gap:6px;align-items:center">Alerte après <input id="pf-seuil" type="number" min="1" max="90" value="7" style="width:64px;min-width:0;padding:6px 8px"> jours</label>
+        </div>
+        <div id="kanban" class="kanban"></div>
+        <div class="card" id="iv-admin" style="margin-top:18px"></div>
+      </section>
+      <section id="tab-emails" class="hidden">
+        <div class="main-head"><div><h2>E-mails à envoyer</h2><p class="muted small" style="margin:4px 0 0">Chaque décision prépare un e-mail. Relisez-le, modifiez-le, puis envoyez-le. La plateforme n’envoie jamais d’e-mail d’elle-même.</p></div>
+          <select id="em-statut" style="width:auto;min-width:200px"><option value="brouillon">À envoyer</option><option value="envoye_manuel">Envoyés manuellement</option><option value="envoye">Envoyés par Odoo</option><option value="annule">Annulés</option></select></div>
+        <div id="em-list" style="display:grid;gap:14px"></div>
+        <details class="card" style="margin-top:18px" id="em-tpl-box"><summary><b>Modèles d’e-mails</b></summary><div id="em-tpl" style="margin-top:12px"></div></details>
+      </section>
 
       <!-- campaigns -->
       <section id="tab-camps" class="hidden">
@@ -1400,6 +1453,7 @@ function route(){
   else if (h === "postuler") v = "postuler";
   else if (h === "espace") v = "espace";
   else if (h === "offres") v = "offres";
+  else if (h === "intervieweur") v = "intervieweur";
   else if (h.startsWith("c-") || h.startsWith("e-")) v = "parcours";
   if (IV.running && v !== "parcours") { /* keep interview alive */ }
   document.querySelectorAll(".view").forEach(e => e.classList.toggle("on", e.id === "v-" + v));
@@ -1411,6 +1465,7 @@ function route(){
   if (v === "offres") renderJobs();
   if (v === "parcours") openJourney(h);
   if (v === "admin") initAdmin();
+  if (v === "intervieweur") renderIntervieweur();
 }
 window.addEventListener("hashchange", route);
 
@@ -1904,6 +1959,9 @@ $("a-file").addEventListener("change", e => { const f = e.target.files?.[0]; if 
 $("b-paste").addEventListener("click", () => { $("a-cvtext").classList.toggle("hidden"); $("a-cvtext").focus(); });
 // public settings of the server (largest CV, retention periods shown in the consent)
 const PUBLIC_CFG = window.__SELF_HOSTED ? fetch("/api/config/public").then(r => r.json()).catch(() => ({})) : Promise.resolve({});
+// recruitment pipeline v2 and Odoo (switches of the server, off by default)
+const PIPE = { on:false, odoo:false, data:null, ivs:[] };
+PUBLIC_CFG.then(c => { PIPE.on = !!c.pipelineV2; PIPE.odoo = !!c.odoo; document.body.classList.toggle("pipe-v2", PIPE.on); if (PIPE.on && typeof curView !== "undefined" && curView === "espace") renderEspace(); });
 // a real portrait of Lina (consenting person), when the recruiter has set one, replaces the drawn avatar everywhere
 const showPortrait = (v) => { if (v) document.querySelectorAll("img.avatar").forEach(i => { i.src = "/avatar?v=" + v; i.classList.add("photo"); }); };
 PUBLIC_CFG.then(c => showPortrait(c.avatar));
@@ -3362,6 +3420,8 @@ async function initAdmin(){
   if (ADM.init) { renderAdmin(); return; }
   ADM.init = true;
   if (selfHosted) watchSession();
+  // pipeline v2: interviewers (to assign them from a sheet), stages and the count of e-mails waiting to be sent
+  PUBLIC_CFG.then(async () => { if (!PIPE.on) return; await plRefresh(); try { PIPE.ivs = (await adminApi("/api/admin/interviewers")).intervieweurs; } catch {} emCount(); renderAdmin(); });
   if (window.__SELF_HOSTED) fetch("/api/ai-status").then(r => r.json()).then(s => { ADM.aiConfigured = !!s.configured; renderAdmin(); if (s.configured) runQueue(); else autoEvalRegles(); }).catch(() => {});
   const to = setTimeout(() => { $("ov-sub").textContent = "Chargement plus long que prévu… vérifiez votre connexion."; }, 10000);
   const fail = (what) => () => { clearTimeout(to); $("ov-sub").textContent = "Impossible de lire " + what + "."; };
@@ -3405,7 +3465,9 @@ $("show-demo").addEventListener("change", renderAdmin);
 function setTab(t){
   ADM.tab = t; if (t !== "sheet") ADM.sheet = null;
   document.querySelectorAll(".side a[data-tab]").forEach(a => a.classList.toggle("on", a.dataset.tab === (t === "sheet" ? "cands" : t)));
-  ["overview","cands","sheet","camps","audit","integ","systeme"].forEach(x => $("tab-" + x).classList.toggle("hidden", x !== t));
+  ["overview","cands","sheet","pipeline","emails","camps","audit","integ","systeme"].forEach(x => $("tab-" + x).classList.toggle("hidden", x !== t));
+  if (t === "pipeline") renderPipeline();
+  if (t === "emails") renderEmails();
   if (t === "integ") renderInteg();
   if (t === "systeme") renderSysteme();
   if (t === "overview") ovOralAt = 0; // fresh numbers each time the dashboard is opened
@@ -3630,7 +3692,7 @@ function renderSheet(id, silent){
   sel.onchange = async () => { try { await saveDecision(c, { ...(c.decision || {}), statut:sel.value, at:nowIso() }); } catch { sel.value = c.decision?.statut || "En attente"; } };
   right.append(lab, sel, el("div","small muted",c.decision?.at ? "Mise à jour le " + fmtDate(c.decision.at) : "Aucune décision enregistrée"));
   hero.append(mid, right); box.append(hero);
-  if (c.key && !c.legacy) box.append(etapeCard(c, camp));
+  if (c.key && !c.legacy) box.append(PIPE.on ? pipelineCard(c, camp) : etapeCard(c, camp));
   if (c.eval && c.key) box.append(evalStatusCard(c, camp));
   box.append(answersCard(c));
 
@@ -3833,6 +3895,242 @@ function renderSheet(id, silent){
   if (c.transcript?.length) { const d = el("details"); d.append(el("summary",null,"Transcription complète de l’entretien")); const tr = el("div","transcript",transcriptOf(c.transcript)); tr.style.marginTop = "12px"; d.append(tr); box.append(d); }
   if (c.eval?.fiabilite) box.append(Object.assign(el("p","small muted","Limites : " + c.eval.fiabilite), { style:"margin-top:16px" }));
 }
+/* =================== recruitment pipeline v2 (PIPELINE_V2_ENABLED) ===================
+   The rules are checked by the server (decision « Passe » to move forward, a reason to skip a stage or to reject); the
+   page shows the refusal in plain words and opens the form that is missing. Nothing here sends an e-mail. */
+const PL_FIN = { id:"non_retenu", label:"Non retenu" };
+const plStages = (camp) => Array.isArray(camp?.pipelineEtapes) && camp.pipelineEtapes.length >= 3 ? camp.pipelineEtapes : (PIPE.data?.etapesDefaut || []);
+const plLabel = (camp, id) => id === "non_retenu" ? "Non retenu" : (plStages(camp).find(s => s.id === id)?.label || id || "À décider");
+const MODES_FR = { presentiel:"Présentiel", teams:"Teams", telephone:"Téléphone" }, DEC_FR = { passe:"Passe", ne_passe_pas:"Ne passe pas", en_attente:"En attente" };
+// a small modal: title, content nodes, actions [[label, class, fn(dlg) → false keeps it open]]
+function plDialog(title, nodes, actions){
+  const d = el("dialog","pl-dlg"); d.append(el("h3",null,title)); const body = el("div"); body.style.cssText = "display:grid;gap:10px;margin:12px 0"; body.append(...nodes); d.append(body);
+  const err = el("p","small"); err.style.color = "#B42350"; d.append(err);
+  const row = el("div"); row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end";
+  actions.forEach(([l, cls, fn]) => { const b = el("button","btn sm " + (cls || ""), l); b.type = "button"; b.onclick = async () => { b.disabled = true; err.textContent = ""; try { const keep = fn ? await fn(d) : undefined; if (keep !== false) { d.close(); d.remove(); } } catch (e) { err.textContent = e?.message || "Action impossible."; } b.disabled = false; }; row.append(b); });
+  d.append(row); document.body.append(d); d.showModal(); return d;
+}
+const field = (label, node) => { const f = el("label","lbl",label); f.style.display = "grid"; f.style.gap = "4px"; f.append(node); return f; };
+const askMotif = (title, hint) => new Promise(res => { const t = el("textarea"); t.placeholder = hint || "Motif"; t.style.minHeight = "80px";
+  plDialog(title, [t], [["Annuler","ghost", () => res(null)], ["Valider","", () => { if (t.value.trim().length < 3) throw new Error("Indiquez un motif (3 caractères au moins)."); res(t.value.trim()); }]]); });
+async function plRefresh(){ try { PIPE.data = await adminApi("/api/admin/pipeline"); } catch { PIPE.data = PIPE.data || { items:[], etapesDefaut:[] }; } }
+/* ---- move with the controls: decision first when it is missing, a reason for a skip, a rejection or a step back */
+async function plMoveTo(c, to){
+  await plRefresh(); // the current stage and decision, fresh from the server
+  const camp = campOf(c) || {}, item = PIPE.data?.items.find(i => i.key === c.key) || {}, S = plStages(camp), from = item.etape;
+  const i = S.findIndex(s => s.id === from), j = S.findIndex(s => s.id === to);
+  try {
+    if (to === "non_retenu") { const m = await askMotif("Non retenu : motif", "Par exemple : anglais insuffisant pour le poste"); if (!m) return;
+      if (from) await adminApi("/api/admin/pipeline/decision", "POST", { key:c.key, etape:from, decision:"ne_passe_pas", motif:m }); else await adminApi("/api/admin/pipeline/move", "POST", { key:c.key, to, motif:m }); }
+    else {
+      let motif = null;
+      if (i >= 0 && j > i && from !== "nouveau" && item.decision !== "passe") { const ok = await decisionDialog(c, from); if (!ok) return; }
+      if (i >= 0 && (j > i + 1 || j < i)) { motif = await askMotif(j < i ? "Revenir à une étape précédente : motif" : `Sauter ${j - i - 1} étape(s) : motif`, "Par exemple : entretien partner non requis pour ce poste"); if (!motif) return; }
+      await adminApi("/api/admin/pipeline/move", "POST", { key:c.key, to, motif });
+    }
+  } catch (e) { alert(e?.message || "Déplacement refusé."); }
+  await plRefresh(); renderAdmin(); if (ADM.tab === "pipeline") renderPipeline();
+}
+/* ---- the recruiter's decision for a stage, with the interviewers' opinions side by side */
+async function decisionDialog(c, etape){
+  const camp = campOf(c) || {}; let P = null; try { P = await adminApi("/api/admin/pipeline/dossier?key=" + encodeURIComponent(c.key)); } catch {}
+  const avis = (P?.feedback || []).filter(f => f.etape === etape && !f.remplace_par && !f.brouillon);
+  const box = el("div","fb-grid"); avis.forEach(f => box.append(feedbackCard(f, P.grilles?.[etape] || [])));
+  if (!avis.length) box.append(el("p","small muted", plStages(camp).find(s => s.id === etape)?.entretien ? "Aucun feedback saisi pour cette étape." : "Étape sans entretien : décidez au vu du dossier."));
+  const dec = el("select"); Object.entries(DEC_FR).forEach(([k, v]) => dec.append(new Option(v, k)));
+  const mo = el("textarea"); mo.placeholder = "Motif (obligatoire si « Ne passe pas » ou « En attente »)"; mo.style.minHeight = "60px";
+  return new Promise(res => plDialog("Décision : " + plLabel(camp, etape), [box, field("Décision de l’étape", dec), mo], [
+    ["Saisir un feedback","ghost", () => { feedbackDialog(c, etape); res(false); }],
+    ["Annuler","ghost", () => res(false)],
+    ["Enregistrer la décision","", async () => { await adminApi("/api/admin/pipeline/decision", "POST", { key:c.key, etape, decision:dec.value, motif:mo.value.trim() }); res(dec.value === "passe"); }]]));
+}
+function feedbackCard(f, grid){
+  const k = el("div","fb-card" + (f.brouillon ? " brouillon" : ""));
+  k.append(el("b",null,f.intervieweur + (f.brouillon ? " · brouillon à valider" : "")), el("div","small muted",`${fmtDate(f.data.date)} · ${MODES_FR[f.data.mode] || f.data.mode} · version ${f.version}${f.source !== "saisie" ? " · " + f.source : ""}`));
+  const ul = el("ul","list"); grid.forEach(g => ul.append(el("li",null,`${g.label} : ${f.data.notes?.[g.id] ?? "—"}/5`))); k.append(ul);
+  if (f.data.forts) k.append(el("p","small","Points forts : " + f.data.forts)); if (f.data.vigilance) k.append(el("p","small","Vigilance : " + f.data.vigilance)); if (f.data.commentaire) k.append(el("p","small",f.data.commentaire));
+  k.append(el("p",null,"Avis : " + (DEC_FR[f.data.decision] || f.data.decision) + (f.data.motif ? " · " + f.data.motif : "")));
+  return k;
+}
+/* ---- feedback form (recruiter, or an interviewer in their space: post = their route) */
+function feedbackForm(grid, init = {}, nameField = true){
+  const n = el("input"); n.type = "text"; n.value = init.intervieweur || ""; n.placeholder = "Nom de l’intervieweur";
+  const d = el("input"); d.type = "date"; d.value = init.date || new Date().toISOString().slice(0, 10);
+  const m = el("select"); Object.entries(MODES_FR).forEach(([k, v]) => m.append(new Option(v, k))); m.value = init.mode || "teams";
+  const notes = {}; const g = el("div","fb-grid"); grid.forEach(x => { const s = el("select"); s.append(new Option("—","")); for (let i = 1; i <= 5; i++) s.append(new Option(i + " / 5", String(i))); if (init.notes?.[x.id]) s.value = String(init.notes[x.id]); notes[x.id] = s; g.append(field(x.label, s)); });
+  const fo = el("textarea"), vi = el("textarea"), co = el("textarea"); fo.value = init.forts || ""; vi.value = init.vigilance || ""; co.value = init.commentaire || ""; [fo, vi, co].forEach(t => t.style.minHeight = "60px");
+  const de = el("select"); Object.entries(DEC_FR).forEach(([k, v]) => de.append(new Option(v, k))); de.value = init.decision || "passe";
+  const mo = el("input"); mo.type = "text"; mo.value = init.motif || ""; mo.placeholder = "Obligatoire si « Ne passe pas » ou « En attente »";
+  const nodes = [...(nameField ? [field("Intervieweur", n)] : []), field("Date de l’entretien", d), field("Mode", m), g, field("Points forts", fo), field("Points de vigilance", vi), field("Commentaire", co), field("Votre avis", de), field("Motif", mo)];
+  const value = () => ({ intervieweur:n.value.trim(), date:d.value, mode:m.value, notes:Object.fromEntries(Object.entries(notes).map(([k, s]) => [k, Number(s.value) || null])), forts:fo.value.trim(), vigilance:vi.value.trim(), commentaire:co.value.trim(), decision:de.value, motif:mo.value.trim() });
+  return { nodes, value };
+}
+async function feedbackDialog(c, etape, init, brouillonId){
+  const camp = campOf(c) || {}; let P = null; try { P = await adminApi("/api/admin/pipeline/dossier?key=" + encodeURIComponent(c.key)); } catch {}
+  const F = feedbackForm(P?.grilles?.[etape] || [], init || { intervieweur: ADM.user || "" });
+  plDialog("Feedback · " + plLabel(camp, etape), F.nodes, [["Annuler","ghost"], ["Enregistrer le feedback","", async () => { await adminApi("/api/admin/pipeline/feedback", "POST", { key:c.key, etape, ...F.value(), ...(brouillonId ? { brouillonId } : {}) }); ADM.plCache = null; renderAdmin(); }]]);
+}
+/* ---- the pipeline card of the candidate sheet: stage, decision, feedback (versions kept), interviewers, history */
+function pipelineCard(c, camp){
+  const k = card("Recrutement"); k.id = "pipeline-card"; k.style.marginBottom = "16px"; k.append(el("p","small muted","Chargement…"));
+  adminApi("/api/admin/pipeline/dossier?key=" + encodeURIComponent(c.key)).then(P => {
+    k.innerHTML = ""; k.append(el("h3",null,"Recrutement"));
+    const S = P.etapes, cur = P.etape, ci = S.findIndex(s => s.id === cur);
+    const st = el("div","stepper"); st.style.margin = "8px 0 12px";
+    S.forEach((s, i) => { const d = el("div", cur === "non_retenu" ? "" : i < ci ? "done" : i === ci ? "now" : ""); d.append(el("i"), el("span",null,s.label)); st.append(d); }); k.append(st);
+    k.append(el("p",null, cur === "non_retenu" ? "Non retenu" : cur ? `Étape : ${plLabel(camp, cur)} depuis le ${fmtDate(P.depuis)}` : "Étape à décider"));
+    if (P.aDecider) k.append(el("div","alert warn",P.aDecider));
+    const dec = P.decisions.filter(d => d.etape === cur).at(-1); if (dec) k.append(el("p","small",`Décision de l’étape : ${DEC_FR[dec.decision]}${dec.motif ? " · " + dec.motif : ""} (${fmtDate(new Date(dec.at).toISOString())})`));
+    const act = el("div"); act.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin:10px 0";
+    const isIv = S.find(s => s.id === cur)?.entretien;
+    if (isIv) { const fb = el("button","btn sm","Saisir un feedback"); fb.id = "pl-fb"; fb.onclick = () => feedbackDialog(c, cur); act.append(fb); }
+    if (cur && cur !== "non_retenu") { const dc = el("button","btn ghost sm","Décision de l’étape"); dc.id = "pl-dec"; dc.onclick = async () => { await decisionDialog(c, cur); renderAdmin(); }; act.append(dc); }
+    const next = S[ci + 1]; if (next && cur !== "non_retenu") { const nx = el("button","btn ghost sm","Avancer : " + next.label); nx.id = "pl-next"; nx.onclick = () => plMoveTo(c, next.id); act.append(nx); }
+    const mv = el("select"); mv.append(new Option("Déplacer vers…","")); [...S, PL_FIN].filter(s => s.id !== cur).forEach(s => mv.append(new Option(s.label, s.id))); mv.style.width = "auto"; mv.onchange = () => { if (mv.value) plMoveTo(c, mv.value); }; act.append(mv);
+    k.append(act);
+    // interviewers assigned to the current interview stage
+    if (isIv) {
+      const as = P.assignations.filter(a => a.etape === cur), line = el("div","small"); line.append("Intervieweurs : " + (as.map(a => a.nom).join(", ") || "aucun") + " ");
+      const sel = el("select"); sel.append(new Option("Assigner…","")); PIPE.ivs.filter(i => i.actif && !as.some(a => a.interviewer === i.id)).forEach(i => sel.append(new Option(i.nom + " (" + i.role + ")", i.id))); sel.style.width = "auto";
+      sel.onchange = async () => { if (!sel.value) return; await adminApi("/api/admin/pipeline/assign", "POST", { key:c.key, etape:cur, interviewer:sel.value }).catch(e => alert(e.message)); renderAdmin(); };
+      line.append(sel); k.append(line);
+    }
+    // feedback, stage by stage: the current version of each interviewer side by side, older versions kept below
+    S.filter(s => s.entretien).forEach(s => {
+      const fs = P.feedback.filter(f => f.etape === s.id); if (!fs.length) return;
+      const sec = el("div"); sec.append(el("h4",null,"Feedback · " + s.label)); const g = el("div","fb-grid");
+      fs.filter(f => !f.remplace_par).forEach(f => { const fc = feedbackCard(f, P.grilles[s.id] || []);
+        if (f.brouillon) { const v = el("button","btn sm","Valider ou corriger"); v.onclick = () => feedbackDialog(c, s.id, { intervieweur:f.intervieweur, ...f.data }, f.id); fc.append(v); }
+        const old = fs.filter(o => o.intervieweur === f.intervieweur && o.remplace_par); if (old.length) { const dt = el("details","fb-old"); dt.append(el("summary",null,old.length + " version(s) précédente(s)")); old.forEach(o => dt.append(feedbackCard(o, P.grilles[s.id] || []))); fc.append(dt); }
+        g.append(fc); });
+      sec.append(g); k.append(sec);
+    });
+    // chronology: moves, decisions, e-mails (the e-mail text itself is not repeated)
+    const ev = [...P.historique.map(h => [h.at, `${h.from_etape ? plLabel(camp, h.from_etape) + " → " : ""}${plLabel(camp, h.to_etape)}${h.saut ? " (étape sautée)" : ""}${h.motif ? " · " + h.motif : ""} · ${h.par}`]),
+      ...P.decisions.map(d => [d.at, `Décision ${plLabel(camp, d.etape)} : ${DEC_FR[d.decision]}${d.motif ? " · " + d.motif : ""} · ${d.par}`]),
+      ...P.emails.map(e => [e.cree_at, `E-mail « ${e.objet || e.modele} » : ${({ brouillon:"à envoyer", envoye_manuel:"envoyé manuellement", envoye:"envoyé par Odoo", annule:"annulé" })[e.statut] || e.statut}`])].sort((a, b) => a[0] - b[0]);
+    if (ev.length) { const dt = el("details"); dt.append(el("summary",null,"Chronologie du dossier")); const ul = el("ul","list"); ev.forEach(([at, t]) => ul.append(el("li",null,new Date(at).toLocaleString("fr-FR") + " · " + t))); dt.append(ul); k.append(dt); }
+  }).catch(() => { k.innerHTML = ""; k.append(el("h3",null,"Recrutement"), el("p","muted","Pipeline indisponible pour le moment.")); });
+  return k;
+}
+/* ---- the « Pipeline » tab: a kanban on a computer (drag and drop), a list per stage on a phone */
+async function renderPipeline(){
+  await plRefresh();
+  try { PIPE.ivs = (await adminApi("/api/admin/interviewers")).intervieweurs; } catch {}
+  fillCampSelect($("pf-camp"), true);
+  if ($("pf-type").options.length === 1) Object.entries(TYPES).filter(([, t]) => t.actif).forEach(([k, t]) => $("pf-type").append(new Option(t.label, k)));
+  const ivSel = $("pf-iv"), keepIv = ivSel.value; ivSel.innerHTML = ""; ivSel.append(new Option("Tous les intervieweurs","")); PIPE.ivs.forEach(i => ivSel.append(new Option(i.nom, i.nom))); ivSel.value = keepIv;
+  let seuil = 7; try { seuil = Number(localStorage.getItem("mc_pl_seuil")) || 7; } catch {} $("pf-seuil").value = seuil;
+  const byKey = new Map(PIPE.data.items.map(i => [i.key, i]));
+  const L = visibleCands().filter(c => c.key && !c.demo && byKey.has(c.key)).filter(c => (!$("pf-camp").value || c.campagneId === $("pf-camp").value) && (!$("pf-type").value || typeOf(campOf(c)) === $("pf-type").value)
+    && (!ivSel.value || byKey.get(c.key).intervieweurs.includes(ivSel.value)) && (!$("pf-orig").value || ($("pf-orig").value === "odoo") === !!c.odooId));
+  const cols = [...(PIPE.data.etapesDefaut || []), PL_FIN, { id:"__a_decider", label:"À décider" }];
+  const kb = $("kanban"); kb.innerHTML = "";
+  cols.forEach(s => {
+    const items = L.filter(c => { const it = byKey.get(c.key); return s.id === "__a_decider" ? !it.etape : it.etape === s.id; });
+    if (s.id === "__a_decider" && !items.length) return;
+    const col = el("div","kb-col" + (s.fin || s.id === "non_retenu" ? " kb-fin" : "")); col.dataset.stage = s.id;
+    const h = el("h3"); h.append(el("span",null,s.label), el("span","chip",String(items.length))); col.append(h);
+    if (s.id !== "__a_decider") {
+      col.ondragover = (e) => { e.preventDefault(); col.classList.add("over"); }; col.ondragleave = () => col.classList.remove("over");
+      col.ondrop = (e) => { e.preventDefault(); col.classList.remove("over"); const c = ADM.cands.find(x => x.key === e.dataTransfer.getData("text/plain")); if (c) plMoveTo(c, s.id); };
+    }
+    items.forEach(c => {
+      const it = byKey.get(c.key), g = globalOf(c, campOf(c)), days = Math.floor((Date.now() - Date.parse(it.depuis)) / 864e5);
+      const kc = el("div","kb-card"); kc.draggable = true; kc.dataset.key = c.key; kc.ondragstart = (e) => e.dataTransfer.setData("text/plain", c.key);
+      kc.append(el("b",null,(c.prenom || "") + " " + (c.nom || "")), el("div","small muted",c.campagne || campOf(c)?.titre || ""));
+      const meta = el("div","kb-meta"); meta.append(el("span",null,g.score == null ? "—" : g.score + "/100"), g.complete ? pill(recoOf(c, campOf(c))) : "", el("span", days > seuil ? "kb-late" : "", days + " j"));
+      if (it.feedbackEnAttente) { const f = el("span","small"); f.append(el("i","kb-dot"), "feedback en attente"); meta.append(f); }
+      if (it.brouillons) meta.append(el("span","small","brouillon IA à valider"));
+      if (c.odooId) meta.append(el("span","chip","Odoo"));
+      kc.append(meta);
+      if (it.aDecider) kc.append(el("div","small",it.aDecider));
+      const mv = el("select","kb-move"); mv.append(new Option("Déplacer vers…","")); cols.filter(x => x.id !== "__a_decider" && x.id !== it.etape).forEach(x => mv.append(new Option(x.label, x.id))); mv.onclick = (e) => e.stopPropagation(); mv.onchange = () => { if (mv.value) plMoveTo(c, mv.value); };
+      kc.append(mv); kc.onclick = () => openSheet(c.id); col.append(kc);
+    });
+    kb.append(col);
+  });
+  renderIvAdmin();
+}
+["pf-camp","pf-type","pf-iv","pf-orig"].forEach(id => $(id).addEventListener("change", () => renderPipeline()));
+$("pf-seuil").addEventListener("change", () => { try { localStorage.setItem("mc_pl_seuil", $("pf-seuil").value); } catch {} renderPipeline(); });
+/* ---- interviewer accounts (managers, partners): created here, temporary password shown once */
+function renderIvAdmin(){
+  const box = $("iv-admin"); box.innerHTML = ""; box.append(el("h3",null,"Intervieweurs"), el("p","small muted","Managers et partners : ils se connectent sur " + location.origin + "/#intervieweur et ne voient que les dossiers que vous leur assignez (depuis la fiche du candidat)."));
+  const t = el("table","t compact"); const hr = el("tr"); ["Nom","Rôle","Identifiant","",""].forEach(h => hr.append(el("th",null,h))); t.append(hr);
+  PIPE.ivs.forEach(i => { const tr = el("tr"); tr.style.cursor = "default"; tr.append(el("td",null,i.nom + (i.actif ? "" : " (désactivé)")), el("td",null,i.role), el("td",null,i.login));
+    const r = el("button","link","Nouveau mot de passe"); r.onclick = async () => { const x = await adminApi(`/api/admin/interviewers/${i.id}/reset`, "POST", {}); alert("Mot de passe provisoire (affiché une seule fois) : " + x.motDePasseProvisoire); };
+    const dz = el("button","link","Désactiver"); dz.onclick = async () => { if (confirm("Désactiver " + i.nom + " ?")) { await adminApi(`/api/admin/interviewers/${i.id}/desactiver`, "POST", {}); renderPipeline(); } };
+    const a = el("td"), b = el("td"); if (i.actif) { a.append(r); b.append(dz); } tr.append(a, b); t.append(tr); });
+  if (PIPE.ivs.length) box.append(t);
+  const lo = el("input"); lo.type = "email"; lo.placeholder = "E-mail"; const no = el("input"); no.type = "text"; no.placeholder = "Nom"; const ro = el("select"); [["manager","Manager"],["partner","Partner"],["rh","RH"]].forEach(([v, l]) => ro.append(new Option(l, v)));
+  const add = el("button","btn sm","Créer le compte"); add.id = "iv-add";
+  add.onclick = async () => { try { const x = await adminApi("/api/admin/interviewers", "POST", { login:lo.value, nom:no.value, role:ro.value }); alert(`Compte créé pour ${x.nom}.\nIdentifiant : ${x.login}\nMot de passe provisoire (affiché une seule fois) : ${x.motDePasseProvisoire}`); renderPipeline(); } catch (e) { alert(e.message); } };
+  const row = el("div"); row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"; [lo, no, ro].forEach(x => { x.style.width = "auto"; x.style.minWidth = "160px"; }); row.append(lo, no, ro, add); box.append(row);
+}
+/* ---- « E-mails à envoyer »: drafts to read, edit, then send (Odoo, part 2) or copy and mark as sent by hand */
+async function renderEmails(){
+  const box = $("em-list"); box.innerHTML = "";
+  let E; try { E = await adminApi("/api/admin/emails?statut=" + $("em-statut").value); } catch { box.append(el("p","muted","File indisponible.")); return; }
+  const byKey = new Map(ADM.cands.map(c => [c.key, c]));
+  if (!E.emails.length) box.append(el("p","muted","Aucun e-mail dans cette liste."));
+  E.emails.forEach(e => {
+    const c = byKey.get(e.key), k = el("div","card em-item"); k.dataset.id = e.id;
+    k.append(el("div","small muted",`${c ? (c.prenom || "") + " " + (c.nom || "") : "Candidat"} · ${e.destinataire || "adresse absente"} · préparé le ${new Date(e.cree_at).toLocaleString("fr-FR")}`));
+    if (e.statut !== "brouillon") { k.append(el("p",null,e.objet || e.modele), el("p","small muted", ({ envoye_manuel:"Envoyé manuellement", envoye:"Envoyé par Odoo", annule:"Annulé" })[e.statut] + (e.envoye_at ? " le " + new Date(e.envoye_at).toLocaleString("fr-FR") : "") + (e.par_envoi ? " · " + e.par_envoi : ""))); box.append(k); return; }
+    const ob = el("input"); ob.type = "text"; ob.value = e.objet; const co = el("textarea"); co.value = e.corps;
+    const save = async () => adminApi("/api/admin/emails/" + e.id, "PUT", { objet:ob.value, corps:co.value });
+    const row = el("div"); row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px";
+    const send = el("button","btn sm","Envoyer"); send.disabled = !E.envoiParOdoo; send.title = E.envoiParOdoo ? "Envoyé par Odoo" : "L’envoi par Odoo n’est pas encore activé : copiez le texte puis marquez l’e-mail comme envoyé.";
+    send.onclick = async () => { try { await save(); await adminApi("/api/admin/emails/" + e.id + "/envoyer", "POST", {}); renderEmails(); } catch (x) { alert(x.message); } };
+    const cp = el("button","btn ghost sm","Copier le texte"); cp.onclick = async () => { try { await navigator.clipboard.writeText("Objet : " + ob.value + "\n\n" + co.value); cp.textContent = "Copié ✓"; } catch { co.select(); } };
+    const mk = el("button","btn ghost sm","Marquer comme envoyé manuellement"); mk.onclick = async () => { await save(); await adminApi("/api/admin/emails/" + e.id + "/envoye-manuel", "POST", {}); renderEmails(); emCount(); };
+    const an = el("button","link","Annuler l’e-mail"); an.onclick = async () => { if (!confirm("Annuler cet e-mail ? Il ne sera pas envoyé.")) return; await adminApi("/api/admin/emails/" + e.id + "/annuler", "POST", {}); renderEmails(); emCount(); };
+    const sv = el("button","link","Enregistrer les modifications"); sv.onclick = async () => { await save(); sv.textContent = "Enregistré ✓"; };
+    row.append(send, cp, mk, sv, an); k.append(field("Objet", ob), field("Message", co), row); box.append(k);
+  });
+  emCount(); renderTemplates();
+}
+async function emCount(){ try { const E = await adminApi("/api/admin/emails?statut=brouillon"); $("em-count").textContent = E.emails.length || ""; } catch {} }
+$("em-statut").addEventListener("change", renderEmails);
+async function renderTemplates(){
+  const box = $("em-tpl"); if (box.dataset.done) return; box.dataset.done = "1";
+  let T; try { T = await adminApi("/api/admin/email-templates"); } catch { return; }
+  const NOMS = { invitation_entretien_rh:"Invitation à l’entretien RH", invitation_entretien_manager:"Invitation à l’entretien manager", invitation_entretien_partner:"Invitation à l’entretien partner", etape_suivante:"Passage à l’étape suivante", proposition:"Proposition", non_retenu:"Non retenu" };
+  box.append(el("p","small muted","Variables : " + T.variables.join(" ")));
+  const inputs = {};
+  Object.entries(T.modeles).forEach(([k, v]) => { const o = el("input"); o.type = "text"; o.value = v.objet; const c = el("textarea"); c.value = v.corps; c.style.minHeight = "120px"; inputs[k] = [o, c]; const d = el("details"); d.append(el("summary",null,NOMS[k] || k), field("Objet", o), field("Message", c)); box.append(d); });
+  const sv = el("button","btn sm","Enregistrer les modèles"); sv.style.marginTop = "10px";
+  sv.onclick = async () => { try { await adminApi("/api/admin/email-templates", "PUT", { modeles:Object.fromEntries(Object.entries(inputs).map(([k, [o, c]]) => [k, { objet:o.value, corps:c.value }])) }); sv.textContent = "Modèles enregistrés ✓"; } catch (e) { alert(e.message); } };
+  box.append(sv);
+}
+/* ---- interviewer space (#intervieweur): login, the dossiers assigned to them, their own feedback */
+async function intApi(p, body){ const r = await fetch(p, body ? { method:"POST", headers:{ "content-type":"application/json", "x-mc":"1" }, body:JSON.stringify(body) } : { cache:"no-store" }); const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j?.error?.message || (r.status === 401 ? "Identifiant ou mot de passe incorrect." : "Action impossible.")), { status:r.status }); return j; }
+async function renderIntervieweur(){
+  const box = $("int-box"); box.innerHTML = "";
+  if (!window.__SELF_HOSTED) { box.append(el("p","muted","Disponible sur la plateforme hébergée.")); return; }
+  let D; try { D = await intApi("/api/int/dossiers"); } catch (e) {
+    if (e.status === 404) { box.append(Object.assign(card("Espace intervieweur"), {}), el("p","muted","Cet espace n’est pas encore ouvert.")); return; }
+    const k = card("Connexion"); k.id = "int-login"; const lo = el("input"); lo.type = "email"; lo.id = "int-user"; lo.autocomplete = "username"; const pw = el("input"); pw.type = "password"; pw.id = "int-pw"; pw.autocomplete = "current-password";
+    const er = el("p","small"); er.style.color = "#B42350"; const b = el("button","btn","Se connecter"); b.id = "int-go";
+    b.onclick = async () => { er.textContent = ""; try { await intApi("/api/int/login", { login:lo.value, password:pw.value }); renderIntervieweur(); } catch (x) { er.textContent = x.message; } };
+    k.append(field("Identifiant (e-mail)", lo), field("Mot de passe", pw), b, er); box.append(k); return;
+  }
+  const head = el("div"); head.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"; head.append(el("b",null,"Bonjour " + D.nom));
+  const out = el("button","btn ghost sm","Se déconnecter"); out.onclick = async () => { await intApi("/api/int/logout", {}); renderIntervieweur(); }; head.append(out); box.append(head);
+  if (!D.dossiers.length) box.append(el("p","muted","Aucun dossier ne vous est assigné pour l’instant."));
+  D.dossiers.forEach(x => {
+    const k = card(`${x.prenom} ${x.nom} · ${x.poste}`); k.style.marginBottom = "14px"; k.dataset.key = x.key;
+    k.append(el("p","small muted",`Votre entretien : ${x.etapeLabel} · étape actuelle du dossier : ${x.etapeActuelle}`));
+    if (x.cvTexte) { const d = el("details"); d.append(el("summary",null,"CV"), el("div","cv-text",x.cvTexte)); k.append(d); }
+    if (x.reponses.length) { const d = el("details"); d.append(el("summary",null,"Réponses à l’entretien en ligne")); const ul = el("ul","list"); x.reponses.forEach(r => ul.append(el("li",null,r.qui + " : " + r.texte))); d.append(ul); k.append(d); }
+    x.mesFeedbacks.filter(f => !f.remplace_par).forEach(f => k.append(feedbackCard(f, x.grille)));
+    const b = el("button","btn sm", x.mesFeedbacks.length ? "Corriger mon feedback" : "Saisir mon feedback"); b.className += " int-fb";
+    b.onclick = () => { const last = x.mesFeedbacks.filter(f => !f.remplace_par).at(-1); const F = feedbackForm(x.grille, last?.data || {}, false);
+      plDialog("Mon feedback · " + x.etapeLabel, F.nodes, [["Annuler","ghost"], ["Enregistrer","", async () => { await intApi("/api/int/feedback", { key:x.key, etape:x.etape, ...F.value() }); renderIntervieweur(); }]]); };
+    k.append(b); box.append(k);
+  });
+}
 /* ---- guide of the human interview (the « préparer l'entretien manager » assistant, without AI): weak or unproven
    criteria first, the claims of the CV to check, 8 open questions, points of attention; printable, nothing stored */
 const GUIDE_Q = {
@@ -3958,7 +4256,10 @@ function answersCard(c){
    the candidate follows them in « Mon espace candidat ». Stages are set per campaign (one per line in the editor).
    Stored in the candidate's dossier ("etape"), which the candidate can read but never change (server rule). */
 const ETAPES_DEF = ["Dossier en cours d’étude", "Entretien manager", "Entretien partner", "Entretien RH", "Proposition d’embauche", "Embauché"];
-const etapesOf = (camp) => Array.isArray(camp?.etapesRecrutement) && camp.etapesRecrutement.filter(Boolean).length ? camp.etapesRecrutement.filter(Boolean) : ETAPES_DEF;
+// pipeline v2 (PIPELINE_V2_ENABLED): the stages the candidate sees after the online journey, in the new order
+const PIPE_CAND = ["Évaluation","Entretien RH","Entretien manager","Entretien partner","Proposition d’embauche","Embauché"];
+const etapesOf = (camp) => PIPE.on ? (Array.isArray(camp?.pipelineEtapes) && camp.pipelineEtapes.length >= 3 ? camp.pipelineEtapes.filter(s => s.id !== "nouveau").map(s => s.label) : PIPE_CAND)
+  : Array.isArray(camp?.etapesRecrutement) && camp.etapesRecrutement.filter(Boolean).length ? camp.etapesRecrutement.filter(Boolean) : ETAPES_DEF;
 const NON_RETENU = -1;
 async function setEtape(c, camp, index){
   const L = etapesOf(camp), label = index === NON_RETENU ? "Non retenu" : L[index], at = nowIso();
@@ -4095,7 +4396,9 @@ function rdvCard(c, camp){
 }
 
 /* ---- printable report (PDF through the browser's print dialog) */
-function printReport(c){
+async function printReport(c){
+  // pipeline v2: the feedback of the human interviews (current versions) goes into the report
+  let P = null; if (PIPE.on && c.key) { try { P = await adminApi("/api/admin/pipeline/dossier?key=" + encodeURIComponent(c.key)); } catch {} }
   const camp = campOf(c), g = globalOf(c, camp), s = comps(c), reco = recoOf(c, camp), E = c.eval, w = W(camp);
   const R = $("print-report"); R.innerHTML = "";
   const sec = (title) => { const d = el("div","avoid"); d.append(el("h2",null,title)); R.append(d); return d; };
@@ -4138,6 +4441,15 @@ function printReport(c){
   const ii = sec("Intégrité et identité");
   ii.append(sig.length ? list(sig) : el("p",null,"Aucun signal relevé."), el("p",null,"Vérification d’identité : " + (idStatusFr(c) || "non prévue") + "."));
   if (c.rdv && c.rdv.statut !== "annule") sec("Entretien manager").append(el("p",null, c.rdv.statut === "confirme" ? "Confirmé : " + fmtSlot(c.rdv.choisi) + " · " + c.rdv.mode + (c.rdv.lieu ? " · " + c.rdv.lieu : "") : "Créneaux proposés, en attente du choix du candidat."));
+  if (P) {
+    const pe = sec("Entretiens et étapes du recrutement");
+    pe.append(el("p",null,"Étape actuelle : " + plLabel(camp, P.etape)));
+    P.etapes.filter(s => s.entretien).forEach(s => { const fs = P.feedback.filter(f => f.etape === s.id && !f.remplace_par && !f.brouillon); if (!fs.length) return;
+      const st = el("p",null,s.label); st.style.fontWeight = "700"; pe.append(st);
+      const t = el("table"), hr = el("tr"); ["Intervieweur","Notes","Avis"].forEach(h => hr.append(el("th",null,h))); t.append(hr);
+      fs.forEach(f => { const tr = el("tr"); tr.append(el("td",null,f.intervieweur + " · " + fmtDate(f.data.date)), el("td",null,(P.grilles[s.id] || []).map(g => g.label + " " + (f.data.notes?.[g.id] ?? "—") + "/5").join(" ; ")), el("td",null,(DEC_FR[f.data.decision] || "") + (f.data.motif ? " · " + f.data.motif : "") + (f.data.forts ? " · Forts : " + f.data.forts : "") + (f.data.vigilance ? " · Vigilance : " + f.data.vigilance : ""))); t.append(tr); });
+      pe.append(t); });
+  }
   const dd = sec("Décision du recruteur"); dd.append(el("p",null,c.decision?.statut || "En attente")); if (c.decision?.commentaire) dd.append(el("p",null,c.decision.commentaire));
   R.append(el("p","muted","Recommandation indicative produite par IA ; la décision appartient à l’équipe Matine Consulting. Rapport généré le " + new Date().toLocaleString("fr-FR") + "."));
   printNow();
