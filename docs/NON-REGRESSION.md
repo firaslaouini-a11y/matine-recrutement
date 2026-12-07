@@ -89,3 +89,8 @@ Tout ce qui est décrit dans `ETAT-ET-PROMPTS.txt` (partie 1) doit fonctionner �
 - Sauvegarde des données : faite par `deploy\push-alwaysdata.ps1` juste avant le déploiement (dossier `backups/` du serveur).
 - Déployé avec `PIPELINE_V2_ENABLED=false` et `ODOO_ENABLED=false` : comportement identique à la v3 jusqu'à l'activation.
 - Retour arrière : niveau 1 (interrupteurs), niveau 2 (`git switch -c retour-v3 v3-avant-pipeline`, testé par `tests/retour-arriere.js`), niveau 3 (restauration, sur demande explicite seulement).
+
+## Mise en production 5.1 (7 décembre 2026)
+- Serveur organisé par acteur (`routes/`) et corrections des revues de code et de sécurité. Étiquette `v5.1-odoo`, archive `C:\Users\Firas AOUINI\Downloads\matine-v5.1-odoo.bundle`.
+- 775 vérifications au vert avant l'envoi ; sauvegarde des données faite par le script de déploiement.
+- Retour arrière : redéployer l'étiquette `v5-odoo` (même schéma de base, aucune migration nouvelle).
