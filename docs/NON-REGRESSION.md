@@ -94,3 +94,18 @@ Tout ce qui est décrit dans `ETAT-ET-PROMPTS.txt` (partie 1) doit fonctionner �
 - Serveur organisé par acteur (`routes/`) et corrections des revues de code et de sécurité. Étiquette `v5.1-odoo`, archive `C:\Users\Firas AOUINI\Downloads\matine-v5.1-odoo.bundle`.
 - 775 vérifications au vert avant l'envoi ; sauvegarde des données faite par le script de déploiement.
 - Retour arrière : redéployer l'étiquette `v5-odoo` (même schéma de base, aucune migration nouvelle).
+
+## Point de retour avant la synchronisation Odoo en production (7 décembre 2026, 13 h 40)
+
+| Point | Valeur |
+|---|---|
+| Commit | `fa163e66aba11db26511e67d9423cc17d87ba3a5` (7 décembre 2026, 11 h 59, « Note de mise en production 5.1 »). C'est le commit de l'étiquette `v5.1-odoo`, celle qu'affiche `/health` (`4.0.0 · v5.1-odoo`). `git status` était propre. |
+| Étiquette | `v3b-avant-sync-odoo` (annotée), posée sur ce commit, car `v3-avant-pipeline` existait déjà |
+| Archive Git complète | `C:\Users\Firas AOUINI\Downloads\matine-v3b-avant-sync-odoo.bundle`, vérifiée par `git bundle verify` : historique complet, 16 références. Empreinte SHA-256 : `9825B252…C062C74C`. **À copier sur SharePoint ou OneDrive.** |
+| Sauvegarde des données de production | sur le serveur : `backups/avant-sync-odoo-2026-12-07-1340.sqlite.gz` (56 documents). Rien n'est copié sur le PC. |
+| Sauvegarde des données locales (PC, données de test) | `backups\data-avant-sync-odoo-2026-12-07-1339\` (6,5 Mo) |
+
+**Retour arrière de la synchronisation :**
+1. Mettre `ODOO_SYNC_ENABLED=false` dans le `.env` du serveur (ou `ODOO_ENABLED=false`, l'ancien nom, toujours reconnu), puis redémarrer. La synchronisation s'arrête. Les dossiers déjà reçus restent.
+2. Si besoin, redéployer l'étiquette : `git switch -c retour-sync v3b-avant-sync-odoo`, puis `.\deploy\push-alwaysdata.ps1`.
+3. Restaurer les données : **uniquement sur demande explicite de l'administrateur** (voir plus haut, niveau 3).
