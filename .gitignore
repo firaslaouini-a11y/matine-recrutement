@@ -6,6 +6,7 @@ vendor/face/
 .env
 .env.*
 !.env.example
+!.env.odoo-test.example
 
 # candidate data, databases, backups (never in the repository)
 data/

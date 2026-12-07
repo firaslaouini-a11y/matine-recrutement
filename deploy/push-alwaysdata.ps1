@@ -37,7 +37,7 @@ node "$App\scripts\vendor-face.cjs"
 if ($LASTEXITCODE -ne 0) { throw "vendor/face impossible à préparer (lancez npm ci sur ce PC)" }
 $stage = Join-Path ([IO.Path]::GetTempPath()) ("recrutement-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory $stage | Out-Null
-Get-ChildItem $App -Force | Where-Object { $_.Name -notin @("node_modules", "data", ".env", ".env.production", ".git", ".github", "tests", "backups", "docs", "clips", ".claude", "evaluations", "mcp", ".mcp.json") -and $_.Name -notlike "*(original)*" -and $_.Name -notlike "*.txt" -and $_.Name -notlike "*.cmd" } |
+Get-ChildItem $App -Force | Where-Object { $_.Name -notin @("node_modules", "data", ".env", ".env.production", ".git", ".github", "tests", "backups", "docs", "clips", ".claude", "evaluations", "mcp", ".mcp.json") -and $_.Name -notlike "*(original)*" -and $_.Name -notlike ".env.*" -and $_.Name -notlike "*.txt" -and $_.Name -notlike "*.cmd" } |
   ForEach-Object { Copy-Item $_.FullName -Destination $stage -Recurse }
 # avatar clips (lot D): the compressed library only (never clips/raw), within its budget
 if (Test-Path "$App\clips\manifest.json") {
