@@ -107,8 +107,9 @@ h3{font-weight:600;font-size:18px}
 .alert{padding:13px 16px;border-radius:12px;background:var(--soft);color:var(--ink);font-size:15px;margin-bottom:16px}
 .alert.warn{background:#FBE3EA;color:#8E1440}
 .alert.err{background:#970048;color:#fff;font-weight:600}
-.av{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap}
-.av.eligible{background:#640032;color:#fff}.av.a_verifier{background:#FFC000;color:#2E2200}.av.non_eligible{background:var(--sunk);color:var(--ink)}
+/* opinion on the CV: a small pill (« .av » is taken by Lina's avatar frame) */
+.avis-chip{display:inline-block;width:auto;font-size:12px;font-weight:700;line-height:1.4;padding:2px 9px;border-radius:999px;white-space:nowrap;vertical-align:middle}
+.avis-chip.eligible{background:#640032;color:#fff}.avis-chip.a_verifier{background:#FFC000;color:#2E2200}.avis-chip.non_eligible{background:var(--sunk);color:var(--ink)}
 .av-ex{font-size:12px;color:var(--muted);font-style:italic;max-width:420px}
 /* recruiter notice: information first, not an alarm (a real problem still stands out by its edge) */
 #adm-warn{background:var(--surface);color:var(--muted);border:1px solid var(--line);border-left:4px solid var(--m-primary);font-size:14px;border-radius:var(--r-sm)}
@@ -4692,7 +4693,7 @@ SYS_SECTIONS.push(async (box) => {
 const AV_FR = { eligible:"Éligible", a_verifier:"À vérifier", non_eligible:"Non éligible" };
 let AVF = "a_valider";
 const avFilt = (k) => (a) => k === "tous" ? true : k === "valides" ? !!a.valide : k === "a_valider" ? !a.valide : !a.valide && a.propose?.statut === k;
-function avChip(statut, suffix = ""){ const s = el("span","av " + statut, (AV_FR[statut] || "—") + suffix); return s; }
+function avChip(statut, suffix = ""){ const s = el("span","avis-chip " + statut, (AV_FR[statut] || "—") + suffix); return s; }
 function avCount(items){ ADM.avis = new Map(items.map(a => [a.key, a])); const n = items.filter(a => !a.valide).length; const x = $("av-count"); if (x) x.textContent = n || ""; }
 // « ✉ » on the candidate's row: opens the recruiter's own mail software with the e-mail that fits the opinion
 // (invitation when eligible, refusal when not). The platform sends nothing itself; the recruiter reads and sends.
