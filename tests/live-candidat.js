@@ -129,7 +129,7 @@ async function cleanup() {
     /* ================= RECRUITER ================= */
     A = await (await browser.createBrowserContext()).newPage(); watch(A, "recruteur"); await A.setViewport({ width: 1366, height: 900 });
     await A.evaluateOnNewDocument(() => { window.__MC_TEST = true; });
-    await A.goto(BASE + "/#admin", { waitUntil: "networkidle2", timeout: 90000 });
+    await A.goto(BASE + "/recruteur#admin", { waitUntil: "networkidle2", timeout: 90000 });
     await A.waitForSelector("#adm-user", { visible: true }); await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
     ok("9. Connexion recruteur", await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden"), 20000));
     ok("9. Jauge « entretiens oraux aujourd’hui »", await waitFor(A, () => /Entretiens oraux aujourd’hui/.test(document.getElementById("ov-oral").textContent), 20000));

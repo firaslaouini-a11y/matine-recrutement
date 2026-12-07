@@ -18,7 +18,7 @@ const ENV = { ...process.env, DATA_DIR: DATA, ADMIN_PASSWORD: PW, ADMIN_USER: "r
   const errors = [];
   const waitFor = async (page, fn, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn, arg).catch(() => false)) return true; await sleep(100); } return false; };
   const adminPage = async (vp = { width: 1366, height: 860 }) => { const A = await browser.newPage(); await A.setViewport(vp); A.on("pageerror", e => errors.push(e.message)); A.on("dialog", d => d.accept());
-    await A.evaluateOnNewDocument(() => { window.__MC_TEST = true; }); await A.goto(BASE + "#admin");
+    await A.evaluateOnNewDocument(() => { window.__MC_TEST = true; }); await A.goto(BASE + "recruteur#admin");
     await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden") || !document.getElementById("adm").classList.contains("hidden"));
     if (await A.evaluate(() => document.getElementById("adm").classList.contains("hidden"))) { await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button"); }
     await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden")); return A; };
@@ -65,7 +65,7 @@ const ENV = { ...process.env, DATA_DIR: DATA, ADMIN_PASSWORD: PW, ADMIN_USER: "r
     const iv = await A.evaluate(async () => { const r = await fetch("/api/admin/interviewers", { method: "POST", headers: { "content-type": "application/json", "x-mc": "1" }, body: JSON.stringify({ login: "manager@matine.test", nom: "Manager Un", role: "manager" }) }); return r.json(); });
     await A.evaluate(async (u) => { const c = __mc.ADM.cands.find(x => x.uid === u); await fetch("/api/admin/pipeline/assign", { method: "POST", headers: { "content-type": "application/json", "x-mc": "1" }, body: JSON.stringify({ key: c.key, etape: "entretien_rh", interviewer: (await (await fetch("/api/admin/interviewers")).json()).intervieweurs[0].id }) }); }, U1);
     const ctx = await browser.createBrowserContext(), I = await ctx.newPage(); I.on("pageerror", e => errors.push(e.message));
-    await I.goto(BASE + "#intervieweur"); await I.waitForSelector("#int-user", { timeout: 8000 });
+    await I.goto(BASE + "recruteur#intervieweur"); await I.waitForSelector("#int-user", { timeout: 8000 });
     await I.type("#int-user", "manager@matine.test"); await I.type("#int-pw", iv.motDePasseProvisoire); await I.click("#int-go");
     ok("espace intervieweur : uniquement le dossier assigné, avec CV et réponses", await waitFor(I, () => document.querySelectorAll("#int-box .card[data-key]").length === 1 && /Alice/.test(document.getElementById("int-box").textContent) && !/Bruno/.test(document.getElementById("int-box").textContent)));
     await I.click("#int-box .int-fb"); await waitFor(I, () => document.querySelectorAll("dialog.pl-dlg select").length >= 4);

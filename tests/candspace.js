@@ -16,7 +16,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   try {
     const ctx = await browser.createBrowserContext(); // ONE browser profile, like the recruiter's own Chrome
     const A = await ctx.newPage(); A.on("pageerror", e => errors.push(e.message)); A.on("dialog", d => d.accept());
-    await A.goto(BASE + "/#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
+    await A.goto(BASE + "/recruteur#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
     await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
     await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden"));
     const href = await A.$eval("#adm-candtest", a => a.href);

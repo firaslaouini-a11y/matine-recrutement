@@ -21,7 +21,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     ok("server says AI not configured", /IA NON CONFIGURÉE/.test(log), log);
     ok("/api/ai-status → configured:false", (await (await fetch(BASE + "api/ai-status")).json()).configured === false);
     const A = await newPage(await browser.createBrowserContext());
-    await A.goto(BASE + "#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
+    await A.goto(BASE + "recruteur#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
     await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
     await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden"));
     const campId = await A.evaluate(async () => { const db = await claude.use("db"); const r = await db.collection("campagnes").add({ titre: "Stage Conseil 2027", specialites: ["strategie","finance","data","digital","marketing"], active: true, visibilite: "publique", createdAt: new Date().toISOString() }); return r.id; });

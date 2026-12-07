@@ -88,7 +88,7 @@ async function cleanup() {
 
     // ---------------- recruiter
     A = await (await browser.createBrowserContext()).newPage(); watch(A, "recruteur");
-    await A.goto(BASE + "/#admin", { waitUntil: "networkidle2" });
+    await A.goto(BASE + "/recruteur#admin", { waitUntil: "networkidle2" });
     await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
     ok("connexion recruteur", await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden")));
     await A.click('.side a[data-tab="cands"]');

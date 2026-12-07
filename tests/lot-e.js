@@ -43,7 +43,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
     /* ---------- recruiter */
     const A = await newPage(await browser.createBrowserContext());
-    await A.goto(BASE + "#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
+    await A.goto(BASE + "recruteur#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
     await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
     await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden"));
     const campId = await A.evaluate(async () => (await (await claude.use("db")).collection("campagnes").add({ titre: "Stage données", specialites: ["strategie"], active: true, visibilite: "publique", modeEntretien: "ecrit", createdAt: new Date().toISOString() })).id);

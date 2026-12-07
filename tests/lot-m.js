@@ -96,7 +96,7 @@ const CV = "Yasmine Ben Salah\nMaster finance d’entreprise, IHEC Carthage (202
   const waitFor = async (page, fn, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn, arg).catch(() => false)) return true; await sleep(100); } return false; };
   try {
     const A = await browser.newPage(); A.on("pageerror", e => errors.push(e.message)); await A.evaluateOnNewDocument(() => { window.__MC_TEST = true; });
-    await A.goto(BASE + "#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
+    await A.goto(BASE + "recruteur#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
     await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
     await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden"));
     ok("bandeau : en mots simples, rien de technique", await waitFor(A, () => { const t = document.getElementById("adm-warn").textContent; return /« Évaluer »/.test(t) && !/Claude Code|MCP|SSH|docs\/|API|config\//.test(t); }), await A.$eval("#adm-warn", e => e.textContent));
@@ -130,7 +130,7 @@ const CV = "Yasmine Ben Salah\nMaster finance d’entreprise, IHEC Carthage (202
     /* the HR view (as a recruiter sees it by default): nothing technical, assistants as buttons, sheets complete */
     const H = await browser.newPage(); H.on("pageerror", e => errors.push(e.message));
     await H.evaluateOnNewDocument(() => { window.__MC_TEST = true; window.__MC_HRVIEW = true; window.__MC_AUTOEVAL = true; });
-    await H.goto(BASE + "#admin"); await waitFor(H, () => !document.getElementById("adm").classList.contains("hidden"), 8000);
+    await H.goto(BASE + "recruteur#admin"); await waitFor(H, () => !document.getElementById("adm").classList.contains("hidden"), 8000);
     // the U3 dossier appears in the index only now, as a candidate finishing while the recruiter space is open
     { const d3 = new DatabaseSync(path.join(DATA, "recrutement.sqlite")); d3.exec("PRAGMA busy_timeout = 5000"); d3.prepare("INSERT OR REPLACE INTO docs(path, parent, data, updated) VALUES(?, 'dossiers', ?, ?)").run(`dossiers/${U3}`, JSON.stringify({ etats: { campM: "termine" }, maj: new Date().toISOString() }), Date.now()); d3.close(); }
     ok("dossier terminé : pré-évaluation automatique à l’ouverture de l’espace recruteur (fiche complète)", await waitFor(H, async (k) => { const s = await (await claude.use("db")).doc("evaluations/" + k).get(); return s.exists && s.data().eval?.origine === "Pré-évaluation automatique" && (s.data().cv?.diplomes || []).length > 0; }, 12000, U3 + "__campM"));

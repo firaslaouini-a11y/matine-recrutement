@@ -54,7 +54,7 @@ const login = async () => { const r = await fetch(BASE + "/api/login", { method:
   t = await espace(U[2]); ok("v3 : candidat non retenu voit le message de non-retenue", /pas été retenue/.test(t), t.slice(0, 300));
   t = await espace(U[3]); ok("v3 : candidat jamais déplacé voit la première étape", /Étape en cours : Dossier en cours d’étude/.test(t), t.slice(0, 300));
   const A = await browser.newPage(); A.on("pageerror", e => errors.push(e.message)); await A.evaluateOnNewDocument(() => { window.__MC_TEST = true; });
-  await A.goto(BASE + "/#admin"); await A.waitForSelector("#adm-user", { visible: true, timeout: 10000 }); await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
+  await A.goto(BASE + "/recruteur#admin"); await A.waitForSelector("#adm-user", { visible: true, timeout: 10000 }); await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
   const t0 = Date.now(); let n = 0; while (Date.now() - t0 < 10000) { n = await A.evaluate(() => (window.__mc?.ADM?.cands || []).filter(c => c.campagneId === "campR").length).catch(() => 0); if (n === 4) break; await sleep(150); }
   ok("v3 : espace recruteur, les 4 candidatures sont là", n === 4, n);
   ok("v3 : aucune erreur JavaScript", errors.length === 0, errors.join(" | "));

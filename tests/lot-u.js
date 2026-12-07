@@ -77,9 +77,9 @@ function pdfWith(lines) {
     fs.rmSync(DATA, { recursive: true, force: true }); fs.mkdirSync(DATA);
     const ENV = { ...process.env, DATA_DIR: DATA, ADMIN_PASSWORD: PW, ADMIN_USER: "recruteur", ANTHROPIC_API_KEY: "", COOKIE_SECURE: "false", PORT: String(PORT), PIPELINE_V2_ENABLED: "true", INTERVIEWERS_ENABLED: "false",
       ODOO_ENABLED: "", ODOO_DEPUIS: "", ODOO_URL: `http://localhost:${srv.address().port}`, ODOO_DB: "matine", ODOO_USER: "tech", ODOO_PASSWORD: "x", ODOO_SYNC_SINCE: "2026-12-01", ODOO_SYNC_MINUTES: "60", ODOO_SYNC_ENABLED: "false" };
-    s = spawn(process.execPath, [path.join(APP, "server.js")], { cwd: APP, env: ENV }); await sleep(1500); s.kill(); await sleep(500);
+    s = spawn(process.execPath, [path.join(APP, "server.js")], { cwd: APP, env: ENV }); for (let i = 0; i < 60; i++) { await sleep(250); if (await fetch(BASE + "/health").then(r => r.ok).catch(() => false)) break; } s.kill(); await sleep(500);
     { const w = new DatabaseSync(path.join(DATA, "recrutement.sqlite")); w.prepare("INSERT OR REPLACE INTO docs(path, parent, data, updated) VALUES(?, 'campagnes', ?, ?)").run("campagnes/campU", JSON.stringify({ titre: "Analyste A1 (test)", typeContrat: "cdi", active: true }), Date.now()); w.close(); }
-    s = spawn(process.execPath, [path.join(APP, "server.js")], { cwd: APP, env: ENV }); await sleep(1500);
+    s = spawn(process.execPath, [path.join(APP, "server.js")], { cwd: APP, env: ENV }); for (let i = 0; i < 60; i++) { await sleep(250); if (await fetch(BASE + "/health").then(r => r.ok).catch(() => false)) break; }
     const login = async () => { const x = await fetch(BASE + "/api/login", { method: "POST", headers: { "content-type": "application/json", "x-mc": "1" }, body: JSON.stringify({ user: "recruteur", password: PW }) }); return { cookie: x.headers.get("set-cookie").split(";")[0], "content-type": "application/json", "x-mc": "1" }; };
     const H = await login();
     const api = async (p, m = "GET", b, h = H) => { const x = await fetch(BASE + p, { method: m, headers: h, body: b ? JSON.stringify(b) : undefined }); return { status: x.status, j: await x.json().catch(() => null) }; };
@@ -129,7 +129,7 @@ function pdfWith(lines) {
     const pg = await browser.newPage(); pg.on("pageerror", e => errors.push(e.message)); await pg.setViewport({ width: 1366, height: 900 });
     await pg.evaluateOnNewDocument(() => { window.__MC_TEST = true; });
     await pg.setCookie({ name: H.cookie.split("=")[0], value: H.cookie.split("=")[1], url: BASE + "/" });
-    await pg.goto(BASE + "/#admin"); await waitFor(pg, () => !document.getElementById("adm").classList.contains("hidden"));
+    await pg.goto(BASE + "/recruteur#admin"); await waitFor(pg, () => !document.getElementById("adm").classList.contains("hidden"));
     ok("archivage : gestion des intervieweurs masquée dans la page", await waitFor(pg, () => !document.body.classList.contains("int-on") && getComputedStyle(document.getElementById("iv-admin")).display === "none"));
     await pg.click('.side a[data-tab="avis"]');
     ok("onglet Avis CV : 1 dossier à valider (à vérifier), raison affichée", await waitFor(pg, () => document.querySelectorAll("#av-table tr[data-key]").length === 1 && /illisible/.test(document.getElementById("av-table").textContent) && document.getElementById("av-count").textContent === "1"), await pg.evaluate(() => document.getElementById("avis-box").textContent.slice(0, 300)));

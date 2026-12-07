@@ -127,7 +127,7 @@ function pdfWith(lines) {
     const pg = await browser.newPage(); pg.on("pageerror", e => errors.push(e.message)); await pg.setViewport({ width: 1366, height: 900 });
     await pg.evaluateOnNewDocument(() => { window.__MC_TEST = true; });
     await pg.setCookie({ name: H.cookie.split("=")[0], value: H.cookie.split("=")[1], url: BASE + "/" });
-    await pg.goto(BASE + "/#admin"); await waitFor(pg, () => !document.getElementById("adm").classList.contains("hidden"));
+    await pg.goto(BASE + "/recruteur#admin"); await waitFor(pg, () => !document.getElementById("adm").classList.contains("hidden"));
     ok("onglet Odoo visible", await waitFor(pg, () => getComputedStyle(document.querySelector('.side a[data-tab="odoo"]')).display !== "none"));
     await pg.click('.side a[data-tab="odoo"]');
     ok("onglet Odoo : état, compteurs, postes reliés, journal", await waitFor(pg, () => { const t = document.getElementById("odoo-box").textContent; return /Dernière lecture réussie/.test(t) && /Consultant junior/.test(t) && /Stage PFE data/.test(t) && document.querySelectorAll("#odoo-box tr[data-job] select").length === 2; }), await pg.evaluate(() => document.getElementById("odoo-box").textContent.slice(0, 400)));

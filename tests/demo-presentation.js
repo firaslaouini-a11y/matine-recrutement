@@ -112,10 +112,10 @@ function pdfWith(lines) {
 
   const line = "─".repeat(78);
   console.log(`\n${line}\n  DÉMONSTRATION LOCALE — personnes et CV FICTIFS\n${line}`);
-  console.log(`  Espace recruteur   : ${BASE}/#admin`);
+  console.log(`  Espace recruteur   : ${BASE}/recruteur#admin`);
   console.log(`      identifiant    : ${USER}`);
   console.log(`      mot de passe   : ${PW}`);
-  console.log(`  Espace intervieweur: ${BASE}/#intervieweur   (fenêtre de navigation privée)`);
+  console.log(`  Espace intervieweur: ${BASE}/recruteur#intervieweur   (fenêtre de navigation privée)`);
   ivs.forEach(i => console.log(`      ${i.role.padEnd(8)} ${i.login.padEnd(24)} mot de passe : ${i.pw}`));
   console.log(`\n  Candidats (identifiant opaque, utilisé par Claude Code et les outils MCP) :`);
   const stage = { 0: "Entretien partner (assigné au Partner Démo)", 1: "Entretien manager (assigné au Manager Démo, feedback attendu)", 2: "Entretien RH (assigné à RH Démo)", 3: "Proposition d'embauche",
@@ -128,7 +128,7 @@ function pdfWith(lines) {
   console.log(`   1. Pipeline : les colonnes, glisser Ines (Entretien RH → manager) : la décision « Passe » est demandée`);
   console.log(`   2. Fiche d'Amine : feedbacks RH et manager côte à côte, chronologie, rapport PDF`);
   console.log(`   3. E-mails à envoyer : relire, « Copier le texte », « Marquer comme envoyé » (l'ATS n'envoie rien)`);
-  console.log(`   4. Navigation privée → #intervieweur avec manager@exemple.test : seul le dossier de Nadia, saisir le feedback`);
+  console.log(`   4. Navigation privée → /recruteur#intervieweur avec manager@exemple.test : seul le dossier de Nadia, saisir le feedback`);
   console.log(`   5. Onglet Odoo : relier « Stage PFE Data » à « Stage PFE Data 2027 », Synchroniser : Salma arrive avec son CV`);
   console.log(`   6. Fiche de Yasmine (Odoo) : « Ouvrir le CV (PDF) », étapes dans Odoo`);
   console.log(`${line}\n  Laissez cette fenêtre ouverte pendant la présentation (Ctrl+C pour arrêter).\n`);

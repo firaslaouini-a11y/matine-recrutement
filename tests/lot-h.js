@@ -66,7 +66,7 @@ const run = (script, args, input) => spawnSync(process.execPath, [path.join(APP_
     ok("import: unknown id refused (exit 2)", r.status === 2, r.stderr);
     /* ---------- import while the server serves requests, and live display */
     const A = await browser.newPage(); A.on("pageerror", e => errors.push(e.message)); await A.evaluateOnNewDocument(() => { window.__MC_TEST = true; });
-    await A.goto(BASE + "#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
+    await A.goto(BASE + "recruteur#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
     await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
     await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden"));
     ok("banner: plain words for HR (« Évaluer »), nothing technical", await waitFor(A, () => { const t = document.getElementById("adm-warn").textContent; return /relances préparées/.test(t) && /« Évaluer »/.test(t) && !/ANTHROPIC|Claude Code|MCP|SSH|docs\//.test(t); }));

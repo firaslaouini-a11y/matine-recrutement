@@ -27,7 +27,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const visible = (page, sel) => page.$eval(sel, e => !e.classList.contains("hidden") && e.offsetParent !== null).catch(() => false);
   try {
     const A = await newPage(await browser.createBrowserContext());
-    await A.goto(BASE + "#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
+    await A.goto(BASE + "recruteur#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
     await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
     await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden"));
     const v1camp = await A.evaluate(async () => (await (await claude.use("db")).doc("campagnes/v1pfe").get()).data());
@@ -71,7 +71,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     /* ---------- candidate side: two entries, job page */
     const C = await newPage(await browser.createBrowserContext());
     await C.goto(BASE + "?candidat#accueil"); await sleep(400);
-    ok("home: PFE Book and job offers entries", await C.evaluate(() => !!document.querySelector('.cta a[href="#postuler"]') && !!document.querySelector('.cta a[href="#offres"]')));
+    ok("home: PFE internships and job offers entries", await C.evaluate(() => !!document.querySelector('.cta a[href="#stages-pfe"]') && !!document.querySelector('.cta a[href="#offres"]')));
     await C.goto(BASE + "#offres");
     ok("job offers list the CDI with its sheet", await waitFor(C, () => /Consultant\(e\) senior stratégie/.test(document.getElementById("jobs").textContent) && /Tunis \(hybride\)/.test(document.getElementById("jobs").textContent) && /Animer des ateliers clients/.test(document.getElementById("jobs").textContent), 6000));
     ok("the internship is not listed among jobs", !(await C.$eval("#jobs", e => /Stage PFE 2027/.test(e.textContent))));

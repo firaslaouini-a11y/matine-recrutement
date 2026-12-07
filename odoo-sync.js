@@ -148,7 +148,7 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
     }
     let campId = postes()[jobKey(job.id)] || null;
     if (campId && !docData("campagnes/" + campId)) campId = null; // the linked campaign was deleted
-    if (!campId && cfg.autoCampagne) campId = autoCampagne(job);
+    if (!campId && cfg.autoCampagne) campId = await autoCampagne(job);
     if (!campId) {
       putLink({ odoo_id: rec.id, key: null, statut: "attente_poste", job_id: job.id, job_nom: job.nom || "(sans poste)", cv_att: null, odoo_etape: etape, odoo_write: rec.write_date, created_at: l?.created_at || t, updated_at: t });
       if (l?.statut !== "attente_poste") { event("candidature", rec.id, "attente_poste", `poste Odoo ${job.id ?? "aucun"} non relié à une campagne`); stats.attentePoste++; }
@@ -213,7 +213,7 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
       }
       // 2. applicants waiting for their job to be linked, now linked (and failed imports, after an hour)
       if (cfg.autoCampagne) for (const j of db.prepare("SELECT DISTINCT job_id, job_nom FROM odoo_links WHERE statut = 'attente_poste'").all())
-        if (!postes()[jobKey(j.job_id)] || !docData("campagnes/" + postes()[jobKey(j.job_id)])) autoCampagne({ id: j.job_id, nom: j.job_nom === "(sans poste)" ? "" : j.job_nom });
+        if (!postes()[jobKey(j.job_id)] || !docData("campagnes/" + postes()[jobKey(j.job_id)])) await autoCampagne({ id: j.job_id, nom: j.job_nom === "(sans poste)" ? "" : j.job_nom });
       const map = postes();
       const ready = db.prepare("SELECT odoo_id, job_id, statut, updated_at FROM odoo_links WHERE statut IN ('attente_poste', 'erreur_import')").all()
         .filter(l => map[jobKey(l.job_id)] && (l.statut === "attente_poste" || now() - l.updated_at > 3600e3)).map(l => l.odoo_id);
@@ -302,13 +302,16 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
   // candidates), so that every application arrives at once with its whole dossier; the recruiter can link the job to
   // another campaign at any time. Never a guess: one campaign per Odoo job, named after it.
   const jobKey = (id) => id == null ? "aucun" : String(id);
-  function autoCampagne(job) {
+  async function autoCampagne(job) {
     const cid = job.id == null ? "odoo-sans-poste" : "odoo-" + job.id, titre = "Odoo · " + (job.nom || "sans poste");
     if (!docData("campagnes/" + cid)) {
       const pfe = /stage|stagiaire|\bpfe\b|intern/i.test(job.nom || "");
+      // the job's public page on the Odoo website (mymatine.com/jobs/detail/…), where candidates apply: read only
+      let urlPostuler = "";
+      if (job.id != null) { try { const [j] = await call("hr.job", "read", [[job.id]], { fields: ["website_url", "website_published"] }); if (j?.website_published && /^\/[\w\/.-]+$/.test(String(j.website_url || ""))) urlPostuler = String(cfg.url).replace(/\/+$/, "") + j.website_url; } catch {} }
       putDoc("campagnes/" + cid, JSON.stringify({ titre: titre.slice(0, 120), typeContrat: pfe ? "stage_pfe" : "cdi", active: false, visibilite: "publique", specialites: ["strategie", "finance", "data", "marketing", "digital"],
         niveauTest: "auto", modeEntretien: "oral_obligatoire", poids: { cv: 20, formation: 15, questionnaire: 10, entretien: 35, logique: 20 }, seuils: { haut: 80, moyen: 60 }, dateDebut: "",
-        createdAt: new Date(now()).toISOString(), creePar: "Synchronisation Odoo", source: "odoo", odooJobId: job.id ?? null }));
+        createdAt: new Date(now()).toISOString(), creePar: "Synchronisation Odoo", source: "odoo", odooJobId: job.id ?? null, ...(urlPostuler ? { urlPostuler } : {}) }));
       journal("Odoo (recueil)", "odoo_campagne", cid, `campagne créée automatiquement (inactive) pour le poste Odoo « ${String(job.nom || "sans poste").slice(0, 80)} »`);
     }
     const m = postes(); m[jobKey(job.id)] = cid; S.set("postes", JSON.stringify(m)); event("correspondance", null, "ok", `poste Odoo ${job.id ?? "aucun"} → ${cid} (automatique)`);

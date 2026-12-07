@@ -29,7 +29,7 @@ const recv = http.createServer((req, res) => { let b = ""; req.on("data", c => b
   try {
     /* ---------- recruiter: login, campaign, webhook, API key */
     const A = await newPage(await browser.createBrowserContext());
-    await A.goto(BASE + "#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
+    await A.goto(BASE + "recruteur#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
     await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
     ok("login: username + password accepted", await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden")));
     const wrongUser = await fetch("http://localhost:3112/api/login", { method: "POST", headers: { "content-type": "application/json", "x-mc": "1" }, body: JSON.stringify({ user: "intrus", password: PW }) }).then(r => r.status);

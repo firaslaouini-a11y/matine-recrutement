@@ -62,7 +62,7 @@ rm /tmp/recrutement.tgz
 ```
 
 ## 6. Vérifier
-- `https://<domaine>` : page candidat ; `https://<domaine>/#admin` : espace recruteur (identifiant `recruteur`).
+- `https://<domaine>` : page candidat ; `https://<domaine>/recruteur` : espace recruteur (identifiant `recruteur`).
 - Faites un parcours complet avec un faux candidat (micro + caméra) depuis un téléphone en 4G.
 - Supprimez ensuite ce faux dossier depuis sa fiche.
 

@@ -42,6 +42,11 @@ export async function routeCandidat(ctx, req, res, url, p, who) {
       const b = await readJson(req, 4096), camp = String(b.camp || "");
       if (!who.id || !checkPath(`dossiers/${who.id}/c/${camp}`, true) || !q.get.get(`dossiers/${who.id}/c/${camp}`)) return fail(res, 400, "invalid_argument");
       if (limited("oral:" + who.id, 30, 3600000)) return fail(res, 429, "rate_limited");
+      // lot 4: a candidate received from Odoo starts the interview only once booked, and during the booked slot
+      if (p.endsWith("reserve") && ctx.PARCOURS) {
+        const d = JSON.parse(q.get.get(`dossiers/${who.id}/c/${camp}`).data);
+        if (d.source === "odoo") { const ok = ctx.PARCOURS.peutCommencer(who.id + "__" + camp); if (!ok.ok) return json(res, 409, { error: { code: ok.raison, message: ok.raison === "pas_de_rdv" ? "Réservez d’abord votre entretien." : ok.raison === "trop_tot" ? "Votre entretien n’a pas encore commencé." : "Le créneau réservé est passé : choisissez-en un autre." }, debut: ok.debut || null }); }
+      }
       return json(res, 200, p.endsWith("reserve") ? reserveOral(who.id, camp) : { released: releaseOral(who.id, camp) });
     }
     if (TEST_CLOCK && p === "/api/test/clock" && req.method === "POST") {

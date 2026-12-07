@@ -31,7 +31,7 @@ PARTIE 1 : CE QU'IL Y A DANS L'APPLICATION
   - suppression de ses données.
 - Coupure réseau : les réponses sont gardées sur l'appareil, reprise automatique.
 
-2. CÔTÉ RECRUTEUR (espace /#admin, tout fonctionne)
+2. CÔTÉ RECRUTEUR (adresse séparée /recruteur, tout fonctionne)
 - Vue d'ensemble : chiffres clés, entonnoir, répartition des scores, classement,
   entretiens oraux du jour (sur 20).
 - Candidats : tableau avec filtres (campagne, type, recommandation, évaluation) et

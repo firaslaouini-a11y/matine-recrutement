@@ -9,9 +9,20 @@ export async function routeAvis(ctx, req, res, url, p, who) {
   const bad = (message) => json(res, 400, { error: { code: "invalid_argument", message } });
   // every application with its opinion (proposed on the fly when missing), and the referentials in use
   if (p === "/api/admin/avis" && req.method === "GET") {
+    // with, for each, the personal link (lot 4) and the booking of the interview with Lina
+    const base = (ctx.publicBase ? ctx.publicBase(req) : "").replace(/\/+$/, "");
+    const enrich = (a) => { const l = ctx.PARCOURS?.lienDe(a.key), r = ctx.PARCOURS?.rdvOf(a.key);
+      return { ...a, lien: l && l.expires_at > Date.now() ? { url: base + "/l/" + l.token, expiresAt: l.expires_at, ouvertAt: l.ouvert_at } : l ? { expire: true } : null, rdv: r }; };
     const key = url.searchParams.get("key");
-    if (key) { if (!APP_KEY_RE.test(key)) return bad("dossier invalide"); const a = AVIS.row(key) || AVIS.proposer(key); if (!a) return fail(res, 404, "not_found"); return json(res, 200, { ...a, historique: AVIS.historique(key), statuts: STATUTS }); }
-    return json(res, 200, { statuts: STATUTS, referentiels: AVIS.referentiels(), items: AVIS.liste() });
+    if (key) { if (!APP_KEY_RE.test(key)) return bad("dossier invalide"); const a = AVIS.row(key) || AVIS.proposer(key); if (!a) return fail(res, 404, "not_found"); return json(res, 200, { ...enrich(a), historique: AVIS.historique(key), statuts: STATUTS }); }
+    return json(res, 200, { statuts: STATUTS, referentiels: AVIS.referentiels(), items: AVIS.liste().map(enrich) });
+  }
+  // a new personal link (the former one expired, or was given to the wrong person)
+  if (p === "/api/admin/lien" && req.method === "POST") {
+    const b = await readJson(req, 2048), key = String(b.key || ""); if (!APP_KEY_RE.test(key)) return bad("dossier invalide");
+    const l = ctx.PARCOURS.lienPour(key, { renouveler: !!b.renouveler }); if (!l) return fail(res, 404, "not_found");
+    const base = ctx.publicBase ? ctx.publicBase(req) : "";
+    return json(res, 200, { url: base.replace(/\/+$/, "") + "/l/" + l.token, expiresAt: l.expiresAt });
   }
   // propose again (after a CV text was added, or the referentials changed)
   if (p === "/api/admin/avis/recalculer" && req.method === "POST") {

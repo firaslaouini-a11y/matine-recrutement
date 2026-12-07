@@ -1,5 +1,52 @@
 # Journal des modifications
 
+## 4.5.0 (7 décembre 2026) : site public et parcours candidat repris de l'application proposée, espace recruteur séparé
+
+- **Site public refait à l'identique de l'application proposée** (matine-recrutement.pages.dev) :
+  - menu « Accueil · Stages PFE · Toutes les offres » ;
+  - accueil :
+    - « Une seule plateforme pour recruter *tous vos talents* » ;
+    - offres ouvertes vers mymatine.com ;
+    - « Rencontrez Lina » (Écouter, Pause, Recommencer, progression, sous-titres ; voix du navigateur) ;
+    - 3 étapes ;
+    - cartes « Voir l'offre sur mymatine.com ↗ » ;
+    - note sur 100 et trois issues.
+  - « Mon espace candidat » reste accessible en pied de page, pour les candidatures avec compte.
+- **Réservation de l'entretien, à l'identique :**
+  - Option 1 · Entretien libre : on choisit un jour (Aujourd'hui, Demain…), puis on passe l'entretien à n'importe quelle heure ce jour-là.
+  - Option 2 · Sur rendez-vous : calendrier des jours (Disponible / Complet ou fermé / Votre rendez-vous), créneaux, « Confirmer ce créneau ».
+- **« Suivi de votre candidature » sur le lien personnel :**
+  - les 4 étapes (candidature reçue, entretien, test, étude du dossier) ;
+  - le rendez-vous, avec « Commencer mon entretien », « Ajouter à mon agenda » et « Changer de créneau ».
+- **Écarté de l'application proposée**, conformément aux règles :
+  - l'enregistrement vidéo ;
+  - la voix de Lina produite par un serveur externe ;
+  - le score calculé par une IA pendant le parcours ;
+  - le formulaire de dépôt de CV (le CV arrive par mymatine.com et Odoo).
+- **Espace recruteur sur sa propre adresse : `/recruteur`**, non indexée par les moteurs de recherche, sans le menu du site candidat. Sur le site candidat, `/#admin` et `/#intervieweur` mènent à l'accueil.
+- Tests : `lot-v` (50), tous les tests ouvrent l'espace recruteur par `/recruteur`. Un délai fragile au démarrage de `lot-t`, `lot-u` et `lot-v` a été remplacé par une attente de la réponse du serveur.
+
+## 4.4.0 (7 décembre 2026) : parcours du candidat reçu d'Odoo (lien personnel, réservation de l'entretien avec Lina)
+
+Inspiré de l'application proposée (matine-recrutement.pages.dev).
+- **Postuler sur mymatine.com.** Les boutons « Postuler » des offres renvoient vers le site de Matine Consulting : le CV y est déposé, donc dans Odoo, puis la synchronisation l'importe.
+  - Une campagne créée depuis Odoo pointe vers la page de son offre (adresse `website_url` lue dans Odoo, en lecture seule).
+  - Les autres campagnes pointent vers `POSTULER_URL`.
+- **Lien personnel, sans compte.**
+  - Il est créé quand le recruteur valide l'avis « éligible », et valable 14 jours.
+  - Il est inclus dans l'e-mail d'invitation (bouton ✉), avec sa date de fin.
+  - `/l/<jeton>` ouvre le dossier du candidat dans son navigateur. Un « Nouveau lien » désactive l'ancien.
+- **Réservation de l'entretien**, comme dans l'application proposée. Après les consentements, le candidat choisit :
+  - « Passer mon entretien aujourd'hui » (dans la limite des 20 entretiens par jour) ;
+  - ou « Choisir une date et une heure » (jour, créneaux « Disponible » / « Complet ou fermé », puis « Confirmer ce créneau »).
+  
+  Il retrouve « Votre rendez-vous » sur son lien, avec « Ajouter à mon agenda » (fichier .ics, rappel 30 minutes avant) et « Changer de créneau ».
+  - Créneaux par défaut : jours ouvrés de 9 h à 17 h, heure de Tunis, une heure, 3 candidats par créneau, sur 14 jours, au moins 2 h à l'avance. Ils sont réglables par campagne (`creneauxLina`).
+- **Entretien ouvert seulement pendant le créneau**, et dès 10 minutes avant. Sans réservation, ou après le créneau, le serveur refuse et ramène le candidat à la réservation.
+- **Recruteur :** dans l'onglet Avis CV et sur la fiche, il voit où en est le candidat (lien ouvert ou non, entretien réservé à telle date ou pas encore). Il dispose de « Copier le lien » et de « Nouveau lien ».
+- Rien n'est envoyé par la plateforme, et rien n'est écrit dans Odoo. Le lien et la réservation sont effacés avec le dossier.
+- Migration 011 (tables `liens_candidat` et `rdv_lina`, additive). Tests : `lot-v` (39 vérifications).
+
 ## 4.3.2 (7 décembre 2026) : conditions d'éligibilité expliquées, bouton e-mail, PDF dans la liste
 
 - **Les 3 conditions d'éligibilité sont toujours examinées** et affichées, chacune avec ✓ (remplie), ? (à confirmer), ✗ (non remplie) ou … (CV illisible), ce qui a été trouvé et l'extrait du CV :

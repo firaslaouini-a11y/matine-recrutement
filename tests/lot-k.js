@@ -129,7 +129,7 @@ const PII = /Leila|Mansour|Omar|Gharbi|Sami|Trabelsi|Rania|Khalil|@example|98 11
     /* journal in the Système tab */
     const A = await browser.newPage(); await A.evaluateOnNewDocument(() => { window.__MC_TEST = true; });
     const waitFor = async (page, fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn).catch(() => false)) return true; await sleep(100); } return false; };
-    await A.goto(BASE + "#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
+    await A.goto(BASE + "recruteur#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
     await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
     await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden"));
     await A.click('.side a[data-tab="systeme"]');

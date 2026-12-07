@@ -194,6 +194,19 @@ export const MIGRATIONS = [
       `);
     },
   },
+  {
+    id: "011-parcours-lina",
+    // lot 4: the personal link of a candidate received from Odoo (no account) and the booking of the interview with Lina
+    // (« libre » today, or « rdv » in one of the campaign's slots). New tables only.
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS liens_candidat (token TEXT PRIMARY KEY, key TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, ouvert_at INTEGER);
+        CREATE INDEX IF NOT EXISTS liens_candidat_key ON liens_candidat(key);
+        CREATE TABLE IF NOT EXISTS rdv_lina (key TEXT PRIMARY KEY, mode TEXT NOT NULL, debut INTEGER NOT NULL, fin INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, annule_at INTEGER);
+        CREATE INDEX IF NOT EXISTS rdv_lina_debut ON rdv_lina(debut);
+      `);
+    },
+  },
 ];
 
 export function migrate(db, { log = () => {}, list = MIGRATIONS } = {}) {

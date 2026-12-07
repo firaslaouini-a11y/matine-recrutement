@@ -357,6 +357,7 @@ table.t tr:last-child td{border-bottom:0}
 body:not(.pipe-v2) .pipe-only{display:none !important}
 body:not(.odoo-on) .odoo-only{display:none !important}
 body:not(.int-on) .int-only{display:none !important}
+body.rec-page header.topbar nav{display:none}
 .kanban{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;overflow-x:auto;padding-bottom:8px;align-items:start}
 .kb-col{background:var(--sunk);border-radius:var(--r);padding:10px;min-height:160px;display:flex;flex-direction:column;gap:8px}
 .kb-col.over{outline:2px dashed var(--m-primary);outline-offset:-2px}
@@ -570,6 +571,67 @@ table.t.compact{min-width:0}
   .funnel .row{grid-template-columns:110px 1fr 32px}
   .btn.lg{width:100%}
 }
+/* public site and journey, as in the proposed application (matine-recrutement.pages.dev) */
+.hero h1 em{font-style:normal;color:var(--m-yellow)}
+.track{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px}
+.track li{display:grid;grid-template-columns:30px 1fr auto;gap:12px;align-items:center;padding:12px 14px;border-radius:12px;background:var(--sunk);font-size:15px}
+.track li i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:14px;font-weight:700;background:var(--line);color:var(--muted)}
+.track li.ok i{background:var(--m-primary);color:#fff}
+.track li.now i{background:var(--m-yellow);color:#2E2200}
+.track li span.small{color:var(--muted)}
+.meet{display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center}
+.meet .frame{box-shadow:0 24px 60px rgba(60,0,30,.22)}
+.subs{margin-top:18px;min-height:3.2em;padding:14px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-size:17px;line-height:1.45}
+.subs:empty::before{content:"Les sous-titres s’affichent ici.";color:var(--muted)}
+.subs[lang="en"]{font-style:italic}
+.player{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.player .prog{flex-basis:100%;height:5px;border-radius:9px;background:var(--sunk);overflow:hidden}
+.player .prog i{display:block;height:100%;width:0;background:var(--m-primary);transition:width .4s}
+#av-home{overflow:hidden}
+.ext-offers{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card.ext{display:block;text-decoration:none;color:inherit;transition:transform .15s}
+.card.ext:hover{transform:translateY(-2px)}
+.card.ext h3{margin:10px 0 6px}
+.card.ext b{display:inline-block;margin-top:10px;color:var(--m-primary)}
+.hero-offers{display:grid;gap:10px}
+.hero-offers a{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.1);color:#fff;text-decoration:none;font-weight:600}
+.hero-offers a:hover{background:rgba(255,255,255,.18)}
+.hero-offers a b{font-size:13px;padding:3px 10px;border-radius:999px;background:var(--m-yellow);color:#2E2200}
+.lina-intro{margin:14px 0 0;padding:16px 18px;border-left:3px solid var(--m-rose);background:var(--surface);border-radius:0 14px 14px 0;font-size:15px;line-height:1.6;white-space:pre-line}
+.tracker.t3{grid-template-columns:repeat(3,1fr)}
+.journey.j3{grid-template-columns:repeat(3,1fr)}
+.formules{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0 6px}
+.formule{text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:18px;padding:18px 18px 16px;cursor:pointer;font:inherit;color:var(--ink)}
+.formule .tg{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--m-mid)}
+.formule b{display:block;font-size:18px;margin:6px 0 4px;color:var(--head)}
+.formule p{margin:0;color:var(--muted);font-size:14.5px}
+.formule[aria-pressed="true"]{border-color:var(--m-primary);box-shadow:inset 0 0 0 1.5px var(--m-primary);background:var(--soft)}
+.fpanel{margin-top:16px;padding:18px;border-radius:16px;background:var(--sunk)}
+.tracker{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;counter-reset:st}
+.tracker li{position:relative;padding:14px 14px 12px;border-radius:14px;background:var(--sunk);border:1.5px solid transparent}
+.tracker li .ic{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;background:var(--line);color:var(--muted)}
+.tracker li b{display:block;margin-top:10px;font-size:14px;color:var(--ink);line-height:1.3}
+.tracker li span.st{display:inline-block;margin-top:6px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.tracker li.ok{background:var(--soft)}
+.tracker li.now{background:var(--surface);border-color:var(--m-yellow)}
+.cal-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin:14px 0}
+.cal-day{border:1.5px solid var(--line);background:var(--surface);border-radius:14px;padding:10px 8px;text-align:center;cursor:pointer;font:inherit;color:var(--ink)}
+.cal-day b{display:block;font-size:20px;line-height:1.1}
+.cal-day small{display:block;font-size:12px;color:var(--muted);margin-top:4px}
+.cal-day[aria-pressed="true"]{border-color:var(--m-primary);box-shadow:inset 0 0 0 1.5px var(--m-primary);background:var(--soft)}
+.cal-day:disabled{cursor:not-allowed;opacity:.55;background:var(--sunk)}
+.cal-day.full small{color:#9A3B00;font-weight:600}
+.cal-day.mine{border-color:var(--m-yellow);box-shadow:inset 0 0 0 1.5px var(--m-yellow)}
+.cal-slots{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}
+.cal-slots button{border:1.5px solid var(--line);background:var(--surface);border-radius:999px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer;color:var(--ink)}
+.cal-slots button[aria-pressed="true"]{background:var(--m-primary);border-color:var(--m-primary);color:#fff}
+.cal-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.cal-legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px;border:1.5px solid var(--line)}
+.pill.cat{background:var(--m-dark);color:#fff;padding:5px 12px;font-size:12.5px;border-radius:999px;box-shadow:none;line-height:1.3}
+#av-home{overflow:hidden}
+@media (max-width:1080px){.meet{grid-template-columns:1fr}}
+@media (max-width:760px){.ext-offers{grid-template-columns:1fr}.formules{grid-template-columns:1fr}}
+@media (max-width:900px){.journey.j3{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -578,10 +640,9 @@ table.t.compact{min-width:0}
   <div class="wrap">
     <a class="logo-chip" href="#accueil"><img id="logo" alt="Matine Consulting"><span>Recrutement IA</span></a>
     <nav aria-label="Navigation">
-      <a class="opt" href="#accueil" data-nav="accueil">Plateforme</a>
-      <a class="opt" href="#postuler" data-nav="postuler">PFE Book<span class="nav-long"> 2027</span></a>
-      <a class="opt" href="#offres" data-nav="offres">Offres<span class="nav-long"> d’emploi</span></a>
-      <a href="#espace" data-nav="espace">Mon espace<span class="nav-long"> candidat</span></a>
+      <a class="opt" href="#accueil" data-nav="accueil">Accueil</a>
+      <a href="#stages-pfe" data-nav="postuler">Stages PFE</a>
+      <a href="#offres" data-nav="offres">Toutes les offres</a>
     </nav>
   </div>
 </header>
@@ -591,57 +652,77 @@ table.t.compact{min-width:0}
   <section class="hero">
     <div class="wrap">
       <div>
-        <h1>Repérez en 40 minutes les candidats qui méritent un entretien manager.</h1>
-        <p class="lede">Candidature, présélection, entretien vidéo avec Lina, test de raisonnement : chaque étape alimente une note sur 100, pondérée selon le poste, et une recommandation argumentée. Le recruteur garde toujours la décision.</p>
+        <h1>Une seule plateforme pour recruter <em>tous vos talents</em>.</h1>
+        <p class="lede">Stages, Junior Analysts, Analysts, consultants expérimentés. Choisissez votre offre, envoyez votre CV sur le site de Matine Consulting, puis passez votre entretien virtuel avec Lina et un test de raisonnement adapté au poste.</p>
         <div class="cta">
-          <a class="btn yellow lg" href="#postuler">PFE Book : stages de fin d’études</a>
-          <a class="btn outline-light lg" href="#offres">Offres d’emploi</a>
-          <a class="link-light" href="#espace">Suivre ma candidature</a>
+          <a class="btn yellow lg" href="#stages-pfe">Postuler à un stage PFE</a>
+          <a class="btn light lg" href="#offres">Découvrir toutes les offres</a>
         </div>
       </div>
       <div class="glass">
-        <div class="hero-sheet">
-          <div class="gauge" id="hero-gauge"></div>
-          <div class="bars" id="hero-bars"></div>
+        <div><div class="small" style="color:rgba(255,255,255,.75);font-weight:600;letter-spacing:.04em;text-transform:uppercase;margin-bottom:12px">Offres ouvertes</div><div class="hero-offers" id="hero-offers"><span style="color:rgba(255,255,255,.75)">Chargement…</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="rencontre">
+    <div class="wrap meet">
+      <div class="frame"><div class="av idle" id="av-home"><img class="avatar" alt="Lina, l’intervieweuse virtuelle de Matine Consulting"><div class="halo"></div></div>
+        <div class="tagstate"><span class="dot"></span><span class="wave"><i></i><i></i><i></i><i></i></span><span class="av-label-home">Lina</span></div></div>
+      <div>
+        <h2>Rencontrez Lina</h2>
+        <div class="lina-intro" id="lina-intro"></div>
+        <div class="player">
+          <button class="btn" id="p-play">▶ Écouter Lina</button>
+          <button class="btn ghost" id="p-pause" disabled>⏸ Pause</button>
+          <button class="btn ghost" id="p-replay" disabled>↻ Recommencer</button>
+          <div class="prog" aria-hidden="true"><i id="p-prog"></i></div>
         </div>
-        <div class="hero-reco"><b>Entretien manager recommandé</b>Analyse solide sur le cas de marché, anglais professionnel fluide, profil aligné avec le pôle Stratégie. À approfondir : expérience client encore limitée.</div>
+        <div class="subs" id="p-subs-box" aria-live="polite"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><a class="btn yellow" href="#stages-pfe">Postuler à un stage PFE</a><a class="btn ghost" href="#offres">Découvrir toutes les offres</a></div>
       </div>
     </div>
   </section>
 
-  <section class="band">
+  <section class="band" style="padding-top:0">
     <div class="wrap">
-      <h2>Un parcours candidat en quatre étapes</h2>
-      <p class="muted" style="max-width:44em;margin:10px 0 0">Le candidat avance à son rythme, depuis un lien, sans créer de compte. Chaque étape validée s’affiche immédiatement.</p>
-      <div class="journey">
-        <div class="card"><span class="n">1</span><span class="dur">5 min</span><h3>Candidature</h3><p>Coordonnées, formation et CV en PDF. L’IA extrait diplômes, expériences, compétences et langues.</p></div>
-        <div class="card"><span class="n">2</span><span class="dur">3 min</span><h3>Présélection</h3><p>Disponibilité, durée, langues, mobilité : des réponses notées selon des règles fixes.</p></div>
-        <div class="card"><span class="n">3</span><span class="dur">20 min max</span><h3>Entretien vidéo</h3><p>Lina pose ses questions en français puis en anglais, relance et adapte le cas à la spécialité.</p></div>
-        <div class="card"><span class="n">4</span><span class="dur">6 questions · 8 min max</span><h3>Raisonnement</h3><p>Six questions : suites logiques, calcul, résolution de problèmes et logique verbale, 75 secondes chacune.</p></div>
+      <h2>Un parcours candidat simple, en trois étapes</h2>
+      <p class="muted" style="max-width:44em;margin:10px 0 0">Vous avancez depuis votre lien personnel, reçu par e-mail, sans créer de compte. L’entretien et le test de raisonnement s’adaptent au poste choisi.</p>
+      <div class="journey j3">
+        <div class="card"><span class="n">1</span><span class="dur">5 min</span><h3>Candidature</h3><p>Sur le site de Matine Consulting : vos coordonnées et votre CV en PDF. Si votre profil correspond, vous recevez votre lien personnel.</p></div>
+        <div class="card"><span class="n">2</span><span class="dur">20 min</span><h3>Entretien virtuel</h3><p>Le jour de votre choix, à l’heure qui vous convient, ou sur rendez-vous. Avec Lina, en français puis en anglais.</p></div>
+        <div class="card"><span class="n">3</span><span class="dur">8 min</span><h3>Test de raisonnement</h3><p>Logique, calcul, analyse, résolution de problèmes : six questions, niveau adapté au poste.</p></div>
       </div>
     </div>
   </section>
 
-  <section class="band" style="background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
+  <section class="band" style="background:var(--surface);border-top:1px solid var(--line)">
+    <div class="wrap">
+      <h2>Offres ouvertes chez Matine Consulting</h2>
+      <p class="muted" style="margin:10px 0 18px">Retrouvez aussi nos offres publiées sur notre site carrières.</p>
+      <div class="ext-offers" id="ext-offers"></div>
+    </div>
+  </section>
+  <section class="band" style="border-top:1px solid var(--line)">
     <div class="wrap split">
       <div>
         <h2>Une note sur 100, pondérée par poste</h2>
-        <p class="muted">Les poids se règlent pour chaque campagne. Pondération par défaut :</p>
+        <p class="muted">Chaque étape de votre parcours compte. Pondération par défaut :</p>
         <div class="weights" id="vit-weights"></div>
       </div>
       <div>
-        <h2>Trois niveaux de recommandation</h2>
-        <p class="muted">Seuils réglables par poste. Aucun rejet automatique : la plateforme classe, le recruteur décide.</p>
+        <h2>Trois issues possibles</h2>
+        <p class="muted">À la fin de votre parcours, l’équipe Matine Consulting étudie votre dossier et décide de la suite ; vous suivez l’avancement sur votre lien personnel. Les seuils peuvent varier selon le poste.</p>
         <div class="tiers">
-          <div class="tier"><b>80–100</b><span class="pill rec">Entretien manager recommandé</span></div>
-          <div class="tier"><b>60–79</b><span class="pill rev">À examiner</span></div>
-          <div class="tier"><b>&lt; 60</b><span class="pill np">Non prioritaire</span></div>
+          <div class="tier"><b>80–100</b><span class="pill rec">Shortlist · entretien avec un Manager</span></div>
+          <div class="tier"><b>60–79</b><span class="pill rev">En attente · opportunités futures</span></div>
+          <div class="tier"><b>&lt; 60</b><span class="pill np">Non retenu</span></div>
         </div>
-        <p class="small muted" style="margin-top:18px">L’analyse vidéo porte uniquement sur ce que dit le candidat (clarté, structure, débit). La plateforme ne déduit ni émotion, ni personnalité, ni fiabilité à partir du visage ou de la voix.</p>
+        <p class="small muted" style="margin-top:18px">L’analyse porte uniquement sur le contenu de vos réponses (clarté, structure, raisonnement). La plateforme ne déduit ni émotion, ni personnalité à partir du visage ou de la voix ; aucune image ni aucun son n’est enregistré, et un recruteur prend toujours la décision.</p>
       </div>
     </div>
   </section>
-  <footer class="foot"><div class="wrap">Matine Consulting · Plateforme de recrutement IA · Prototype. La décision finale appartient toujours à l’équipe Matine.</div></footer>
+  <footer class="foot"><div class="wrap">Matine Consulting · متين · Recrutement. Vos données sont utilisées uniquement pour votre candidature ; vous pouvez demander une revue humaine de votre dossier. <a href="#espace" style="color:inherit">Mon espace candidat</a> (candidatures avec compte).</div></footer>
 </main>
 
 <!-- ======================= PFE BOOK 2027 (sujets + offres) ======================= -->
@@ -764,7 +845,7 @@ table.t.compact{min-width:0}
           <div class="frame" style="box-shadow:none;border-radius:18px"><div class="av idle" id="av-w"><img class="avatar" alt="Lina, intervieweuse IA de Matine Consulting"></div></div>
           <div>
             <h2 style="font-size:26px">Bonjour, je suis Lina</h2>
-            <p class="muted">L’intervieweuse virtuelle de Matine Consulting. Je vous accompagne pendant environ 40 minutes, en quatre étapes. Vous pouvez faire une pause entre deux étapes.</p>
+            <p class="muted" id="w-intro">L’intervieweuse virtuelle de Matine Consulting. Je vous accompagne pendant environ 40 minutes, en quatre étapes. Vous pouvez faire une pause entre deux étapes.</p>
             <p class="small muted" id="lina-transparence">Lina n’est pas une personne réelle qui vous écoute : c’est un avatar virtuel. Ses questions sont choisies automatiquement et ses vidéos sont préenregistrées (ou lues par la voix de votre navigateur). Votre entretien est ensuite revu par un recruteur humain, qui prend seul la décision.</p>
             <button class="btn ghost sm" id="b-hear">▶ Écouter Lina</button>
           </div>
@@ -780,6 +861,40 @@ table.t.compact{min-width:0}
         <label class="check"><input type="checkbox" id="k-photo"> <span><b style="color:var(--ink)">Vérification d’identité :</b> j’accepte qu’une photo soit prise au début de l’entretien et du test, visible uniquement par l’équipe Matine, qui la comparera elle-même lors de l’entretien manager. Aucune reconnaissance faciale automatique. Sans cette case, mon identité sera vérifiée avec une pièce d’identité lors de cet entretien.</span></label>
         <div id="w-err" class="alert warn hidden"></div>
         <button class="btn lg" id="b-begin">Commencer</button>
+      </section>
+
+      <!-- Lot 4 : candidat reçu d'Odoo, réservation de l'entretien avec Lina (lien personnel, sans compte) -->
+      <section id="s-book" class="card hidden">
+        <h2 style="font-size:24px;margin-bottom:6px">Réservez votre entretien virtuel</h2>
+        <p class="muted" style="margin:0">Choisissez la formule qui vous convient le mieux pour passer votre entretien avec Lina (environ 20 minutes, sur ordinateur avec Chrome ou Edge, dans un endroit calme, avec un micro).</p>
+        <div id="bk-msg" class="alert warn hidden" style="margin-top:14px"></div>
+        <div id="book-mine"></div>
+        <div class="formules">
+          <button type="button" class="formule" id="f-libre" aria-pressed="false"><span class="tg">Option 1 · Entretien libre</span><b>Passer mon entretien aujourd’hui</b><p>Sans rendez-vous : vous commencez quand vous êtes prêt(e), à n’importe quelle heure du jour choisi.</p></button>
+          <button type="button" class="formule" id="f-creneau" aria-pressed="false"><span class="tg">Option 2 · Sur rendez-vous</span><b>Choisir une date et une heure</b><p>Vous réservez un créneau ; il reste affiché sur votre lien personnel et vous pouvez l’ajouter à votre agenda.</p></button>
+        </div>
+        <div class="fpanel hidden" id="p-libre">
+          <b>Quel jour souhaitez-vous passer votre entretien ?</b>
+          <div class="cal-slots" id="libre-days" style="margin-top:10px"></div>
+          <p class="small muted" id="libre-note" style="margin:6px 0 12px"></p>
+          <div id="libre-err" class="alert warn hidden"></div>
+          <button class="btn lg" id="b-libre">Commencer mon entretien</button>
+        </div>
+        <div class="fpanel hidden" id="p-creneau">
+          <div class="cal-legend"><span><i style="background:var(--surface)"></i>Disponible</span><span><i style="background:var(--sunk)"></i>Complet ou fermé</span><span><i style="border-color:var(--m-yellow)"></i>Votre rendez-vous</span></div>
+          <div class="cal-days" id="book-days"></div>
+          <div id="book-slots-wrap" class="hidden"><b id="book-day-title"></b><div class="cal-slots" id="book-slots"></div></div>
+          <div id="book-err" class="alert warn hidden"></div>
+          <button class="btn lg" id="b-book" disabled>Confirmer ce créneau</button>
+        </div>
+      </section>
+
+      <!-- Suivi de la candidature (lien personnel) -->
+      <section id="s-status" class="card hidden">
+        <h2 style="font-size:24px;margin-bottom:6px" id="st-title">Suivi de votre candidature</h2>
+        <p class="muted" id="st-text"></p>
+        <ul class="track" id="st-track"></ul>
+        <div id="st-agenda"></div>
       </section>
 
       <!-- Étape 1 : candidature -->
@@ -1048,7 +1163,10 @@ table.t.compact{min-width:0}
 <script>
 (() => {
 "use strict";
-const ART_URL = window.__SELF_HOSTED ? location.origin + location.pathname : "https://claude.ai/artifact/KZjgK8d7YbBgk4Ts7HhZ1X";
+// the candidate site is at the root; the recruiter space has its own address (/recruteur): links given to candidates
+// always point to the candidate site
+const REC_PAGE = /^\/recruteur\/?$/.test(location.pathname);
+const ART_URL = window.__SELF_HOSTED ? location.origin + (REC_PAGE ? "/" : location.pathname) : "https://claude.ai/artifact/KZjgK8d7YbBgk4Ts7HhZ1X";
 const LOGO = "data:image/png;base64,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";
 /* Lina, the AI interviewer: original illustration in Matine colours (SVG, no external asset) */
 const AVATAR_SVG = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 500'><defs><linearGradient id='bg' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#F8EFF3'/><stop offset='1' stop-color='#E7CFDA'/></linearGradient><linearGradient id='jk' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#8C2850'/><stop offset='1' stop-color='#5A002D'/></linearGradient><linearGradient id='hr' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#3A2420'/><stop offset='1' stop-color='#22130F'/></linearGradient><radialGradient id='gl' cx='.5' cy='.42' r='.5'><stop offset='0' stop-color='#FFFFFF' stop-opacity='.75'/><stop offset='1' stop-color='#FFFFFF' stop-opacity='0'/></radialGradient></defs><rect width='800' height='500' fill='url(#bg)'/><g opacity='.6'><rect x='540' y='56' width='196' height='240' rx='12' fill='#FFFFFF'/><path d='M638 56V296M540 176H736' stroke='#E6D2DB' stroke-width='6'/></g><rect x='0' y='420' width='800' height='80' fill='#DCC1CD' opacity='.45'/><g transform='translate(118 318)'><path d='M0 62C-6 22-34 2-58-18M0 62C4 18 26-6 52-28M0 62C-2 26 0-12 4-46' stroke='#6E8B6B' stroke-width='6' fill='none' stroke-linecap='round'/><ellipse cx='-56' cy='-20' rx='18' ry='8' fill='#86A782' transform='rotate(-28 -56 -20)'/><ellipse cx='50' cy='-28' rx='18' ry='8' fill='#86A782' transform='rotate(-35 50 -28)'/><ellipse cx='4' cy='-48' rx='8' ry='18' fill='#7A9C76'/><rect x='-30' y='60' width='60' height='62' rx='10' fill='#B28492'/></g><circle cx='400' cy='215' r='235' fill='url(#gl)'/><path d='M302 210C292 124 340 82 402 82C466 82 514 126 504 214C500 266 512 304 530 392L274 392C292 304 306 266 302 210Z' fill='url(#hr)'/><path d='M188 500C196 412 262 368 332 352L400 384L468 352C538 368 604 412 612 500Z' fill='url(#jk)'/><path d='M352 350L400 444L448 350L428 344L400 384L372 344Z' fill='#FFFFFF'/><path d='M332 352L400 444L366 350Z' fill='#4A0026' opacity='.45'/><path d='M468 352L400 444L434 350Z' fill='#4A0026' opacity='.45'/><circle cx='478' cy='418' r='9' fill='#FFC000'/><path d='M372 296H428V350L400 384L372 350Z' fill='#B47A5A'/><ellipse cx='331' cy='238' rx='11' ry='17' fill='#BE8463'/><ellipse cx='469' cy='238' rx='11' ry='17' fill='#BE8463'/><ellipse cx='400' cy='230' rx='70' ry='86' fill='#C98E6B'/><path d='M331 214C328 150 362 116 404 116C450 116 480 146 473 200C452 170 420 152 380 152C360 164 344 186 331 214Z' fill='url(#hr)'/><circle cx='356' cy='264' r='13' fill='#E29A8C' opacity='.35'/><circle cx='444' cy='264' r='13' fill='#E29A8C' opacity='.35'/><path d='M359 207Q374 198 389 205M411 205Q426 198 441 207' stroke='#2B1B17' stroke-width='5' fill='none' stroke-linecap='round'/><ellipse cx='374' cy='228' rx='7.5' ry='8.5' fill='#2B1B17'/><ellipse cx='426' cy='228' rx='7.5' ry='8.5' fill='#2B1B17'/><circle cx='377' cy='225' r='2.4' fill='#FFFFFF'/><circle cx='429' cy='225' r='2.4' fill='#FFFFFF'/><path d='M400 238Q395 258 405 262' stroke='#A86E50' stroke-width='3' fill='none' stroke-linecap='round'/><path d='M377 280Q400 299 423 280' stroke='#8A3442' stroke-width='5' fill='none' stroke-linecap='round'/><path d='M324 226C318 152 356 106 400 106C444 106 482 152 476 226' stroke='#1E171A' stroke-width='7' fill='none' stroke-linecap='round'/><rect x='312' y='216' width='20' height='42' rx='9' fill='#1E171A'/><rect x='468' y='216' width='20' height='42' rx='9' fill='#1E171A'/><path d='M322 256Q330 296 368 298' stroke='#1E171A' stroke-width='4' fill='none' stroke-linecap='round'/><circle cx='371' cy='298' r='7' fill='#1E171A'/><circle cx='371' cy='298' r='3' fill='#970048'/></svg>`;
@@ -1478,14 +1596,20 @@ const micLabel = (code) => ({ not_granted:"Refusé", dismissed:"Non autorisé", 
 /* =================== routing =================== */
 let curView = "";
 function route(){
-  const h = (location.hash || "#accueil").slice(1);
+  let h = (location.hash || "#accueil").slice(1);
+  // the recruiter space opens only at /recruteur; on the candidate site its addresses lead to the home page
+  if (window.__SELF_HOSTED) {
+    if (REC_PAGE && h !== "intervieweur") h = "admin";
+    else if (!REC_PAGE && (h === "admin" || h === "intervieweur")) { h = "accueil"; window.history.replaceState(null, "", location.pathname + location.search + "#accueil"); }
+  }
+  document.body.classList.toggle("rec-page", REC_PAGE);
   let v = "accueil";
   if (h === "admin") v = "admin";
-  else if (h === "postuler") v = "postuler";
+  else if (h === "postuler" || h === "stages-pfe") v = "postuler";
   else if (h === "espace") v = "espace";
   else if (h === "offres") v = "offres";
   else if (h === "intervieweur") v = "intervieweur";
-  else if (h.startsWith("c-") || h.startsWith("e-")) v = "parcours";
+  else if (h.startsWith("c-") || h.startsWith("e-") || h.startsWith("lien-")) v = "parcours";
   if (IV.running && v !== "parcours") { /* keep interview alive */ }
   document.querySelectorAll(".view").forEach(e => e.classList.toggle("on", e.id === "v-" + v));
   document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === v));
@@ -1653,11 +1777,54 @@ $("esp-reset-f").addEventListener("submit", async (e) => {
 
 /* =================== vitrine =================== */
 (function vitrine(){
-  $("hero-gauge").replaceWith(Object.assign(gaugeSVG(86, null), { id:"hero-gauge" }));
-  const demo = [["Adéquation du CV", 82],["Formation et expérience", 74],["Présélection", 95],["Entretien vidéo", 89],["Raisonnement", 88]];
-  demo.forEach(([l, v]) => { const d = el("div","hbar"); d.append(el("span",null,l), el("b",null,String(v))); const t = el("span","t"); const i = el("i"); i.style.width = v + "%"; t.append(i); d.append(t); $("hero-bars").append(d); });
   COMPS.forEach(c => { const d = el("div"); d.append(el("span",null,c.label), el("b",null,DEF_W[c.k] + " %")); const t = el("span","t"); const i = el("i"); i.style.width = DEF_W[c.k] * 2.5 + "%"; t.append(i); d.append(t); $("vit-weights").append(d); });
 })();
+/* the open offers on the home page, as in the proposed application: in the hero, and as cards « Voir l'offre sur
+   mymatine.com ↗ » (the CV is deposited on the Matine Consulting site, so in Odoo) */
+const OFFRES_SITE = [
+  { cat:"Analyst", titre:"Analyst 1 (Analyste 1)", texte:"Apprendre les fondamentaux du conseil en stratégie et contribuer aux analyses quantitatives et qualitatives. Master ou MBA (école de commerce ou d’ingénieurs), 0 à 4 ans d’expérience, français et anglais (C1).", url:"https://mymatine.com/jobs/detail/analyste-1-35" },
+  { cat:"Stage", titre:"Stagiaire (Intern) · Tunis", texte:"Découvrir le conseil en stratégie auprès d’équipes expérimentées et contribuer aux analyses pour les clients. Master ou MBA, solides capacités d’analyse, français et anglais (C1).", url:"https://mymatine.com/jobs/detail/intern-41" },
+];
+async function renderHomeOffers(){
+  await ready; await PUBLIC_CFG;
+  let list = [];
+  if (db) { try { const s = await db.collection("campagnes").get(); list = s.docs.map(d => ({ id:d.id, ...d.data() })).filter(c => c.visibilite !== "privee" && c.active !== false && TYPE(c).actif && !c.demo); } catch {} }
+  const hero = $("hero-offers"); hero.innerHTML = "";
+  const items = list.length ? list.map(o => ({ titre:o.titre, cat:TYPE(o).embauche ? TYPE(o).label : "Stage", url:applyUrl(o), hash:"#c-" + o.id, texte:o.description || "" })) : OFFRES_SITE.map(o => ({ ...o }));
+  items.slice(0, 4).forEach(o => { const a = el("a"); a.href = o.url || o.hash; if (o.url) { a.target = "_blank"; a.rel = "noopener"; } a.append(el("span",null,o.titre), el("b",null,o.cat)); hero.append(a); });
+  if (!items.length) hero.append(el("span",null,"Aucune offre ouverte pour le moment."));
+  const ext = $("ext-offers"); ext.innerHTML = "";
+  const cards = [...items.filter(o => o.url && o.url !== APPLY.url), ...OFFRES_SITE.filter(s => !items.some(o => o.url === s.url))];
+  cards.forEach(o => { const a = el("a","card ext"); a.href = o.url; a.target = "_blank"; a.rel = "noopener"; a.append(el("span","pill cat",o.cat), el("h3",null,o.titre)); if (o.texte) a.append(el("p","muted",o.texte)); a.append(el("b",null,"Voir l’offre sur mymatine.com ↗")); ext.append(a); });
+}
+/* « Rencontrez Lina »: her presentation read by the browser voice (nothing sent anywhere), with pause, replay, progress
+   and subtitles, as in the proposed application */
+const LINA_PRES = [
+  { lang:"fr", t:"Bonjour, je suis Lina, l’intervieweuse virtuelle de Matine Consulting. Je vous accompagne pendant votre candidature, en français et en anglais." },
+  { lang:"fr", t:"Après votre candidature sur le site de Matine Consulting, vous recevez un lien personnel. Vous choisissez alors de passer votre entretien le jour qui vous convient, ou sur rendez-vous." },
+  { lang:"fr", t:"L’entretien dure environ vingt minutes : votre parcours, votre motivation, puis une question liée au poste. Il est suivi d’un court test de raisonnement." },
+  { lang:"en", t:"Part of the interview takes place in English. Take your time: there are no trick questions." },
+  { lang:"fr", t:"Vos réponses sont transcrites sur votre ordinateur ; aucune image ni aucun son n’est enregistré. Un recruteur de Matine Consulting étudie ensuite votre dossier et prend seul la décision." },
+];
+$("lina-intro").textContent = LINA_PRES.map(p => p.t).join("\n\n");
+const PRES = { i:0, playing:false, paused:false };
+function presSay(i){
+  const prog = $("p-prog"), subs = $("p-subs-box");
+  if (i >= LINA_PRES.length) { PRES.playing = false; $("p-pause").disabled = true; $("p-play").disabled = false; $("p-play").textContent = "▶ Écouter Lina"; prog.style.width = "100%"; setAvHome("idle"); return; }
+  PRES.i = i; const p = LINA_PRES[i]; subs.textContent = p.t; subs.lang = p.lang; prog.style.width = Math.round(i / LINA_PRES.length * 100) + "%";
+  if (!("speechSynthesis" in window)) { setTimeout(() => PRES.playing && presSay(i + 1), 4000); return; }
+  const u = new SpeechSynthesisUtterance(p.t); u.lang = p.lang === "en" ? "en-GB" : "fr-FR"; u.rate = 1;
+  const v = speechSynthesis.getVoices().find(x => x.lang.startsWith(p.lang)); if (v) u.voice = v;
+  u.onstart = () => setAvHome("speaking"); u.onend = () => { if (PRES.playing && !PRES.paused) presSay(i + 1); };
+  speechSynthesis.speak(u);
+}
+const setAvHome = (s) => { const a = $("av-home"); if (a) a.className = "av " + s; };
+$("p-play").addEventListener("click", () => {
+  if (PRES.paused) { PRES.paused = false; try { speechSynthesis.resume(); } catch {} $("p-play").disabled = true; $("p-pause").disabled = false; return; }
+  try { speechSynthesis.cancel(); } catch {} PRES.playing = true; PRES.paused = false; $("p-play").disabled = true; $("p-pause").disabled = false; $("p-replay").disabled = false; presSay(0);
+});
+$("p-pause").addEventListener("click", () => { PRES.paused = true; try { speechSynthesis.pause(); } catch {} $("p-play").disabled = false; $("p-play").textContent = "▶ Reprendre"; $("p-pause").disabled = true; setAvHome("idle"); });
+$("p-replay").addEventListener("click", () => { try { speechSynthesis.cancel(); } catch {} PRES.playing = true; PRES.paused = false; $("p-play").disabled = true; $("p-pause").disabled = false; presSay(0); });
 
 /* =================== PFE Book 2027: catalogue of subjects (source: PFE BOOK 2027 PDF) =================== */
 const PFE_DOMAINS = [
@@ -1739,7 +1906,7 @@ async function renderJobs(){
     const tt = el("div"); tt.append(el("h3",null,o.titre));
     const meta = el("div","choices"); [TYPE(o).label, o.lieu, o.experienceRequise].filter(Boolean).forEach(t => meta.append(el("span","chip",t))); if (o.demo) meta.append(el("span","pill demo","DÉMO"));
     tt.append(meta);
-    const go = el("a","btn","Postuler"); go.href = "#c-" + o.id; h.append(tt, go); card.append(h);
+    const go = applyBtn(o, "btn", "Postuler"); h.append(tt, go); card.append(h);
     if (o.description) { const p = el("p","muted",o.description); p.style.margin = "10px 0 0"; card.append(p); }
     const d = el("details"); d.append(el("summary",null,"Voir la fiche du poste"));
     const kv = el("dl","kv"); [["Type de contrat", TYPE(o).label], ["Lieu", o.lieu], ["Expérience demandée", o.experienceRequise]].forEach(([k, v]) => v && kv.append(el("dt",null,k), el("dd",null,v)));
@@ -1764,7 +1931,7 @@ async function renderOffers(){
   const t = el("div");
   if (PFEV.camp) {
     t.append(el("h3",null,"Prêt à faire de votre PFE votre premier impact ?"), el("p",null,"Candidature ouverte : « " + PFEV.camp.titre + " »" + (PFEV.camp.demo ? " (démo)" : "") + "."));
-    const go = el("a","btn yellow lg","Postuler maintenant"); go.href = "#c-" + PFEV.camp.id; go.onclick = () => { try { sessionStorage.removeItem("mc_sujet"); } catch {} };
+    const go = applyBtn(PFEV.camp, "btn yellow lg", "Postuler maintenant"); if (!go.target) go.onclick = () => { try { sessionStorage.removeItem("mc_sujet"); } catch {} };
     c.append(t, go);
   } else {
     t.append(el("h3",null,"Les candidatures ouvriront prochainement"), el("p",null, db ? "Revenez bientôt : aucune campagne n’est ouverte pour le moment." : "Les candidatures ne sont pas accessibles dans cette vue."));
@@ -1778,7 +1945,7 @@ async function renderOffers(){
       const card = el("div","card"); card.style.marginBottom = "14px";
       const h = el("div"); h.style.cssText = "display:flex;justify-content:space-between;gap:12px;align-items:flex-start";
       const tt = el("div"); tt.append(el("h3",null,o.titre)); if (o.demo) tt.append(el("span","pill demo","DÉMO"));
-      const go = el("a","btn","Postuler"); go.href = "#c-" + o.id; h.append(tt, go); card.append(h);
+      const go = applyBtn(o, "btn", "Postuler"); h.append(tt, go); card.append(h);
       if (o.description) { const p = el("p","muted",o.description); p.style.margin = "10px 0 0"; card.append(p); }
       box.append(card);
     });
@@ -1797,7 +1964,17 @@ function applyToSubject(id){
   if (!PFEV.camp) return;
   try { sessionStorage.setItem("mc_sujet", id); } catch {}
   if ($("pfe-dlg").open) $("pfe-dlg").close();
+  const ext = applyUrl(PFEV.camp); if (ext) { window.open(ext, "_blank", "noopener"); return; } // CV deposited on mymatine.com (Odoo)
   location.hash = "#c-" + PFEV.camp.id;
+}
+/* Where a candidate applies: on mymatine.com (the CV goes into Odoo, then the synchronisation brings it here) when the
+   offer has its Odoo page (urlPostuler, read from Odoo) or when the server sets POSTULER_URL; otherwise on this platform. */
+function applyUrl(o){ const u = String(o?.urlPostuler || APPLY.url || ""); return /^https:\/\//.test(u) ? u : ""; }
+function applyBtn(o, cls, label){
+  const u = applyUrl(o), a = el("a", cls, u ? label + " sur mymatine.com ↗" : label);
+  if (u) { a.href = u; a.target = "_blank"; a.rel = "noopener"; a.title = "Votre CV est déposé sur le site de Matine Consulting ; vous recevrez ensuite un lien personnel pour la suite."; }
+  else a.href = "#c-" + o.id;
+  return a;
 }
 function renderPfeGrid(){
   const g = $("pfe-grid"); g.innerHTML = "";
@@ -1844,12 +2021,15 @@ $("pfe-dlg").addEventListener("click", (e) => { if (e.target === $("pfe-dlg")) $
 /* =================== candidate journey =================== */
 const STEPS = [["apply","Candidature"],["quest","Présélection"],["iv","Entretien vidéo"],["lt","Raisonnement"]];
 const J = { campId:null, camp:null, ref:null, invite:null, C:null, step:"welcome", cvText:"", video:false, saving:Promise.resolve(), hidden:0, hiddenMs:0, hiddenAt:0, collages:0, collageCar:0, copies:0, pasteNow:0, inserts:0, insertCar:0, insertNow:0, typedPrev:0 };
-const SECTIONS = ["s-welcome","s-apply","s-quest","s-iv-intro","s-iv","s-lt-intro","s-lt","s-rdv","s-ok"];
+// lot 4: a candidate received from Odoo already applied there (CV in Odoo): booking, interview, test
+const STEPS_ODOO = [["apply","Candidature"],["book","Réservation"],["iv","Entretien avec Lina"],["lt","Raisonnement"]];
+const SECTIONS = ["s-welcome","s-book","s-status","s-apply","s-quest","s-iv-intro","s-iv","s-lt-intro","s-lt","s-rdv","s-ok"];
 function show(id){ SECTIONS.forEach(s => $(s).classList.toggle("hidden", s !== id)); $("cj-bad").classList.add("hidden"); window.scrollTo({ top:0, behavior: REDUCED ? "auto" : "smooth" }); }
 function stepper(active){
   const box = $("stepper"); box.innerHTML = "";
-  const order = STEPS.map(s => s[0]); const ai = order.indexOf(active);
-  STEPS.forEach(([k, l], i) => { const d = el("div", ai < 0 ? (active === "done" ? "done" : "") : i < ai ? "done" : i === ai ? "now" : ""); d.append(el("i"), el("span",null,(i+1) + ". " + l)); box.append(d); });
+  const S = J.odoo ? STEPS_ODOO : STEPS;
+  const order = S.map(s => s[0]); const ai = order.indexOf(active);
+  S.forEach(([k, l], i) => { const d = el("div", ai < 0 ? (active === "done" ? "done" : "") : i < ai ? "done" : i === ai ? "now" : ""); d.append(el("i"), el("span",null,(i+1) + ". " + l)); box.append(d); });
 }
 function bad(msg){ SECTIONS.forEach(s => $(s).classList.add("hidden")); const b = $("cj-bad"); b.innerHTML = ""; b.append(el("h3",null,msg)); b.classList.remove("hidden"); }
 /* Every write is serialized (one write at a time per document). A status change also updates the
@@ -1900,6 +2080,8 @@ const localDel = (k) => { try { localStorage.removeItem(localKey(k)); } catch {}
 async function openJourney(h){
   if (IV.running || LT.running) return;
   await ready;
+  if (h === "lien-expire") { bad("Ce lien personnel a expiré. Répondez à l’e-mail de Matine Consulting pour en recevoir un nouveau."); return; }
+  if (h.startsWith("lien-")) { bad("Ce lien n’est pas valide. Vérifiez que vous avez copié l’adresse complète reçue par e-mail, ou répondez à cet e-mail."); return; }
   if (!db) { bad("Ce lien ne peut pas être ouvert ici. Ouvrez-le depuis claude.ai."); return; }
   if (h.startsWith("e-")) { bad("Ce lien d’invitation n’est plus valide. Demandez un nouveau lien à Matine Consulting."); return; }
   if (!UID) { bad(window.__SELF_HOSTED ? "Votre navigateur n’a pas pu être identifié (cookies bloqués ou connexion coupée). Autorisez les cookies pour ce site, puis rechargez la page." : "Connectez-vous à claude.ai pour accéder à votre candidature."); return; }
@@ -1920,6 +2102,18 @@ async function openJourney(h){
   $("offer-desc").textContent = J.camp.description || TYPE(J.camp).label + " chez Matine Consulting.";
   browserCheck(); // at every step before the end: the candidate learns at once if this browser cannot do the oral interview
   const st = J.C?.statut;
+  // lot 4: received from Odoo (personal link): consents, then booking of the interview with Lina, then the interview
+  J.odoo = J.C?.source === "odoo";
+  if (J.odoo) {
+    $("cj-title").textContent = "Bienvenue " + (J.C.prenom || "");
+    $("offer-desc").textContent = (J.C.odooPoste ? "Poste : " + J.C.odooPoste + ". " : "") + "Votre CV a bien été reçu. Il vous reste trois étapes : réserver votre entretien, passer l’entretien virtuel avec Lina (environ 20 minutes), puis un court test de raisonnement.";
+    $("w-intro").textContent = "L’intervieweuse virtuelle de Matine Consulting. Votre candidature est reçue : il vous reste l’entretien virtuel d’environ 20 minutes, le jour de votre choix ou sur rendez-vous, puis le test de raisonnement. Vous pouvez reprendre à tout moment avec votre lien personnel.";
+    if (["invite","ouvert","candidature"].includes(st || "invite")) {
+      if (!J.C.consentement) { stepper("book"); show("s-welcome"); return; }
+      linaBook(); return;
+    }
+    if (st === "termine") { linaStatus(); return; } // « Suivi de votre candidature »
+  }
   if (st === "termine" && J.C.rdv) { showRdv(); return; }
   if (st === "termine") { stepper("done"); okScreen("Votre parcours est déjà terminé", "Merci. L’équipe Matine Consulting étudie votre dossier et reviendra vers vous.", null); return; }
   if (st === "candidature") { stepper("quest"); renderQuest(); show("s-quest"); return; }
@@ -1927,6 +2121,109 @@ async function openJourney(h){
   if (st === "entretien") { stepper("lt"); $("b-lt").textContent = J.C.lt?.items?.length ? "Reprendre le test" : "Commencer le test"; ltIntro(); return; }
   if (J.C) { const map = { prenom:"a-prenom", nom:"a-nom", email:"a-mail", tel:"a-tel", ecole:"a-ecole" }; Object.keys(map).forEach(k => { $(map[k]).value = J.C[k] || ""; }); }
   stepper(""); show("s-welcome");
+}
+
+/* ---- lot 4: booking of the interview with Lina (candidate received from Odoo), as in the proposed application:
+   Option 1 « Entretien libre » (a day, the interview at any time of that day) or Option 2 « Sur rendez-vous » (calendar
+   of days, then a slot). Then « Suivi de votre candidature » on the personal link. Nothing is e-mailed by the platform. */
+const fmtJour = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday:"long", day:"numeric", month:"long", timeZone:"Africa/Tunis" });
+const fmtRdv = (ms) => new Date(ms).toLocaleString("fr-FR", { weekday:"long", day:"numeric", month:"long", hour:"2-digit", minute:"2-digit", timeZone:"Africa/Tunis" });
+const jourOf = (ms) => new Date(ms + 3600e3).toISOString().slice(0, 10); // the day in Tunis (UTC+1)
+const LB = { L:null, libreJour:null, slot:null };
+const flash = (id, t) => { const m = $(id); m.textContent = t || ""; m.classList.toggle("hidden", !t); };
+const rdvTxt = (r) => r.mode === "libre" ? "entretien libre le " + fmtJour(jourOf(r.debut)) + ", à l’heure de votre choix" : "rendez-vous le " + fmtRdv(r.debut) + " (heure de Tunis)";
+async function linaLoad(){ LB.L = await candApi("/api/lina?camp=" + encodeURIComponent(J.campId)); return LB.L; }
+async function linaStart(){ await saveC({ statut:"presel", reservationAt:nowIso() }); stepper("iv"); ivIntro(); }
+// entry point: already booked → the follow-up; otherwise the booking screen
+async function linaBook(msg){
+  try { await linaLoad(); } catch (e) { stepper("book"); show("s-book"); flash("bk-msg", "Les créneaux ne peuvent pas être chargés : " + (e.message || "réessayez dans un instant.")); return; }
+  if (LB.L.rdv && !msg) { linaStatus(); return; }
+  bookScreen(msg);
+}
+function bookScreen(msg){
+  const L = LB.L; stepper("book"); show("s-book"); flash("bk-msg", msg);
+  const mine = $("book-mine"); mine.innerHTML = "";
+  if (L.rdv) mine.append(Object.assign(el("p","alert"), { textContent:"Votre réservation actuelle : " + rdvTxt(L.rdv) + ". Vous pouvez en choisir une autre ci-dessous." }));
+  ["f-libre","f-creneau"].forEach(id => $(id).setAttribute("aria-pressed","false"));
+  ["p-libre","p-creneau"].forEach(id => $(id).classList.add("hidden"));
+  ["libre-err","book-err"].forEach(id => flash(id, ""));
+}
+// Option 1: the day
+$("f-libre").addEventListener("click", () => {
+  const L = LB.L; if (!L) return;
+  $("f-libre").setAttribute("aria-pressed","true"); $("f-creneau").setAttribute("aria-pressed","false"); $("p-creneau").classList.add("hidden"); $("p-libre").classList.remove("hidden");
+  const box = $("libre-days"); box.innerHTML = ""; LB.libreJour = null;
+  L.joursLibres.slice(0, 8).forEach((j, i) => {
+    const b = el("button", null, (i === 0 ? "Aujourd’hui" : i === 1 ? "Demain" : fmtJour(j.jour)) + (j.complet ? " · complet" : "")); b.type = "button"; b.disabled = j.complet; b.dataset.jour = j.jour; b.setAttribute("aria-pressed","false");
+    b.onclick = () => { box.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed","false")); b.setAttribute("aria-pressed","true"); LB.libreJour = j.jour; libreNote(i === 0); };
+    box.append(b);
+  });
+  const first = box.querySelector("button:not(:disabled)"); if (first) first.click(); else libreNote(true);
+});
+function libreNote(today){
+  $("libre-note").textContent = today ? "Vous pouvez commencer tout de suite, au calme, avec un micro." : "Ce jour-là, revenez sur votre lien personnel quand vous voulez, à n’importe quelle heure.";
+  $("b-libre").textContent = today ? "Commencer mon entretien" : "Réserver ce jour";
+  $("b-libre").disabled = !LB.libreJour;
+}
+$("b-libre").addEventListener("click", async () => {
+  if (!LB.libreJour) return; const b = $("b-libre"); b.disabled = true; flash("libre-err", "");
+  try { await candApi("/api/lina/reserver", { camp:J.campId, mode:"libre", jour:LB.libreJour }); await linaLoad();
+    if (LB.L.peutCommencer.ok) await linaStart(); else linaStatus(); }
+  catch (e) { b.disabled = false; flash("libre-err", e.message || "Réessayez."); }
+});
+// Option 2: the calendar of days, then a slot
+$("f-creneau").addEventListener("click", () => {
+  const L = LB.L; if (!L) return;
+  $("f-creneau").setAttribute("aria-pressed","true"); $("f-libre").setAttribute("aria-pressed","false"); $("p-libre").classList.add("hidden"); $("p-creneau").classList.remove("hidden");
+  const days = $("book-days"); days.innerHTML = ""; LB.slot = null; $("b-book").disabled = true; $("book-slots-wrap").classList.add("hidden");
+  if (!L.jours.length) { days.append(el("p","small muted","Aucun créneau ouvert pour le moment : choisissez l’entretien libre, ou revenez plus tard avec votre lien.")); return; }
+  const mineDay = L.rdv?.mode === "rdv" ? jourOf(L.rdv.debut) : null;
+  L.jours.forEach(j => {
+    const n = j.creneaux.filter(s => s.disponible).length, d = new Date(j.jour + "T12:00:00Z");
+    const b = el("button","cal-day" + (n ? "" : " full") + (j.jour === mineDay ? " mine" : "")); b.type = "button"; b.disabled = !n; b.dataset.jour = j.jour; b.setAttribute("aria-pressed","false");
+    b.append(el("small",null,d.toLocaleDateString("fr-FR", { weekday:"short", timeZone:"Africa/Tunis" })), el("b",null,String(d.getUTCDate())), el("small",null, n ? n + " créneau" + (n > 1 ? "x" : "") : "Complet"));
+    b.onclick = () => { days.querySelectorAll(".cal-day").forEach(x => x.setAttribute("aria-pressed","false")); b.setAttribute("aria-pressed","true"); drawSlots(j); };
+    days.append(b);
+  });
+});
+function drawSlots(j){
+  const box = $("book-slots"); box.innerHTML = ""; LB.slot = null; $("b-book").disabled = true;
+  $("book-day-title").textContent = fmtJour(j.jour).replace(/^./, (x) => x.toUpperCase());
+  j.creneaux.forEach(s => { const b = el("button", null, s.heure); b.type = "button"; b.disabled = !s.disponible; b.title = s.disponible ? "Disponible" : "Complet ou fermé"; b.dataset.debut = s.debut; b.setAttribute("aria-pressed","false");
+    b.onclick = () => { box.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed","false")); b.setAttribute("aria-pressed","true"); LB.slot = s.debut; $("b-book").disabled = false; }; box.append(b); });
+  $("book-slots-wrap").classList.remove("hidden");
+}
+$("b-book").addEventListener("click", async () => {
+  if (!LB.slot) return; const b = $("b-book"); b.disabled = true; flash("book-err", "");
+  try { await candApi("/api/lina/reserver", { camp:J.campId, mode:"rdv", debut:LB.slot }); await linaLoad(); linaStatus(); }
+  catch (e) { b.disabled = false; flash("book-err", e.message || "Réessayez."); }
+});
+// « Suivi de votre candidature »: where the candidate stands, the booking, the calendar file
+async function linaStatus(){
+  if (!LB.L) { try { await linaLoad(); } catch {} }
+  const L = LB.L || {}, st = J.C?.statut, done = st === "termine", ivDone = ["entretien","termine"].includes(st);
+  stepper(done ? "done" : ivDone ? "lt" : "iv"); show("s-status");
+  $("st-title").textContent = "Suivi de votre candidature";
+  $("st-text").textContent = done ? "Votre parcours est terminé. L’équipe Matine Consulting étudie votre dossier et reviendra vers vous par e-mail."
+    : L.rdv ? "Votre entretien est réservé : " + rdvTxt(L.rdv) + "." : "Réservez votre entretien avec Lina pour continuer.";
+  const tr = $("st-track"); tr.innerHTML = "";
+  [["Candidature reçue", "ok", J.C?.odooPoste ? "Poste : " + J.C.odooPoste : ""],
+   ["Entretien virtuel avec Lina", ivDone ? "ok" : "now", ivDone ? "Terminé" : L.rdv ? (L.rdv.mode === "libre" ? "Le " + fmtJour(jourOf(L.rdv.debut)) : fmtRdv(L.rdv.debut)) : "À réserver"],
+   ["Test de raisonnement", done ? "ok" : st === "entretien" ? "now" : "", done ? "Terminé" : "Après l’entretien"],
+   ["Étude de votre dossier par l’équipe", done ? "now" : "", done ? "En cours" : ""]].forEach(([t, cls, sub], i) => {
+    const li = el("li", cls); li.append(el("i",null, cls === "ok" ? "✓" : String(i + 1)), el("span",null,t), el("span","small",sub)); tr.append(li); });
+  const ag = $("st-agenda"); ag.innerHTML = "";
+  if (done) return;
+  const row = el("div"); row.style.cssText = "display:flex;gap:10px;flex-wrap:wrap;margin-top:18px";
+  if (st === "entretien") { const g = el("button","btn lg","Commencer le test"); g.id = "st-test"; g.onclick = () => { stepper("lt"); ltIntro(); }; row.append(g); }
+  else if (L.rdv) {
+    const go = el("button","btn lg","Commencer mon entretien"); go.id = "bk-start"; go.disabled = !L.peutCommencer?.ok; go.onclick = linaStart; row.append(go);
+    if (L.rdv.mode === "rdv") { const ics = el("a","btn ghost lg","Ajouter à mon agenda"); ics.id = "bk-ics"; ics.href = "/api/lina/ics?camp=" + encodeURIComponent(J.campId); ics.setAttribute("download","entretien-matine.ics"); row.append(ics); }
+    const ch = el("button","btn ghost lg","Changer de créneau"); ch.id = "bk-change"; ch.onclick = () => bookScreen(); row.append(ch);
+    if (!L.peutCommencer?.ok) ag.append(el("p","small muted", L.peutCommencer?.raison === "trop_tard" ? "Ce créneau est passé : choisissez-en un autre." : L.rdv.mode === "libre" ? "Le bouton s’active le jour choisi, à partir de minuit (heure de Tunis). Revenez avec votre lien personnel." : "Le bouton s’active 10 minutes avant l’heure de votre rendez-vous. Revenez avec votre lien personnel."));
+  } else { const b = el("button","btn lg","Réserver mon entretien"); b.onclick = () => bookScreen(); row.append(b); }
+  ag.append(row);
+  ag.append(el("p","small muted","Gardez l’e-mail de Matine Consulting : il contient votre lien personnel, pour revenir à tout moment."));
 }
 
 const INTRO = "Bonjour, je suis Lina, l’intervieweuse virtuelle de Matine Consulting. Votre parcours dure environ quarante minutes, en quatre étapes : votre candidature, quelques questions de présélection, un entretien en français puis en anglais, et un court test de raisonnement. Prenez votre temps, il n’y a pas de piège.";
@@ -1950,6 +2247,7 @@ $("b-begin").addEventListener("click", async () => {
     }
   }
   await saveC({ consentement:{ donnees:nowIso(), video:false, photo: $("k-photo").checked, vivier: $("k-vivier").checked, version:"2026-12" } });
+  if (J.odoo) { linaBook(); return; } // lot 4: the CV is already in Odoo: straight to the booking
   const sel = $("a-spec"); sel.innerHTML = "";
   (J.camp.specialites?.length ? J.camp.specialites : Object.keys(SPECS)).forEach(k => SPECS[k] && sel.append(new Option(SPECS[k].label, k)));
   // the form follows the contract type (or the campaign's own list of fields)
@@ -1992,6 +2290,9 @@ $("b-paste").addEventListener("click", () => { $("a-cvtext").classList.toggle("h
 const PUBLIC_CFG = window.__SELF_HOSTED ? fetch("/api/config/public").then(r => r.json()).catch(() => ({})) : Promise.resolve({});
 // recruitment pipeline v2 and Odoo (switches of the server, off by default)
 const PIPE = { on:false, odoo:false, iv:false, data:null, ivs:[] };
+const APPLY = { url:"" }; // lot 4: apply on mymatine.com (server setting POSTULER_URL)
+PUBLIC_CFG.then(() => renderHomeOffers()).catch(() => {});
+PUBLIC_CFG.then(c => { APPLY.url = c.postulerUrl || ""; if (APPLY.url && typeof curView !== "undefined" && ["postuler","offres"].includes(curView)) route(); });
 PUBLIC_CFG.then(c => { PIPE.on = !!c.pipelineV2; PIPE.odoo = !!c.odoo; PIPE.iv = !!c.intervieweurs; document.body.classList.toggle("pipe-v2", PIPE.on); document.body.classList.toggle("odoo-on", PIPE.odoo); document.body.classList.toggle("int-on", PIPE.iv); if (PIPE.on && typeof curView !== "undefined" && curView === "espace") renderEspace(); });
 // a real portrait of Lina (consenting person), when the recruiter has set one, replaces the drawn avatar everywhere
 const showPortrait = (v) => { if (v) document.querySelectorAll("img.avatar").forEach(i => { i.src = "/avatar?v=" + v; i.classList.add("photo"); }); };
@@ -2198,7 +2499,9 @@ async function decideMode(){
   }
   if (!(await micAllowed())) { if (oralOblig()) return "bloque:micro_refuse"; setMode("ecrit", "micro_refuse", true, pr.diag); return "ecrit"; }
   let r = null;
-  try { const x = await fetch("/api/oral/reserve", { method:"POST", headers:{ "content-type":"application/json", "x-mc":"1" }, body:JSON.stringify({ camp:J.campId }) }); r = x.ok ? await x.json() : null; } catch {}
+  try { const x = await fetch("/api/oral/reserve", { method:"POST", headers:{ "content-type":"application/json", "x-mc":"1" }, body:JSON.stringify({ camp:J.campId }) });
+    if (x.status === 409) { const j = await x.json().catch(() => ({})); J.creneauMsg = j.error?.message || ""; return "creneau"; } // lot 4: outside the booked slot
+    r = x.ok ? await x.json() : null; } catch {}
   if (r && !r.ok) {
     if (r.behavior === "report" || oralOblig()) return "report";
     setMode("ecrit", "plafond", true, pr.diag); return "ecrit";
@@ -2598,6 +2901,7 @@ $("b-iv").addEventListener("click", async () => {
   micTest = false; finals = ""; partial = ""; DICT.heardMs = 0; DICT.segStart = 0; voiceNote(""); status("");
   $("b-iv").disabled = true;
   const mode = await decideMode();
+  if (mode === "creneau") { $("b-iv").disabled = false; linaBook(J.creneauMsg); return; } // lot 4: back to the booking
   if (String(mode).startsWith("bloque:")) {
     // mandatory oral interview: it does not start in writing; the candidate is told what to fix, then retries
     $("b-iv").disabled = false;
@@ -4101,7 +4405,7 @@ async function renderPipeline(){
 $("pf-seuil").addEventListener("change", () => { try { localStorage.setItem("mc_pl_seuil", $("pf-seuil").value); } catch {} renderPipeline(); });
 /* ---- interviewer accounts (managers, partners): created here, temporary password shown once */
 function renderIvAdmin(){
-  const box = $("iv-admin"); box.innerHTML = ""; if (!PIPE.iv) return; // archived (INTERVIEWERS_ENABLED=false) box.append(el("h3",null,"Intervieweurs"), el("p","small muted","Managers et partners : ils se connectent sur " + location.origin + "/#intervieweur et ne voient que les dossiers que vous leur assignez (depuis la fiche du candidat)."));
+  const box = $("iv-admin"); box.innerHTML = ""; if (!PIPE.iv) return; // archived (INTERVIEWERS_ENABLED=false) box.append(el("h3",null,"Intervieweurs"), el("p","small muted","Managers et partners : ils se connectent sur " + location.origin + "/recruteur#intervieweur et ne voient que les dossiers que vous leur assignez (depuis la fiche du candidat)."));
   const t = el("table","t compact"); const hr = el("tr"); ["Nom","Rôle","Identifiant","",""].forEach(h => hr.append(el("th",null,h))); t.append(hr);
   PIPE.ivs.forEach(i => { const tr = el("tr"); tr.style.cursor = "default"; tr.append(el("td",null,i.nom + (i.actif ? "" : " (désactivé)")), el("td",null,i.role), el("td",null,i.login));
     const r = el("button","link","Nouveau mot de passe"); r.onclick = async () => { const x = await adminApi(`/api/admin/interviewers/${i.id}/reset`, "POST", {}); alert("Mot de passe provisoire (affiché une seule fois) : " + x.motDePasseProvisoire); };
@@ -4721,7 +5025,7 @@ function mailFor(c, av){
   const st = av?.valide || av?.propose?.statut || null, p = (c.prenom || "").trim(), poste = c.odooPoste || c.campagne || "";
   const sign = "\n\nBien cordialement,\nL’équipe recrutement de Matine Consulting";
   if (st === "eligible") { const why = pourquoiEligible(av);
-    return { objet:"Ta candidature chez Matine Consulting : la suite", corps:`Bonjour ${p},\n\nMerci pour ta candidature${poste ? " au poste « " + poste + " »" : ""}. Nous avons étudié ton dossier avec attention.\n\n${why ? "Ton profil répond à nos critères grâce à " + why + "." : "Ton profil répond à nos critères."} Nous souhaitons donc poursuivre le processus de recrutement avec toi.\n\nLa prochaine étape est un premier entretien. Nous t’enverrons très prochainement le lien pour réserver ton créneau ; merci de le faire dès réception.\n\nN’hésite pas à répondre à ce message si tu as une question.` + sign }; }
+    return { objet:"Ta candidature chez Matine Consulting : la suite", corps:`Bonjour ${p},\n\nMerci pour ta candidature${poste ? " au poste « " + poste + " »" : ""}. Nous avons étudié ton dossier avec attention.\n\n${why ? "Ton profil répond à nos critères grâce à " + why + "." : "Ton profil répond à nos critères."} Nous souhaitons donc poursuivre le processus de recrutement avec toi.\n\n${av?.lien?.url ? "La prochaine étape est un entretien virtuel d’environ 20 minutes avec Lina, notre intervieweuse virtuelle. Avec ton lien personnel ci-dessous, tu peux le passer aujourd’hui ou réserver le jour et l’heure qui te conviennent :\n\n" + av.lien.url + "\n\nCe lien est personnel et valable jusqu’au " + new Date(av.lien.expiresAt).toLocaleDateString("fr-FR") + ". Prévois un ordinateur avec Chrome ou Edge, un micro et un endroit calme." : "La prochaine étape est un premier entretien. Nous t’enverrons très prochainement le lien pour réserver ton créneau ; merci de le faire dès réception."}\n\nN’hésite pas à répondre à ce message si tu as une question.` + sign }; }
   if (st === "non_eligible") return { objet:"Ta candidature chez Matine Consulting", corps:`Bonjour ${p},\n\nMerci pour l’intérêt que tu portes à Matine Consulting et pour ta candidature${poste ? " au poste « " + poste + " »" : ""}.\n\nAprès une étude attentive de ton dossier, nous ne sommes pas en mesure d’y donner une suite favorable pour le moment. Nous te souhaitons une belle réussite dans tes projets.` + sign };
   return { objet:"Ta candidature chez Matine Consulting", corps:`Bonjour ${p},\n\n` + sign };
 }
@@ -4732,6 +5036,16 @@ function mailLink(c, av){
   b.setAttribute("aria-label", "E-mail à " + ((c.prenom || "") + " " + (c.nom || "")).trim()); b.style.cssText = "padding:3px 10px;font-size:13px"; b.dataset.mail = st;
   b.onclick = (e) => { e.stopPropagation(); if (!av?.valide && av?.propose && !confirm("L’avis n’est pas encore validé (proposé : " + (AV_FR[av.propose.statut] || "—") + "). Ouvrir quand même cet e-mail ?")) return; location.href = b.dataset.href; };
   return b;
+}
+// lot 4: where the candidate is on his personal link (sent? opened? interview booked?)
+function suiviLien(a){
+  const d = el("div","small");
+  if (!a?.lien) d.append(el("span","muted", a?.valide === "eligible" ? "Lien : —" : "Lien : après l’avis « éligible »"));
+  else if (a.lien.expire) d.append(el("span",null,"Lien expiré"));
+  else d.append(el("span",null, a.lien.ouvertAt ? "Lien ouvert le " + new Date(a.lien.ouvertAt).toLocaleDateString("fr-FR") : "Lien pas encore ouvert"));
+  if (a?.rdv) d.append(el("div",null, a.rdv.mode === "libre" ? "Entretien : sans rendez-vous (" + new Date(a.rdv.debut).toLocaleDateString("fr-FR") + ")" : "Entretien réservé : " + new Date(a.rdv.debut).toLocaleString("fr-FR", { weekday:"short", day:"numeric", month:"short", hour:"2-digit", minute:"2-digit", timeZone:"Africa/Tunis" })));
+  else if (a?.lien && !a.lien.expire) d.append(el("div","muted","Entretien : pas encore réservé"));
+  return d;
 }
 function pdfLink(c){
   if (!/^[a-f0-9]{32}$/.test(c.cvAsset || "")) return null;
@@ -4778,6 +5092,7 @@ async function renderAvis(){
       const td0 = el("td"); td0.append(cb);
       const why = el("td"); why.append(el("div","small",a.propose?.raison || "—")); if (a.propose?.criteres) why.append(critList(a.propose.criteres, true)); const ex = a.propose?.preuves?.[0]?.extrait; if (ex) why.append(el("div","av-ex","« " + ex + " »"));
       const val = el("td"); if (a.valide) { val.append(avChip(a.valide)); val.append(el("div","small muted",(a.validePar || "") + (a.valideAt ? " · " + new Date(a.valideAt).toLocaleDateString("fr-FR") : ""))); } else val.append(el("span","small muted","à valider"));
+      if (a.valide === "eligible") val.append(suiviLien(a));
       const act = el("td"); act.style.whiteSpace = "nowrap"; const o = el("button","link","Ouvrir la fiche"); o.onclick = () => openSheet(a.c.id); act.append(o);
       const pTd = el("td"); pTd.append(avChip(a.propose?.statut, " (proposé)"));
       tr.append(td0, el("td",null,((a.c.prenom || "") + " " + (a.c.nom || "")).trim() || "—"), el("td","small",a.c.campagne || a.c.campagneId || ""), pTd, why, val, act); t.append(tr);
@@ -4812,6 +5127,15 @@ function avisCard(c){
     const bn = el("button","btn ghost sm","Non éligible"); bn.id = "av-card-non"; bn.onclick = go("non_eligible");
     const br = el("button","link","Recalculer"); br.title = "Proposer de nouveau à partir du texte actuel du CV"; br.onclick = async () => { await adminApi("/api/admin/avis/recalculer", "POST", { key:c.key }).catch(e => alert(e.message)); renderAdmin(); };
     row.append(be, bn, mo, br); k.append(row);
+    // lot 4: the personal link (no account) and the booking of the interview with Lina
+    if (a.valide === "eligible") {
+      const lk = el("div"); lk.id = "av-lien"; lk.style.cssText = "border-top:1px solid var(--line);padding-top:10px;margin-top:6px";
+      lk.append(el("b",null,"Lien personnel du candidat"), suiviLien(a));
+      const lr = el("div"); lr.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:6px";
+      if (a.lien?.url) { const cp = el("button","btn ghost sm","Copier le lien"); cp.onclick = async () => { try { await navigator.clipboard.writeText(a.lien.url); cp.textContent = "Lien copié"; } catch { prompt("Lien personnel :", a.lien.url); } }; lr.append(cp); }
+      const nl = el("button","link", a.lien?.url ? "Nouveau lien (l’ancien est désactivé)" : "Créer le lien"); nl.onclick = async () => { await adminApi("/api/admin/lien", "POST", { key:c.key, renouveler:!!a.lien?.url }).catch(e => alert(e.message)); try { avCount((await adminApi("/api/admin/avis")).items); } catch {} renderAdmin(); };
+      lr.append(nl); lk.append(lr); k.append(lk);
+    }
     if (a.historique?.length) { const dt = el("details"); dt.append(el("summary",null,"Historique de l’avis")); const ul = el("ul","list"); a.historique.forEach(h => ul.append(el("li","small",`${new Date(h.at).toLocaleString("fr-FR")} · ${h.de ? AV_FR[h.de] + " → " : ""}${AV_FR[h.vers]} (proposé : ${AV_FR[h.propose] || "—"}) · ${h.par}${h.motif ? " · " + h.motif : ""}`))); dt.append(ul); k.append(dt); }
   }).catch(() => { k.innerHTML = ""; k.append(el("h3",null,"Avis sur le CV"), el("p","muted","Avis indisponible pour le moment.")); });
   return k;

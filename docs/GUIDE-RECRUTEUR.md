@@ -1,6 +1,6 @@
 # Guide du recruteur (1 page)
 
-**Accès** : https://matine-recrutement.alwaysdata.net/#admin. La session dure 12 heures.
+**Accès** : https://matine-recrutement.alwaysdata.net/recruteur (adresse séparée du site candidat). La session dure 12 heures.
 
 **1. Ouvrir une campagne** (onglet *Campagnes*, bouton *Nouvelle campagne*)
 - **Type** : Stage PFE ou CDI. Les questions, la grille d'évaluation et les champs du formulaire suivent le type choisi.

@@ -20,7 +20,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   try {
     // recruiter creates a campaign
     const A = await page();
-    await A.goto(BASE + "/#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
+    await A.goto(BASE + "/recruteur#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
     await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
     await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden"));
     const campId = await A.evaluate(async () => { const db = await claude.use("db"); return (await db.collection("campagnes").add({ titre: "Stage PFE 2027", specialites: ["strategie"], active: true, visibilite: "publique", modeEntretien: "ecrit", createdAt: new Date().toISOString() })).id; });
@@ -30,7 +30,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     await C.goto(BASE + "/candidat");
     const nav = await C.$eval("header nav", e => e.textContent);
     ok("menu: no recruiter link", !/recruteur/i.test(nav) && !(await C.$('header a[href="#admin"]')), nav);
-    ok("menu: 'Mon espace candidat'", /Mon espace candidat/.test(nav));
+    ok("'Mon espace candidat' reachable (footer link; the menu follows the proposed application)", !!(await C.$('.foot a[href="#espace"]')));
     ok("home page: no dashboard button", !(await C.$('a[href="#admin"]')));
     await C.goto(BASE + "/#espace");
     ok("espace, new visitor: login form + link to the offers", await waitFor(C, () => !document.getElementById("esp-login").classList.contains("hidden") && /Pas encore candidat/.test(document.getElementById("esp-empty").textContent)));

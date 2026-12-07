@@ -24,7 +24,7 @@ function ffmpeg() { const r = spawnSync(process.execPath, ["-e", "1"]); void r; 
   try {
     /* ---------- recruiter: texts to film */
     const A = await newPage(await browser.createBrowserContext());
-    await A.goto(BASE + "#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
+    await A.goto(BASE + "recruteur#admin"); await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
     await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
     await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden"));
     await A.click('.side a[data-tab="systeme"]');

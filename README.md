@@ -27,7 +27,7 @@ npm start                 # http://localhost:3000
 ```
 
 - Page candidat : `http://localhost:3000/#postuler`
-- Espace recruteur : `http://localhost:3000/#admin`
+- Espace recruteur : `http://localhost:3000/recruteur` (adresse séparée : le site candidat n'y mène jamais)
 
 ## Mise en production
 

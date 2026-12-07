@@ -166,14 +166,15 @@ export function purgePipelineOfUid(db, uid) {
   if (!/^[a-f0-9]{32}$/.test(String(uid))) return;
   try { for (const r of db.prepare("SELECT DISTINCT key FROM (SELECT key FROM pipeline_state UNION SELECT key FROM email_queue UNION SELECT key FROM stage_feedback UNION SELECT key FROM stage_decision UNION SELECT key FROM pipeline_history UNION SELECT key FROM stage_assignment) WHERE key LIKE ?").all(uid + "__%")) purgePipeline(db, r.key, true); } catch {} // pipeline tables absent: nothing to purge
   // opinion on the CV (migration 010): it quotes the CV, so it goes with the person
-  for (const t of ["avis_cv", "avis_historique"]) { try { db.prepare(`DELETE FROM ${t} WHERE key LIKE ?`).run(uid + "__%"); } catch {} }
+  for (const t of ["avis_cv", "avis_historique", "liens_candidat", "rdv_lina"]) { try { db.prepare(`DELETE FROM ${t} WHERE key LIKE ?`).run(uid + "__%"); } catch {} }
 }
 export function purgePipeline(db, key, all) {
   const run = (sql, ...a) => { try { db.prepare(sql).run(...a); } catch {} };
   run("DELETE FROM email_queue WHERE key = ?", key);
   run("DELETE FROM stage_assignment WHERE key = ?", key);
   // opinion on the CV: anonymisation keeps the status only (statistics), erasure removes everything
-  if (all) { run("DELETE FROM avis_cv WHERE key = ?", key); run("DELETE FROM avis_historique WHERE key = ?", key); }
+  run("DELETE FROM liens_candidat WHERE key = ?", key); // a personal link never outlives the application's data
+  if (all) { run("DELETE FROM avis_cv WHERE key = ?", key); run("DELETE FROM avis_historique WHERE key = ?", key); run("DELETE FROM rdv_lina WHERE key = ?", key); }
   else { run("UPDATE avis_cv SET propose = json_object('statut', json_extract(propose, '$.statut'), 'regle', json_extract(propose, '$.regle')), motif = NULL WHERE key = ?", key); run("UPDATE avis_historique SET motif = NULL, propose = NULL WHERE key = ?", key); }
   if (all) {
     for (const t of ["stage_feedback", "stage_decision", "pipeline_history", "pipeline_state"]) run(`DELETE FROM ${t} WHERE key = ?`, key);

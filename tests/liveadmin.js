@@ -9,7 +9,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const browser = await puppeteer.launch({ executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", headless: "new", args: ["--no-sandbox"] });
   const A = await browser.newPage(); const errs = []; A.on("pageerror", e => errs.push(e.message)); A.on("console", m => { if (m.type() === "error") errs.push("console: " + m.text()); });
   const api = []; A.on("response", r => { if (r.url().includes("/api/") && r.status() >= 400) api.push(r.status() + " " + r.url()); });
-  await A.goto(BASE + "/#admin", { waitUntil: "networkidle2" });
+  await A.goto(BASE + "/recruteur#admin", { waitUntil: "networkidle2" });
   await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
   await sleep(4000);
   await A.click('.side a[data-tab="cands"]'); await sleep(4000);

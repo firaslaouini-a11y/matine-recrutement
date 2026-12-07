@@ -24,7 +24,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   try {
     /* ---------------- recruiter: login + create a campaign */
     const adminCtx = await browser.createBrowserContext(); const A = await newPage(adminCtx);
-    await A.goto(BASE + "#admin");
+    await A.goto(BASE + "recruteur#admin");
     ok("admin: login form shown", await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden")));
     await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", "mauvais-mot-de-passe"); await A.click("#adm-login button");
     ok("admin: wrong password refused", await waitFor(A, () => !document.getElementById("adm-login-err").classList.contains("hidden")));

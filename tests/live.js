@@ -21,7 +21,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const det = await C.evaluate(async () => { const mp = await import("/vendor/face/vision_bundle.mjs"); const f = await mp.FilesetResolver.forVisionTasks("/vendor/face/wasm"); const d = await mp.FaceDetector.createFromOptions(f, { baseOptions: { modelAssetPath: "/vendor/face/face.tflite", delegate: "CPU" }, runningMode: "IMAGE" }); return !!d; }).catch(e => "ERR " + e.message);
     ok("face detector loads from the site (" + Math.round((Date.now() - t0) / 1000) + " s)", det === true, det);
     const A = await (await browser.createBrowserContext()).newPage(); A.on("pageerror", e => errors.push(e.message));
-    await A.goto(BASE + "/#admin", { waitUntil: "networkidle2", timeout: 60000 });
+    await A.goto(BASE + "/recruteur#admin", { waitUntil: "networkidle2", timeout: 60000 });
     await waitFor(A, () => !document.getElementById("adm-login").classList.contains("hidden"));
     await A.type("#adm-user", USER); await A.type("#adm-pw", PW); await A.click("#adm-login button");
     ok("recruiter login with the production password", await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden")));
