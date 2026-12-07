@@ -81,3 +81,11 @@ Tout ce qui est décrit dans `ETAT-ET-PROMPTS.txt` (partie 1) doit fonctionner �
    3. redémarrer le site.
 
 **Règle** : aucune migration ne supprime ni ne renomme une colonne ou un champ existant.
+
+## Mise en production des parties 1 et 2 (8 décembre 2026)
+
+- Étiquettes : `v4-pipeline` (partie 1, pipeline) et `v5-odoo` (partie 2, recueil des CV d'Odoo), posée sur le commit déployé.
+- Archive complète : `C:\Users\Firas AOUINI\Downloads\matine-v5-odoo.bundle` (vérifiée), à copier dans le dossier synchronisé avec SharePoint ou OneDrive.
+- Sauvegarde des données : faite par `deploy\push-alwaysdata.ps1` juste avant le déploiement (dossier `backups/` du serveur).
+- Déployé avec `PIPELINE_V2_ENABLED=false` et `ODOO_ENABLED=false` : comportement identique à la v3 jusqu'à l'activation.
+- Retour arrière : niveau 1 (interrupteurs), niveau 2 (`git switch -c retour-v3 v3-avant-pipeline`, testé par `tests/retour-arriere.js`), niveau 3 (restauration, sur demande explicite seulement).
