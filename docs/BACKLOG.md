@@ -11,6 +11,32 @@
 
 Règle constante : **chaque décision qui touche un candidat passe par une action humaine**.
 
+## Ordre d'urgence décidé le 7 décembre 2026 (après-midi)
+
+**Parcours visé :**
+1. Le CV arrive par Odoo.
+2. La plateforme juge le CV et donne son avis, que le recruteur valide.
+3. Un e-mail adéquat est préparé et envoyé **par Odoo** sur clic du recruteur.
+4. Le candidat retenu **choisit un créneau** pour son premier entretien avec Lina.
+5. La transcription est mise à disposition du recruteur, qui le fait passer à la deuxième étape.
+
+**Lots :**
+- **Lot 2 : archivage et avis sur le CV.**
+  - Interrupteur qui masque, sans rien supprimer, les comptes intervieweur, les feedbacks RH, manager et partner, et le dépôt du CV sur le site.
+  - Avis d'éligibilité (règle ci-dessous).
+- **Lot 3 : e-mails selon l'avis, envoyés par Odoo.** Modèles :
+  - refus ;
+  - invitation avec le lien de prise de créneau ;
+  - relance.
+  Les e-mails sont préparés, puis envoyés sur clic, un seul par type et par dossier. La plateforme crée l'e-mail dans Odoo, rattaché à la candidature et visible dans son historique, puis demande à Odoo de l'envoyer.
+  **Seule écriture autorisée dans Odoo :** la création et l'envoi d'un `mail.mail`. Le droit a été vérifié le 7 décembre (`check_access_rights`, sans rien modifier) : création possible, un serveur sortant configuré, file d'envoi d'Odoo toutes les heures.
+- **Lot 4 : créneaux pour l'entretien avec Lina.**
+  - Le recruteur ouvre des créneaux par campagne, dans la limite de 20 entretiens par jour.
+  - Le candidat réserve son créneau, et l'entretien s'ouvre pendant ce créneau.
+  - La transcription est sur la fiche, avec le bouton « Passer à la deuxième étape ».
+
+Les priorités 5 à 7 du tableau ci-dessous (visibilité, évaluateurs, validation à plusieurs niveaux) passent après les lots 2 à 4.
+
 | Priorité | Tâche | Objectif | Effort | Dépend de |
 |---|---|---|---|---|
 | 1 | **Mise en service de la synchronisation** | Déploiement avec `ODOO_SYNC_ENABLED=false`, lecture à blanc, relier les postes, activation, contrôle des 10 premiers dossiers ensemble | 0,5 jour | validation du lot 1 |
