@@ -117,3 +117,4 @@ Tout ce qui est décrit dans `ETAT-ET-PROMPTS.txt` (partie 1) doit fonctionner �
 - Aucune écriture dans Odoo (décision de l'administrateur : envoi des e-mails par Odoo reporté).
 - Retour arrière : redéployer `v5.2-sync-odoo` (les tables de l'avis sont ignorées par l'ancien code) ou `v3b-avant-sync-odoo`.
 - 4.5.0 (`v5.5-parcours-candidat`, 7 décembre 2026, 19 h 03) : parcours du candidat Odoo (lien personnel, réservation, suivi), site public repris de l'application proposée, espace recruteur séparé sur `/recruteur`. Migration 011 (additive). 917 vérifications, 81/81 documents. Retour arrière : redéployer `v5.3.1-odoo-complet` (les tables `liens_candidat` et `rdv_lina` sont ignorées par l'ancien code ; l'espace recruteur revient alors sur `/#admin`).
+- 4.5.1 (`v5.5.1-stage-mymatine`, 7 décembre 2026) : stages PFE vers l'offre mymatine.com (intern-41), plus de catalogue de sujets. Aucune migration. Retour arrière : redéployer `v5.5-parcours-candidat`.
