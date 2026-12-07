@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const AVIS_VERSION = 1;
+export const AVIS_VERSION = 2; // 2: the three conditions are always examined (criteres)
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const STATUTS = { eligible: "Éligible", a_verifier: "À vérifier", non_eligible: "Non éligible" };
 
@@ -46,11 +46,24 @@ function find(text, lines, e) {
   return null;
 }
 
-/* avisCv({ texte, odoo }, ref) → { statut, regle, raison, preuves: [{ type, libelle, extrait }], indices: [...], version } */
+/* avisCv({ texte, odoo }, ref) → { statut, regle, raison, criteres: [{ id, libelle, etat, detail, extrait }], preuves, indices, version }
+   The three conditions are ALWAYS examined (not only the first met), so that the recruiter sees, condition by condition,
+   what was found in the CV: etat « oui », « a_verifier » (a hint to confirm), « non », or « inconnu » (CV unreadable). */
+export const CRITERES = [
+  { id: "ecole", libelle: "École reconnue (école d’ingénieurs publique tunisienne, IHEC Carthage, TBS, ENIT)" },
+  { id: "conseil", libelle: "Expérience en conseil ou en fonds d’investissement (stage compris)" },
+  { id: "etranger", libelle: "École étrangère" },
+];
 export function avisCv({ texte, odoo = {} }, ref) {
   const text = String(texte || "");
-  const out = (statut, regle, raison, preuves = [], indices = []) => ({ statut, regle, raison, preuves, indices, version: AVIS_VERSION });
-  if (text.replace(/\s+/g, " ").trim().length < 200) return out("a_verifier", null, "Texte du CV illisible ou absent (CV scanné ?) : à lire dans le PDF.");
+  const crit = (id, etat, detail = "", extraitTxt = "") => ({ id, libelle: CRITERES.find(c => c.id === id).libelle, etat, detail, extrait: extraitTxt });
+  const out = (statut, regle, raison, criteres, preuves = [], indices = []) => ({ statut, regle, raison, criteres, preuves, indices, version: AVIS_VERSION });
+  if (text.replace(/\s+/g, " ").trim().length < 200) {
+    const c2 = odoo.anneesConseil > 0 ? crit("conseil", "oui", `${odoo.anneesConseil} an(s) selon la fiche Odoo`) : crit("conseil", "inconnu", "CV illisible");
+    if (odoo.anneesConseil > 0) return out("eligible", 2, "Expérience en conseil : fiche Odoo (CV illisible, à lire dans le PDF)", [crit("ecole", "inconnu", "CV illisible"), c2, crit("etranger", "inconnu", "CV illisible")],
+      [{ type: "odoo", libelle: "Odoo : expérience en consulting", extrait: `${odoo.anneesConseil} an(s) selon la fiche Odoo` }]);
+    return out("a_verifier", null, "Texte du CV illisible ou absent (CV scanné ?) : à lire dans le PDF.", [crit("ecole", "inconnu", "CV illisible"), c2, crit("etranger", "inconnu", "CV illisible")]);
+  }
   const lines = []; let at = 0;
   for (const l of text.split("\n")) { lines.push({ n: norm(l), at }); at += l.length + 1; }
   const E = compile(ref.ecoles?.ecoles), S = compile(ref.structures?.structures);
@@ -58,40 +71,38 @@ export function avisCv({ texte, odoo = {} }, ref) {
   // a generic entry (« IHEC » alone, « ESSEC », « Dauphine ») gives way to a more precise one of the same group
   const ecoles = found.filter(x => !(x.e.generique && found.some(y => y !== x && y.e.groupe && y.e.groupe === x.e.groupe)));
   const pr = (x, type) => ({ type, libelle: x.e.nom, extrait: extrait(text, x.m.idx, x.m.len) });
-
-  // 1. a recognised school
-  const reconnues = ecoles.filter(x => x.e.reconnue);
-  if (reconnues.length) return out("eligible", 1, "École reconnue : " + reconnues.map(x => x.e.nom).join(", "), reconnues.map(x => pr(x, "ecole")));
-  const ambigues = ecoles.filter(x => x.e.ambigue);
-
-  // 2. consulting or investment fund: a structure of the list or a clear expression → éligible; a weak hint → à vérifier
-  const structures = S.map(e => ({ e, m: find(text, lines, e) })).filter(x => x.m);
-  const fort = (ref.structures?.motsClesForts || []).map(k => ({ k, re: new RegExp(`(^| )${esc(norm(k))}( |$)`) }));
-  const faible = (ref.structures?.motsClesFaibles || []).map(k => ({ k, re: new RegExp(`(^| )${esc(norm(k))}( |$)`) }));
   const hit = (list) => { for (const { k, re } of list) for (const l of lines) if (re.test(l.n)) return { k, extrait: extrait(text, l.at) }; return null; };
-  const f = hit(fort);
-  if (structures.length || f || odoo.anneesConseil > 0) {
-    const preuves = structures.map(x => pr(x, x.e.type === "fonds" ? "fonds" : "cabinet"));
-    if (f) preuves.push({ type: "expression", libelle: f.k, extrait: f.extrait });
-    if (odoo.anneesConseil > 0) preuves.push({ type: "odoo", libelle: "Odoo : expérience en consulting", extrait: `${odoo.anneesConseil} an(s) selon la fiche Odoo` });
-    const qui = structures.length ? structures.map(x => x.e.nom).join(", ") : f ? "« " + f.k + " »" : "fiche Odoo";
-    return out("eligible", 2, "Expérience en conseil ou en fonds d’investissement : " + qui, preuves, ambigues.map(x => pr(x, "ecole_ambigue")));
-  }
+  const kw = (list) => (list || []).map(k => ({ k, re: new RegExp(`(^| )${esc(norm(k))}( |$)`) }));
 
-  // 3. a foreign school: a school of the foreign list, or a line with a higher-education word and a foreign country or city
+  // condition 1: a recognised school
+  const reconnues = ecoles.filter(x => x.e.reconnue), ambigues = ecoles.filter(x => x.e.ambigue), autres = ecoles.filter(x => !x.e.reconnue && !x.e.etrangere && !x.e.ambigue);
+  const c1 = reconnues.length ? crit("ecole", "oui", reconnues.map(x => x.e.nom).join(", "), pr(reconnues[0], "ecole").extrait)
+    : ambigues.length ? crit("ecole", "a_verifier", "à confirmer : " + ambigues.map(x => x.e.nom).join(", "), pr(ambigues[0], "ecole").extrait)
+    : crit("ecole", "non", autres.length ? "école trouvée, hors des critères : " + autres.map(x => x.e.nom).join(", ") : "aucune école reconnue trouvée", autres[0] ? pr(autres[0], "ecole").extrait : "");
+  // condition 2: consulting or investment fund (a structure of the list, a clear expression, or the Odoo field); a weak hint → à vérifier
+  const structures = S.map(e => ({ e, m: find(text, lines, e) })).filter(x => x.m), f = hit(kw(ref.structures?.motsClesForts)), w = hit(kw(ref.structures?.motsClesFaibles));
+  const preuves2 = structures.map(x => pr(x, x.e.type === "fonds" ? "fonds" : "cabinet"));
+  if (f) preuves2.push({ type: "expression", libelle: f.k, extrait: f.extrait });
+  if (odoo.anneesConseil > 0) preuves2.push({ type: "odoo", libelle: "Odoo : expérience en consulting", extrait: `${odoo.anneesConseil} an(s) selon la fiche Odoo` });
+  const fort = structures.length || f || odoo.anneesConseil > 0;
+  const c2 = fort ? crit("conseil", "oui", structures.length ? structures.map(x => x.e.nom).join(", ") : f ? "« " + f.k + " »" : `${odoo.anneesConseil} an(s) selon la fiche Odoo`, preuves2[0]?.extrait || "")
+    : w ? crit("conseil", "a_verifier", "indice à confirmer : « " + w.k + " »", w.extrait) : crit("conseil", "non", "ni cabinet de conseil ni fonds d’investissement trouvés");
+  // condition 3: a foreign school (of the foreign list, or a higher-education line with a foreign country or city)
   const etrangeres = ecoles.filter(x => x.e.etrangere);
-  if (etrangeres.length) return out("eligible", 3, "École étrangère : " + etrangeres.map(x => x.e.nom).join(", "), etrangeres.map(x => pr(x, "ecole_etrangere")));
   const PAYS = (ref.ecoles?.lieuxEtrangers || []).map(p => new RegExp(`(^| )${esc(norm(p))}( |$)`));
   const SUP = /(^| )(universite|university|universitat|universidad|ecole|school|institut|institute|college|business school|faculte|faculty|master|msc|mba|bachelor|licence|diplome|degree)( |$)/;
   const TN = /(^| )(tunisie|tunisia|tunis|sfax|sousse|monastir|gabes|bizerte|nabeul|kairouan|gafsa|carthage|manouba|ariana|ben arous|mahdia|jendouba|beja|medenine|tozeur|kef|siliana|zaghouan|kasserine|sidi bouzid|tataouine|kebili)( |$)/;
-  const etr = lines.find(l => SUP.test(l.n) && PAYS.some(re => re.test(l.n)) && !TN.test(l.n));
-  if (etr) return out("eligible", 3, "École étrangère (lieu hors de Tunisie)", [{ type: "ecole_etrangere", libelle: "établissement hors de Tunisie", extrait: extrait(text, etr.at) }]);
+  const etr = etrangeres.length ? null : lines.find(l => SUP.test(l.n) && PAYS.some(re => re.test(l.n)) && !TN.test(l.n));
+  const c3 = etrangeres.length ? crit("etranger", "oui", etrangeres.map(x => x.e.nom).join(", "), pr(etrangeres[0], "ecole_etrangere").extrait)
+    : etr ? crit("etranger", "oui", "établissement hors de Tunisie", extrait(text, etr.at)) : crit("etranger", "non", "aucune école étrangère trouvée");
+  const criteres = [c1, c2, c3];
 
-  // ambiguous: a school that may be the right one, or a weak hint of consulting
-  const w = hit(faible);
-  if (ambigues.length || w) return out("a_verifier", null, [ambigues.length && "École à confirmer : " + ambigues.map(x => x.e.nom).join(", "), w && "Indice d’expérience en conseil à confirmer : « " + w.k + " »"].filter(Boolean).join(" · "),
-    [...ambigues.map(x => pr(x, "ecole_ambigue")), ...(w ? [{ type: "indice", libelle: w.k, extrait: w.extrait }] : [])]);
-  const autres = ecoles.filter(x => !x.e.reconnue && !x.e.etrangere && !x.e.ambigue);
+  // the decision, in the order of the rule
+  if (c1.etat === "oui") return out("eligible", 1, "École reconnue : " + c1.detail, criteres, reconnues.map(x => pr(x, "ecole")));
+  if (c2.etat === "oui") return out("eligible", 2, "Expérience en conseil ou en fonds d’investissement : " + c2.detail, criteres, preuves2, ambigues.map(x => pr(x, "ecole_ambigue")));
+  if (c3.etat === "oui") return out("eligible", 3, "École étrangère : " + c3.detail, criteres, etrangeres.length ? etrangeres.map(x => pr(x, "ecole_etrangere")) : [{ type: "ecole_etrangere", libelle: "établissement hors de Tunisie", extrait: c3.extrait }]);
+  if (c1.etat === "a_verifier" || c2.etat === "a_verifier") return out("a_verifier", null, [c1.etat === "a_verifier" && "École " + c1.detail, c2.etat === "a_verifier" && "Expérience en conseil : " + c2.detail].filter(Boolean).join(" · "), criteres,
+    [...ambigues.map(x => pr(x, "ecole_ambigue")), ...(c2.etat === "a_verifier" ? [{ type: "indice", libelle: w.k, extrait: w.extrait }] : [])]);
   return out("non_eligible", null, autres.length ? "École hors des critères : " + autres.map(x => x.e.nom).join(", ") + " ; ni conseil ni fonds d’investissement, ni école étrangère" : "Aucune école reconnue, ni expérience en conseil ou en fonds d’investissement, ni école étrangère trouvée dans le CV",
-    autres.map(x => pr(x, "ecole")));
+    criteres, autres.map(x => pr(x, "ecole")));
 }

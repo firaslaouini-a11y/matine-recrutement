@@ -1,7 +1,7 @@
 /* Avis sur le CV (lot 2), stored apart from the dossier (tables avis_cv and avis_historique, migration 010): the candidate
    can read his dossier, never the internal opinion. The platform PROPOSES (avis-cv.js, no AI); the recruiter VALIDATES or
    CORRECTS, one by one or in a batch; every validation is kept (who, when, former and new value, reason) and journalled. */
-import { avisCv, loadReferentiels, STATUTS } from "./avis-cv.js";
+import { avisCv, loadReferentiels, STATUTS, AVIS_VERSION } from "./avis-cv.js";
 
 const KEY_RE = /^([a-f0-9]{32})__([A-Za-z0-9_-]{1,64})$/;
 export const FINAUX = ["eligible", "non_eligible"]; // a validated opinion is one of these; « à vérifier » is only proposed
@@ -16,7 +16,7 @@ export function makeAvisStore({ db, docData, dataDir, now = () => Date.now(), jo
   // the proposal: computed once, again when the CV text changes (force) or when the referentials change (version)
   function proposer(key, { force = false } = {}) {
     const d = dossierOf(key); if (!d) return null;
-    const cur = row(key), sig = String(d.cvTexte || "").length + ":" + (d.odooAnneesConseil || 0) + ":" + (REF.ecoles?.version || "") + ":" + (REF.structures?.version || "");
+    const cur = row(key), sig = "v" + AVIS_VERSION + ":" + String(d.cvTexte || "").length + ":" + (d.odooAnneesConseil || 0) + ":" + (REF.ecoles?.version || "") + ":" + (REF.structures?.version || "");
     if (cur?.propose && !force && cur.propose.sig === sig) return cur;
     const p = { ...avisCv({ texte: d.cvTexte, odoo: { anneesConseil: d.odooAnneesConseil } }, REF), sig };
     db.prepare("INSERT INTO avis_cv(key, propose, propose_at) VALUES(?, ?, ?) ON CONFLICT(key) DO UPDATE SET propose = excluded.propose, propose_at = excluded.propose_at").run(key, JSON.stringify(p), now());

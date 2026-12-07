@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## 4.3.2 (7 décembre 2026) : conditions d'éligibilité expliquées, bouton e-mail, PDF dans la liste
+
+- **Les 3 conditions d'éligibilité sont toujours examinées** et affichées, chacune avec ✓ (remplie), ? (à confirmer), ✗ (non remplie) ou … (CV illisible), ce qui a été trouvé et l'extrait du CV :
+  - école reconnue ;
+  - expérience en conseil ou en fonds d'investissement ;
+  - école étrangère.
+  Elles apparaissent sur la fiche (carte « Avis sur le CV ») et, en version courte, dans l'onglet Avis CV. Les avis déjà calculés sont recalculés automatiquement ; les validations sont conservées.
+- **Bouton « ✉ E-mail »** sur la ligne du candidat. C'est un vrai bouton, qui ouvre votre messagerie.
+  - Le corps est rempli aussi quand l'avis n'est que proposé, après une confirmation.
+  - L'e-mail d'invitation explique pourquoi le profil répond aux critères (« ta formation (ENIT) », « ton expérience en conseil ou en fonds d'investissement », « ta formation à l'étranger ») et annonce la prochaine étape (le lien pour réserver le premier entretien).
+- **Bouton « PDF »** sur la ligne du candidat, dans la liste complète, en plus de la fiche.
+
 ## 4.3.1 (7 décembre 2026) : candidatures Odoo reçues en entier, bouton e-mail
 
 - **Une campagne par poste Odoo, créée automatiquement.** Elle s'appelle « Odoo · <poste> » et reste inactive, donc invisible des candidats. Plus aucune candidature n'attend qu'on relie son poste : chacune arrive avec son dossier complet (nom, e-mail, téléphone, PDF et texte du CV, diplôme, profil, avis proposé) et apparaît dans le tableau des candidats.
