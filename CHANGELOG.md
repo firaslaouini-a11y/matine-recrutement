@@ -12,6 +12,7 @@ Le flux va dans un seul sens, d'Odoo vers la plateforme. Rien n'est écrit dans 
   - **alerte** après 30 minutes d'échecs (journal, onglet Odoo, onglet Système) ;
   - correction : le curseur n'avançait pas à la toute première lecture.
 - **Candidatures archivées dans Odoo :** le dossier est marqué « retirée dans Odoo ». **Candidatures supprimées dans Odoo :** contrôle quotidien, dossier marqué « supprimée dans Odoo ». Dans les deux cas, le dossier est conservé et le recruteur est prévenu.
+- **Réception par lot (1, 2, 5 ou 10 candidatures, sur clic)**, même synchronisation automatique désactivée, pour tester pas à pas. Un **tableau des candidatures vues dans Odoo** montre pour chacune si elle est reçue, l'état du CV et du texte, avec les liens vers la fiche et vers Odoo.
 - **Lecture à blanc :** elle compte ce que ferait une synchronisation (à créer, déjà reçues, en attente d'un poste, archivées, CV) sans rien écrire.
 - **Interrupteurs :**
   - `ODOO_SYNC_ENABLED` (false : onglet et lecture à blanc seulement) ;
@@ -19,7 +20,7 @@ Le flux va dans un seul sens, d'Odoo vers la plateforme. Rien n'est écrit dans 
   Les anciens noms restent reconnus.
 - **Supervision dans l'onglet Système :** dernière lecture, reçues aujourd'hui et sur 7 jours, erreurs, postes non reliés, CV sans texte lisible, retirées. Le quota de stockage par défaut passe à 10 Go, avec une alerte critique à 95 %.
 - **MCP 1.3.0 :** outil `odoo_sync_status` (19 outils), en lecture, sans donnée personnelle.
-- Tests : `lot-t` (39 vérifications), `lot-r` mis à jour.
+- Tests : `lot-t` (46 vérifications), `lot-r` mis à jour.
 
 ## 4.1.0 (décembre 2026, branche feature/odoo, pas encore en ligne)
 

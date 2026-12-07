@@ -9,9 +9,16 @@ export async function routeOdoo(ctx, req, res, url, p, who) {
       if (!ODOO) return fail(res, 404, "not_found");
       if (!who.admin) return fail(res, 401, "not_granted");
       if (p === "/api/admin/odoo/status" && req.method === "GET") return json(res, 200, ODOO_SYNC.status());
-      if (p === "/api/admin/odoo/sync" && req.method === "POST") { if (limited("odoosync", 6, 60000)) return fail(res, 429, "rate_limited"); return json(res, 200, await ODOO_SYNC.run({ manuel: true })); }
+      if (p === "/api/admin/odoo/sync" && req.method === "POST") {
+        if (limited("odoosync", 12, 60000)) return fail(res, 429, "rate_limited");
+        const b = await readJson(req, 1024).catch(() => ({})), limite = Number(b?.limite) || 0;
+        if (limite && !(Number.isInteger(limite) && limite >= 1 && limite <= 50)) return json(res, 400, { error: { code: "invalid_argument", message: "lot de 1 à 50 candidatures" } });
+        const r = await ODOO_SYNC.run({ manuel: true, limite });
+        if (limite) journal(ADMIN_USER || "recruteur", "odoo_lot", "-", r.ok ? `lot demandé : ${limite}, reçues : ${r.importes}` : "lot en échec");
+        return json(res, 200, r);
+      }
       // « à blanc »: counts what a synchronisation would do, creates nothing (allowed while ODOO_SYNC_ENABLED=false)
-      if (p === "/api/admin/odoo/a-blanc" && req.method === "POST") { if (limited("odoosync", 6, 60000)) return fail(res, 429, "rate_limited"); const r = await ODOO_SYNC.aBlanc(); journal(ADMIN_USER || "recruteur", "odoo_a_blanc", "-", r.ok ? `lecture à blanc : ${r.lues} lues, ${r.aCreer} à créer, ${r.enAttentePoste} en attente de poste` : "lecture à blanc en échec"); return json(res, 200, r); }
+      if (p === "/api/admin/odoo/a-blanc" && req.method === "POST") { if (limited("odooblanc", 12, 60000)) return fail(res, 429, "rate_limited"); const r = await ODOO_SYNC.aBlanc(); journal(ADMIN_USER || "recruteur", "odoo_a_blanc", "-", r.ok ? `lecture à blanc : ${r.lues} lues, ${r.aCreer} à créer, ${r.enAttentePoste} en attente de poste` : "lecture à blanc en échec"); return json(res, 200, r); }
       if (p === "/api/admin/odoo/postes" && req.method === "PUT") {
         const b = await readJson(req, 4096), job = Number(b.job_id), camp = b.campagne ? String(b.campagne) : "";
         if (!Number.isInteger(job) || job <= 0) return json(res, 400, { error: { code: "invalid_argument", message: "poste Odoo invalide" } });

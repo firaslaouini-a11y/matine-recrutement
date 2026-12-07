@@ -196,7 +196,20 @@ function fakeCall(model, m, args = [], kw = {}) {
     ok("lecture à blanc par l’API : comptes et détail par poste", r.j?.ok && r.j.aBlanc && r.j.lues > 0 && r.j.aCreer > 0 && Array.isArray(r.j.parPoste), JSON.stringify(r.j).slice(0, 300));
     let dbs = new DatabaseSync(path.join(DATA, "recrutement.sqlite"), { readOnly: true });
     ok("après la lecture à blanc : aucun dossier, aucune donnée personnelle copiée", dbs.prepare("SELECT COUNT(*) AS n FROM docs WHERE data LIKE '%exemple.tn%'").get().n === 0 && dbs.prepare("SELECT COUNT(*) AS n FROM odoo_links").get().n === 0);
+    ok("interrupteur désactivé : aucune lecture automatique au démarrage", dbs.prepare("SELECT COUNT(*) AS n FROM odoo_events WHERE type <> 'correspondance'").get().n === 0);
     dbs.close();
+    // step by step: batches of 1, also while the automatic synchronisation is off
+    const aCreer = r.j.aCreer;
+    ok("lot invalide (0 ou plus de 50) : refusé", (await api("/api/admin/odoo/sync", "POST", { limite: 51 })).status === 400);
+    let l1 = (await api("/api/admin/odoo/sync", "POST", { limite: 1 })).j;
+    ok("lot de 1 : exactement 1 dossier créé, il en reste", l1.ok && l1.importes === 1 && l1.limite === 1 && (aCreer > 1 ? l1.reste === true : true) && l1.recues.length === 1, JSON.stringify(l1));
+    let l2 = (await api("/api/admin/odoo/sync", "POST", { limite: 1 })).j;
+    ok("lot suivant : la candidature d’après, jamais la même", l2.ok && l2.importes === 1 && l2.recues[0].odooId !== l1.recues[0].odooId, JSON.stringify(l2));
+    const l3 = (await api("/api/admin/odoo/sync", "POST", { limite: 5 })).j;
+    ok("dernier lot : le reste, puis plus rien à recevoir", l3.ok && 2 + l3.importes === aCreer && l3.reste === false, JSON.stringify(l3) + " aCreer=" + aCreer);
+    st = (await api("/api/admin/odoo/status")).j;
+    const recuesV = st.dernieres.filter(x => x.statut === "importe" || x.statut === "attente_cv");
+    ok("tableau des candidatures vues : reçues avec leur état de CV, les autres avec leur raison", recuesV.length === aCreer && recuesV.every(x => x.key && /texte|déposé/.test(x.cv || "")) && st.dernieres.some(x => x.statut === "attente_poste" && !x.key), JSON.stringify(st.dernieres.slice(0, 4)));
     const sys = (await api("/api/admin/system")).j;
     ok("onglet Système : interrupteurs et supervision Odoo (sans donnée personnelle)", sys.interrupteurs.ODOO_SYNC_ENABLED === false && sys.interrupteurs.ODOO_ENABLED === true && sys.odoo && sys.odoo.actif === false && typeof sys.odoo.compteurs.recus7j === "number" && !PII.test(JSON.stringify(sys.odoo)), JSON.stringify(sys.odoo));
     ok("quota de stockage par défaut : 10 Go", sys.storage.quotaBytes === 10240 * 1048576, sys.storage.quotaBytes);
@@ -213,6 +226,7 @@ function fakeCall(model, m, args = [], kw = {}) {
     ok("onglet Odoo : synchronisation désactivée annoncée, bouton Synchroniser grisé, Lecture à blanc disponible", await waitFor(pg, () => /Synchronisation désactivée/.test(document.getElementById("odoo-box").textContent) && document.getElementById("od-sync")?.disabled === true && document.getElementById("od-blanc")?.disabled === false));
     await pg.click("#od-blanc");
     ok("Lecture à blanc dans la page : résumé et tableau par poste", await waitFor(pg, () => /rien n’a été créé/.test(document.getElementById("odoo-box").textContent) && document.querySelectorAll("#od-blanc-out tr").length >= 2), await pg.evaluate(() => document.getElementById("odoo-box").textContent.slice(0, 500)));
+    ok("onglet Odoo : réception d’un lot (1, 2, 5, 10) et tableau des candidatures vues, avec « Ouvrir la fiche »", await waitFor(pg, () => document.getElementById("od-lot") && document.querySelectorAll("#od-lot-n option").length === 4 && document.querySelectorAll("#od-vues tr[data-odoo]").length >= 2 && /Reçue/.test(document.getElementById("od-vues").textContent) && /Ouvrir la fiche/.test(document.getElementById("od-vues").textContent)), await pg.evaluate(() => document.getElementById("od-vues")?.textContent.slice(0, 300)));
     await pg.click('.side a[data-tab="systeme"]').catch(() => {});
     ok("onglet Système : bloc de supervision Odoo", await waitFor(pg, () => /Synchronisation Odoo : désactivée/.test(document.getElementById("sys-odoo")?.textContent || "")), await pg.evaluate(() => document.getElementById("sys-odoo")?.textContent || "absent"));
     ok("pas d’erreur JavaScript", errors.length === 0, errors.join(" | "));

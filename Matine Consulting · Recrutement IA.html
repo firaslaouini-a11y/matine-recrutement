@@ -4703,8 +4703,31 @@ async function renderOdoo(){
       }
     } catch (e) { msg.textContent = e.message; }
     dry.disabled = false; };
-  const btns = el("div"); btns.style.cssText = "display:flex;gap:8px;flex-wrap:wrap"; btns.append(go, dry);
+  // a small batch, to test step by step (also while the automatic synchronisation is off)
+  const nb = el("select"); nb.id = "od-lot-n"; nb.setAttribute("aria-label","Nombre de candidatures à recevoir"); [1,2,5,10].forEach(n => nb.append(new Option(n + " candidature" + (n > 1 ? "s" : ""), n)));
+  const lot = el("button","btn ghost sm","Recevoir ce lot"); lot.id = "od-lot"; lot.disabled = !S.configure; lot.title = "Crée au plus ce nombre de dossiers, dans l’ordre d’arrivée dans Odoo";
+  lot.onclick = async () => { lot.disabled = true; msg.textContent = "Réception du lot…";
+    try { const r = await adminApi("/api/admin/odoo/sync", "POST", { limite:Number(nb.value) }); msg.textContent = r.ok ? `Lot de ${r.limite} : ${r.importes} dossier(s) créé(s)${r.attentePoste ? ", " + r.attentePoste + " en attente d’une campagne" : ""}${r.reste ? " · il en reste d’autres : relancez un lot" : " · plus rien à recevoir pour l’instant"}.` : "Problème : " + r.erreur; } catch (e) { msg.textContent = e.message; }
+    lot.disabled = false; renderOdoo(); };
+  const btns = el("div"); btns.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center"; btns.append(go, dry, nb, lot);
   st.append(btns, msg, dryOut); box.append(st);
+  // the applications seen in Odoo, most recent first: received or not, CV, link to the sheet and to Odoo
+  const vu = card("Candidatures vues dans Odoo"); vu.id = "od-vues";
+  if (!(S.dernieres || []).length) vu.append(el("p","muted","Aucune pour l’instant."));
+  else {
+    const LAB = { importe:"Reçue", attente_cv:"Reçue, CV pas encore déposé", attente_poste:"Pas reçue : poste à relier", retire_odoo:"Retirée dans Odoo", supprime_odoo:"Supprimée dans Odoo", erreur_import:"Erreur, nouvel essai dans 1 h" };
+    const t = el("table","t compact"); const hr = el("tr"); ["N° Odoo","Poste","État","CV","Vue le",""].forEach(h => hr.append(el("th",null,h))); t.append(hr);
+    S.dernieres.forEach(l => {
+      const tr = el("tr"); tr.style.cursor = "default"; tr.dataset.odoo = l.odoo_id;
+      const act = el("td"); act.style.whiteSpace = "nowrap";
+      const c = l.key ? ADM.cands.find(x => x.key === l.key) : null;
+      if (c) { const b = el("button","link","Ouvrir la fiche"); b.onclick = () => openSheet(c.id); act.append(b); }
+      if (/^https:\/\//.test(l.lien || "")) { const o = el("a","link"," Odoo ↗"); o.href = l.lien; o.target = "_blank"; o.rel = "noopener"; act.append(o); }
+      tr.append(el("td","small",String(l.odoo_id)), el("td","small",l.job_nom || "—"), el("td","small",LAB[l.statut] || l.statut), el("td","small",l.cv || "—"), el("td","small",new Date(l.created_at).toLocaleString("fr-FR")), act); t.append(tr);
+    });
+    vu.append(t);
+  }
+  box.append(vu);
   // Odoo jobs ↔ ATS campaigns
   const pc = card("Postes Odoo → campagnes");
   pc.append(el("p","small muted","Chaque poste d’Odoo est relié à une campagne de la plateforme. Une candidature dont le poste n’est pas encore relié attend ici, sans que rien ne soit copié."));

@@ -163,7 +163,7 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
     const sansTexte = r.cv?.asset && !usableText(r.cv.texte);
     event("candidature", rec.id, "importe", r.cv?.asset ? (sansTexte ? "dossier créé avec le CV, texte illisible" : "dossier créé avec le CV et son texte") : r.cv?.erreur ? "dossier créé, CV : " + r.cv.erreur : "dossier créé, CV pas encore déposé");
     journal("Odoo (recueil)", "odoo_candidature", opaque(r.key), `candidature Odoo n° ${rec.id} reçue (campagne ${campId})`);
-    stats.importes++;
+    stats.importes++; stats.recues?.push({ odooId: rec.id, key: r.key });
   }
   const cursorKey = (w, id) => `${w}|${String(id).padStart(12, "0")}`;
   function advance(rec) {
@@ -185,11 +185,15 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
     S.set("verif_suppression", now());
   }
 
-  async function run({ manuel = false } = {}) {
+  // limite (1 to 50): a batch asked by the recruiter, to test step by step; allowed even while the automatic
+  // synchronisation is off. The cursor only moves past the applicants actually handled: the next batch goes on from there.
+  async function run({ manuel = false, limite = 0 } = {}) {
+    limite = Number.isInteger(limite) && limite > 0 ? Math.min(50, limite) : 0;
     if (!configured()) return { ok: false, erreur: cfg.url && !safeUrl() ? "ODOO_URL doit commencer par https://" : "liaison Odoo non configurée (ODOO_URL, ODOO_DB, ODOO_USER, ODOO_PASSWORD, ODOO_SYNC_SINCE)" };
-    if (!enabled()) return { ok: false, erreur: "synchronisation désactivée (ODOO_SYNC_ENABLED=false) : seule la lecture à blanc est possible" };
+    if (!enabled() && !limite) return { ok: false, erreur: "synchronisation automatique désactivée (ODOO_SYNC_ENABLED=false) : lecture à blanc ou réception d’un lot limité seulement" };
     if (running) return { ok: false, erreur: "synchronisation déjà en cours" };
-    running = true; const stats = { lus: 0, importes: 0, attentePoste: 0, etapes: 0, cvAjoutes: 0, retirees: 0, supprimees: 0, erreurs: 0 }, t0 = now();
+    running = true; const stats = { lus: 0, importes: 0, attentePoste: 0, etapes: 0, cvAjoutes: 0, retirees: 0, supprimees: 0, erreurs: 0, recues: [], ...(limite ? { limite, reste: false } : {}) }, t0 = now();
+    const full = () => limite && stats.importes >= limite;
     try {
       const fields = await applicantFields();
       // 1. applicants changed since the cursor (created after the start date); the first page goes back 2 minutes
@@ -200,20 +204,20 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
         if (after) dom.push("|", ["write_date", ">", after.w], "&", ["write_date", "=", after.w], ["id", ">", after.id]);
         else if (cw0) dom.push(["write_date", ">=", odooMinus(cw0, OVERLAP_MS)]);
         const recs = await call("hr.applicant", "search_read", [dom], { fields, order: "write_date asc, id asc", limit: BATCH, ...ALL });
-        for (const rec of recs) { stats.lus++; try { await handle(rec, stats); } catch (e) { stats.erreurs++; event("candidature", rec.id, "erreur", e.message); } advance(rec); }
-        if (recs.length < BATCH) break;
+        for (const rec of recs) { if (full()) { stats.reste = true; break; } stats.lus++; try { await handle(rec, stats); } catch (e) { stats.erreurs++; event("candidature", rec.id, "erreur", e.message); } advance(rec); }
+        if (full() || recs.length < BATCH) break;
         after = { w: recs.at(-1).write_date, id: recs.at(-1).id };
       }
       // 2. applicants waiting for their job to be linked, now linked (and failed imports, after an hour)
       const map = postes();
       const ready = db.prepare("SELECT odoo_id, job_id, statut, updated_at FROM odoo_links WHERE statut IN ('attente_poste', 'erreur_import')").all()
         .filter(l => l.job_id != null && map[String(l.job_id)] && (l.statut === "attente_poste" || now() - l.updated_at > 3600e3)).map(l => l.odoo_id);
-      for (let i = 0; i < ready.length; i += BATCH) {
+      for (let i = 0; i < ready.length && !full(); i += BATCH) {
         const ids = ready.slice(i, i + BATCH);
         const recs = await call("hr.applicant", "search_read", [[["id", "in", ids]]], { fields, ...ALL });
         const seen = new Set(recs.map(r => r.id));
         for (const id of ids.filter(x => !seen.has(x))) { db.prepare("UPDATE odoo_links SET statut = 'supprime_odoo', updated_at = ? WHERE odoo_id = ?").run(now(), id); event("candidature", id, "supprime_odoo", "candidature supprimée dans Odoo avant sa réception"); }
-        for (const rec of recs) { try { await handle(rec, stats); } catch (e) { stats.erreurs++; event("candidature", rec.id, "erreur", e.message); } }
+        for (const rec of recs) { if (full()) { stats.reste = true; break; } try { await handle(rec, stats); } catch (e) { stats.erreurs++; event("candidature", rec.id, "erreur", e.message); } }
       }
       // 3. CVs attached after the application (up to 14 days)
       for (const l of db.prepare("SELECT * FROM odoo_links WHERE statut = 'attente_cv' AND created_at > ?").all(now() - CV_WAIT_DAYS * 864e5)) {
@@ -282,6 +286,10 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
         erreurs24h: db.prepare("SELECT COUNT(*) AS n FROM odoo_events WHERE statut = 'erreur' AND at >= ?").get(t - 864e5).n },
       postesEnAttente: db.prepare("SELECT job_id, job_nom, COUNT(*) AS n FROM odoo_links WHERE statut = 'attente_poste' GROUP BY job_id, job_nom ORDER BY n DESC").all(),
       postesConnus: db.prepare("SELECT job_id, job_nom, COUNT(*) AS n FROM odoo_links WHERE job_id IS NOT NULL GROUP BY job_id, job_nom ORDER BY job_nom").all(),
+      dernieres: db.prepare("SELECT odoo_id, key, statut, job_nom, created_at, updated_at FROM odoo_links ORDER BY (key IS NULL), created_at DESC, odoo_id DESC LIMIT 60").all().map(l => {
+        const d = l.key ? docData(`dossiers/${l.key.split("__")[0]}/c/${l.key.split("__")[1]}`) : null;
+        return { ...l, lien: odooLien(l.odoo_id), cv: d ? (d.cvAsset ? (usableText(d.cvTexte) ? "texte lu" : "texte illisible") : "pas encore déposé") : null };
+      }),
       correspondances: postes(), evenements: db.prepare("SELECT at, type, odoo_id, statut, detail FROM odoo_events ORDER BY id DESC LIMIT 30").all() };
   }
   function setPoste(jobId, campId) {
