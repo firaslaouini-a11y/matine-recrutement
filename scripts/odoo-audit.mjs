@@ -94,53 +94,60 @@ async function main() {
   if (!UID) die("connexion refusée par la copie de test (utilisateur ou mot de passe)");
   const out = { genereLe: new Date().toISOString(), cible: new URL(URL_).hostname, base: DB, version: { serveur: version.server_version, serie: version.server_serie, edition: version.server_version_info?.[5] === "e" ? "Enterprise" : "Community" } };
 
+  // each part is read on its own: a part this account may not read is noted, the others go on (an ordinary
+  // recruiter account cannot read the scheduled tasks or the automated actions, for instance)
+  const part = async (k, fn) => { try { out[k] = await fn(); } catch (e) { out[k] = { erreur: /access|accès|droit|not allowed|AccessError/i.test(e.message) ? "accès refusé avec ce compte" : e.message }; (out.partiesNonLues ??= []).push(k); } };
   // modules
+  await part("modules", async () => {
   const mods = await call("ir.module.module", "search_read", [[["state", "=", "installed"]]], { fields: ["name", "shortdesc", "author", "installed_version"] });
   const core = /odoo s\.?a\.?|openerp/i;
-  out.modules = { installes: mods.length,
+  return { installes: mods.length,
     recrutement: mods.filter(m => /hr_recruitment|website_hr|hr_skills|survey|attachment_indexation|base_automation|mail|hr$/.test(m.name)).map(m => ({ nom: m.name, version: m.installed_version })),
     attachmentIndexation: mods.some(m => m.name === "attachment_indexation"), baseAutomation: mods.some(m => m.name === "base_automation"), siteEmplois: mods.some(m => m.name === "website_hr_recruitment"),
     specifiques: mods.filter(m => !core.test(m.author || "")).map(m => ({ nom: m.name, titre: m.shortdesc, auteur: m.author || "", version: m.installed_version })) };
+  });
 
   // recruitment stages
+  await part("etapes", async () => {
   const stF = await call("hr.recruitment.stage", "fields_get", [], { attributes: ["type"] });
   const stFields = ["name", "sequence", "fold", "job_ids", "hired_stage", "template_id"].filter(f => stF[f]);
   const stages = await call("hr.recruitment.stage", "search_read", [[]], { fields: stFields, order: "sequence, id" });
   const perStage = await call("hr.applicant", "read_group", [[], ["stage_id"], ["stage_id"]], { lazy: true });
   const cnt = new Map(perStage.map(g => [Array.isArray(g.stage_id) ? g.stage_id[0] : g.stage_id, g.stage_id_count ?? g.__count]));
-  out.etapes = stages.map(s => ({ id: s.id, nom: s.name, sequence: s.sequence, repliee: !!s.fold, postes: Array.isArray(s.job_ids) ? s.job_ids.length : 0, embauche: s.hired_stage ?? null, modeleEmail: Array.isArray(s.template_id) ? s.template_id[1] : null, candidatures: cnt.get(s.id) || 0 }));
+  return stages.map(s => ({ id: s.id, nom: s.name, sequence: s.sequence, repliee: !!s.fold, postes: Array.isArray(s.job_ids) ? s.job_ids.length : 0, embauche: s.hired_stage ?? null, modeleEmail: Array.isArray(s.template_id) ? s.template_id[1] : null, candidatures: cnt.get(s.id) || 0 }));
+  });
 
   // fields of hr.applicant and hr.job: custom ones (Studio x_, manual) in detail, the others by name only
   const fieldsOf = async (model) => {
     const all = await call(model, "fields_get", [], { attributes: ["string", "type", "required", "relation", "store"] });
-    const manual = new Set((await call("ir.model.fields", "search_read", [[["model", "=", model], ["state", "=", "manual"]]], { fields: ["name"] })).map(f => f.name));
+    let manual = new Set(); try { manual = new Set((await call("ir.model.fields", "search_read", [[["model", "=", model], ["state", "=", "manual"]]], { fields: ["name"] })).map(f => f.name)); } catch {} // without that right: the x_ fields only
     return { total: Object.keys(all).length, standard: Object.keys(all).filter(k => !manual.has(k) && !k.startsWith("x_")).sort(),
       personnalises: Object.entries(all).filter(([k]) => manual.has(k) || k.startsWith("x_")).map(([k, f]) => ({ champ: k, libelle: f.string, type: f.type, obligatoire: !!f.required, relation: f.relation || null, stocke: f.store !== false })) };
   };
-  out.champs = { "hr.applicant": await fieldsOf("hr.applicant"), "hr.job": await fieldsOf("hr.job") };
+  await part("champs", async () => ({ "hr.applicant": await fieldsOf("hr.applicant"), "hr.job": await fieldsOf("hr.job") }));
 
   // mail templates, automated actions, crons
-  out.modelesEmail = await call("mail.template", "search_read", [[["model", "in", ["hr.applicant", "hr.job"]]]], { fields: ["name", "model", "subject"] }).then(r => r.map(t => ({ id: t.id, nom: t.name, modele: t.model, objet: t.subject })));
-  out.actionsAutomatisees = (await has("base.automation"))
+  await part("modelesEmail", () => call("mail.template", "search_read", [[["model", "in", ["hr.applicant", "hr.job"]]]], { fields: ["name", "model", "subject"] }).then(r => r.map(t => ({ id: t.id, nom: t.name, modele: t.model, objet: t.subject }))));
+  await part("actionsAutomatisees", async () => (await has("base.automation"))
     ? (await call("base.automation", "search_read", [[["model_name", "in", ["hr.applicant", "hr.job"]]]], { fields: ["name", "model_name", "trigger", "state", "active"], context: { active_test: false } })).map(a => ({ nom: a.name, modele: a.model_name, declencheur: a.trigger, action: a.state, active: a.active }))
-    : "module base_automation non installé";
-  out.taches = (await call("ir.cron", "search_read", [[]], { fields: ["name", "interval_number", "interval_type", "active", "model_id"], context: { active_test: false } }))
+    : "module base_automation non installé");
+  await part("taches", async () => (await call("ir.cron", "search_read", [[]], { fields: ["name", "interval_number", "interval_type", "active", "model_id"], context: { active_test: false } }))
     .filter(c => /recruit|applicant|hr\.|mail|attachment|index/i.test(c.name + " " + (Array.isArray(c.model_id) ? c.model_id[1] : "")))
-    .map(c => ({ nom: c.name, toutes: `${c.interval_number} ${c.interval_type}`, active: c.active, modele: Array.isArray(c.model_id) ? c.model_id[1] : null }));
+    .map(c => ({ nom: c.name, toutes: `${c.interval_number} ${c.interval_type}`, active: c.active, modele: Array.isArray(c.model_id) ? c.model_id[1] : null })));
 
   // CVs: attachments linked to applicants, indexed text present or not (counts only)
-  const attF = await call("ir.attachment", "fields_get", [], { attributes: ["type"] });
-  out.cv = { piecesJointesCandidats: await call("ir.attachment", "search_count", [[["res_model", "=", "hr.applicant"]]]),
+  await part("cv", async () => { const attF = await call("ir.attachment", "fields_get", [], { attributes: ["type"] });
+  return { piecesJointesCandidats: await call("ir.attachment", "search_count", [[["res_model", "=", "hr.applicant"]]]),
     pdf: await call("ir.attachment", "search_count", [[["res_model", "=", "hr.applicant"], ["mimetype", "=", "application/pdf"]]]),
     champIndexContent: !!attF.index_content,
-    pdfAvecTexteIndexe: attF.index_content ? await call("ir.attachment", "search_count", [[["res_model", "=", "hr.applicant"], ["mimetype", "=", "application/pdf"], ["index_content", "!=", false]]]) : null };
+    pdfAvecTexteIndexe: attF.index_content ? await call("ir.attachment", "search_count", [[["res_model", "=", "hr.applicant"], ["mimetype", "=", "application/pdf"], ["index_content", "!=", false]]]) : null }; });
 
   // volumes
   const y = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 19).replace("T", " ");
-  out.volumes = { candidatures: await call("hr.applicant", "search_count", [[]]), archivees: await call("hr.applicant", "search_count", [[["active", "=", false]]], { context: { active_test: false } }),
+  await part("volumes", async () => ({ candidatures: await call("hr.applicant", "search_count", [[]]), archivees: await call("hr.applicant", "search_count", [[["active", "=", false]]], { context: { active_test: false } }),
     creees12DerniersMois: await call("hr.applicant", "search_count", [[["create_date", ">=", y]]]), postes: await call("hr.job", "search_count", [[]]),
     parPoste: (await call("hr.applicant", "read_group", [[], ["job_id"], ["job_id"]], { lazy: true })).map(g => ({ poste: Array.isArray(g.job_id) ? g.job_id[1] : "(sans poste)", candidatures: g.job_id_count ?? g.__count })),
-    parSource: await has("utm.source") ? (await call("hr.applicant", "read_group", [[], ["source_id"], ["source_id"]], { lazy: true })).map(g => ({ source: Array.isArray(g.source_id) ? g.source_id[1] : "(aucune)", candidatures: g.source_id_count ?? g.__count })) : null };
+    parSource: await has("utm.source") ? (await call("hr.applicant", "read_group", [[], ["source_id"], ["source_id"]], { lazy: true })).map(g => ({ source: Array.isArray(g.source_id) ? g.source_id[1] : "(aucune)", candidatures: g.source_id_count ?? g.__count })) : null }));
   process.stdout.write(JSON.stringify(out, null, 1) + "\n");
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(e => die(e.message));

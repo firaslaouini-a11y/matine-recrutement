@@ -17,7 +17,7 @@ const SCRIPT = path.join(__dirname, "..", "scripts", "odoo-audit.mjs");
   ok("liste blanche : lecture seulement", [...READ_METHODS].sort().join() === "fields_get,read,read_group,search_count,search_read");
 
   // ---- fake Odoo 13
-  const calls = [];
+  const calls = [], deny = new Set();
   const F = (string, type, extra = {}) => ({ string, type, ...extra });
   const DATA = {
     "ir.model": { search_count: () => 1 },
@@ -38,7 +38,9 @@ const SCRIPT = path.join(__dirname, "..", "scripts", "odoo-audit.mjs");
       const method = /<methodName>([^<]+)<\/methodName>/.exec(b)[1], params = b.split("<param>").slice(1).map(c => dec("<param>" + c));
       let v;
       if (req.url.endsWith("/common")) v = method === "version" ? { server_version: "13.0-20210318", server_serie: "13.0", server_version_info: [13, 0, 0, "final", 0, ""] } : method === "authenticate" ? (params[2] === "bon" ? 6 : false) : null;
-      else { const [, , , model, m, args, kw] = params; calls.push({ model, m, kw }); v = DATA[model]?.[m]?.(args, kw); if (v === undefined) v = []; }
+      else { const [, , , model, m, args, kw] = params; calls.push({ model, m, kw });
+        if (deny.has(model)) return res.end(`<?xml version="1.0"?><methodResponse><fault>${enc({ faultCode: 4, faultString: "odoo.exceptions.AccessError: Sorry, you are not allowed to access this document." })}</fault></methodResponse>`);
+        v = DATA[model]?.[m]?.(args, kw); if (v === undefined) v = []; }
       res.end(`<?xml version="1.0"?><methodResponse><params><param>${enc(v)}</param></params></methodResponse>`);
     });
   }).listen(0);
@@ -61,6 +63,11 @@ const SCRIPT = path.join(__dirname, "..", "scripts", "odoo-audit.mjs");
     ok("CV : pièces jointes, PDF, texte indexé", A.cv.piecesJointesCandidats === 20 && A.cv.pdf === 15 && A.cv.pdfAvecTexteIndexe === 11);
     ok("tâches : seulement celles liées au recrutement et aux e-mails", A.taches.length === 1 && /Email Queue/.test(A.taches[0].nom));
   }
+  // an ordinary recruiter account: no right on the scheduled tasks, automated actions and technical field list
+  ["ir.cron", "base.automation", "ir.model.fields", "ir.module.module"].forEach(m => deny.add(m));
+  r = await run({ ...base, ODOO_TEST_PASSWORD: "bon" }); let B = null; try { B = JSON.parse(r.o); } catch {}
+  ok("compte sans droits d’administration : l’audit continue, les parties non lisibles sont signalées", r.c === 0 && B && B.taches.erreur === "accès refusé avec ce compte" && B.partiesNonLues.sort().join() === "actionsAutomatisees,modules,taches" && B.etapes.length === 3 && B.champs["hr.applicant"].personnalises.some(c => c.champ === "x_studio_niveau"), r.e || JSON.stringify(B?.partiesNonLues));
+  deny.clear();
   ok("aucune lecture de fiche candidat (hr.applicant : comptages et regroupements seulement)", calls.filter(c => c.model === "hr.applicant").every(c => ["search_count", "read_group", "fields_get"].includes(c.m)), JSON.stringify(calls.filter(c => c.model === "hr.applicant")));
   ok("seules des méthodes de lecture ont été appelées", calls.every(c => READ_METHODS.has(c.m)), [...new Set(calls.map(c => c.m))].join());
   srv.close(); fs.rmSync(envFile, { force: true });
