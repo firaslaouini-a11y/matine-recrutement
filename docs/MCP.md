@@ -40,8 +40,7 @@ Les deux outils du pipeline répondent « pas activé » tant que `PIPELINE_V2_E
 
 **Permissions** (`.claude/settings.json`) :
 - les 5 **outils de lecture** de la version 1 sont autorisés (`list_pending_evaluations`, `campaign_stats`, `system_status`, `oral_diagnostics`, `retention_preview`) ;
-- les 6 nouveaux outils de lecture (`get_dossier`, `evaluation_agreement`, `match_vivier`, `integrity_overview`, `campaign_config_get`, `campaign_config_preview`) demandent une confirmation tant que vous ne les avez pas ajoutés vous-même à la liste `allow` (préfixe `mcp__matine-recrutement__`) ;
-- `pipeline_overview` (lecture) demande aussi une confirmation tant que vous ne l'avez pas ajouté vous-même à la liste `allow` ;
+- les 9 autres outils de lecture (`get_dossier`, `evaluation_agreement`, `match_vivier`, `integrity_overview`, `language_level`, `logic_test_stats`, `campaign_config_get`, `campaign_config_preview`, `pipeline_overview`) demandent une confirmation tant que vous ne les avez pas ajoutés vous-même à la liste `allow` (préfixe `mcp__matine-recrutement__`) ;
 - les **outils d'écriture** (`submit_evaluation`, `move_stage`, `campaign_config_update`, `submit_stage_feedback_draft`) vous demandent confirmation à chaque appel.
 - Pour modifier une campagne, Claude appelle d'abord `campaign_config_preview` et vous montre l'aperçu ; la confirmation porte ensuite sur `campaign_config_update`.
 - Pour ne plus confirmer chaque évaluation, ajoutez vous-même `"mcp__matine-recrutement__submit_evaluation"` à la liste `allow`.
@@ -49,7 +48,7 @@ Les deux outils du pipeline répondent « pas activé » tant que `PIPELINE_V2_E
 ## Mise en route
 1. L'alias SSH `matine-prod` doit fonctionner (voir `docs/EVALUATION-SSH.md`) : `ssh matine-prod "echo ok"`.
 2. Ouvrez Claude Code dans le dossier du projet : le fichier `.mcp.json` déclare le serveur. Au premier lancement, Claude Code vous demande d'approuver le serveur `matine-recrutement`.
-3. Pour vérifier, lancez `/mcp` : le serveur doit apparaître « connected » avec ses 18 outils.
+3. Pour vérifier, lancez `/mcp` : le serveur doit apparaître « connected » avec ses 18 outils, la ressource des grilles et le prompt `evaluation`. Un serveur MCP se charge au démarrage de Claude Code : après une mise à jour du dépôt, relancez Claude Code pour voir les nouveaux outils.
 
 ## Exemples de demandes
 - « Où en est la campagne PFE ? Combien de dossiers à évaluer ? » → `campaign_stats`

@@ -34,22 +34,55 @@
   /* Indicative CEFR level of one language, from the candidate's answers in that language, WITHOUT AI: amount of speech,
      lexical diversity (distinct words over the first 150), mean sentence length, variety of connectors and, for
      English, the share of English words. Capped at C1: C2 needs a human (or an AI) judgement. A transcription by voice
-     has no punctuation errors to count, so grammar is not measured here: the level stays « indicatif ». */
+     has no punctuation errors to count, so grammar is not measured here: the level stays « indicatif ».
+     v3.1 (partner review):
+     - keyboard noise (« dddddd », « kkkk ») is not language: such tokens are dropped, and answers made only of them
+       give no level (« réponses inexploitables ») instead of A2/B1;
+     - a dictated answer has no punctuation, so its « sentence » is the whole answer: the sentence length only counts
+       when the candidate punctuated, otherwise its weight is shared by the other measures;
+     - hesitations (« euh »), stammered words (« to to », « I I ») and repeated groups (« tu peux tu peux ») lower the
+       index: a fluent speaker repeats little, a B1 speaker searches for words;
+     - « je ne sais pas » / « I don't know » carries no language: these answers are left out.
+     Hesitations may also come from stress or from a speech difficulty: their weight is capped (0.25 of the index) and
+     the level stays « indicatif », for the recruiter to confirm in the manager interview. */
   const CONN_FR = ["d'abord", "d’abord", "ensuite", "enfin", "cependant", "toutefois", "pourtant", "par consequent", "donc", "en effet", "ainsi", "alors que", "tandis que", "bien que", "puisque", "car", "en revanche", "par ailleurs", "de plus", "en conclusion", "pour conclure", "c'est pourquoi", "afin de", "grace a"];
   const CONN_EN = ["first", "then", "finally", "however", "therefore", "because", "although", "while", "moreover", "furthermore", "in addition", "as a result", "for example", "for instance", "on the other hand", "in conclusion", "so that", "whereas", "since", "thanks to"];
+  // a token that is not a word: a letter typed 3 times in a row (no French or English word does it), or 5+ letters without a vowel
+  const isNoise = (t) => /[a-z]/.test(t) && (/([a-z])\1\1/.test(t) || (t.length >= 5 && !/[aeiouy]/.test(t)));
+  const realWords = (s) => words(s).filter(t => !isNoise(t));
+  // an answer that says nothing: keyboard noise, or « je ne sais pas » and its variants
+  const NOANSWER = /^(je (ne )?sais pas|j ?sais pas|aucune idee|pas d idee|i don t know|i dont know|no idea|je ne sais pas trop)( (je (ne )?sais pas|i don t know))*$/;
+  const isEmptyAnswer = (t) => { const w = realWords(t); return !w.length || NOANSWER.test(w.join(" ")); };
+  const FILLERS = new Set(["euh", "heu", "hum", "hmm", "uh", "um", "erm", "ben", "bah"]);
+  const DOUBLE_OK = new Set(["nous", "vous", "que", "had", "that", "very"]); // « nous nous », « vous vous » are French grammar
+  function hesitations(w) {
+    let k = 0;
+    for (let i = 0; i < w.length; i++) {
+      if (FILLERS.has(w[i])) { k++; continue; }
+      if (i + 1 < w.length && w[i] === w[i + 1] && !DOUBLE_OK.has(w[i]) && !/^\d+$/.test(w[i])) { k++; continue; }
+      for (const g of [2, 3, 4]) if (i + 2 * g <= w.length && w.slice(i, i + g).join(" ") === w.slice(i + g, i + 2 * g).join(" ")) { k++; i += g - 1; break; }
+    }
+    return k;
+  }
   function niveauLangue(textes, langue) {
-    const all = textes.join(" "), w = words(all), n = w.length;
-    if (n < 15) return { niveau: null, raison: n ? "trop peu de mots" : "aucune réponse", mots: n, reponses: textes.length };
+    const brut = textes.map(String), utiles = brut.filter(t => !isEmptyAnswer(t));
+    const all = utiles.join(" "), w = realWords(all), n = w.length, bruit = words(brut.join(" ")).filter(isNoise).length;
+    if (n < 15) return { niveau: null, raison: bruit > n ? "réponses inexploitables (suites de lettres)" : n ? "trop peu de mots" : "aucune réponse", mots: n, reponses: textes.length, inexploitables: brut.length - utiles.length };
     const head = w.slice(0, 150), diversite = new Set(head).size / head.length;
-    const phrases = textes.flatMap(t => String(t).split(/[.!?;]+/)).map(s => words(s).length).filter(x => x >= 3);
-    const longueur = phrases.length ? phrases.reduce((a, b) => a + b, 0) / phrases.length : n / Math.max(1, textes.length);
+    const ponctue = utiles.filter(t => /[.!?;]\s+\S/.test(t.trim()) || /[.!?]$/.test(t.trim()));
+    const phrases = ponctue.flatMap(t => t.split(/[.!?;]+/)).map(s => realWords(s).length).filter(x => x >= 3);
+    const longueur = phrases.length ? phrases.reduce((a, b) => a + b, 0) / phrases.length : null;
     const flat = " " + norm(all).replace(/[’']/g, "'") + " ", list = langue === "en" ? CONN_EN : CONN_FR;
     const connecteurs = list.filter(c => flat.includes(" " + norm(c).replace(/[’']/g, "'") + " ")).length;
-    const e = (all.match(EN) || []).length, f = (all.match(FR) || []).length, partLangue = langue === "en" ? (e + f ? e / (e + f) : 0) : (e + f ? f / (e + f) : 1);
-    const s = 0.3 * Math.min(1, n / (langue === "en" ? 180 : 260)) + 0.25 * clamp((diversite - 0.35) / 0.35, 0, 1) + 0.2 * clamp((longueur - 6) / 12, 0, 1) + 0.25 * Math.min(1, connecteurs / 6);
+    const low = all.toLowerCase(), e = (low.match(EN) || []).length, f = (low.match(FR) || []).length, partLangue = langue === "en" ? (e + f ? e / (e + f) : 0) : (e + f ? f / (e + f) : 0);
+    const hes = hesitations(w), tauxHes = hes / n;
+    const parts = [[0.3, Math.min(1, n / (langue === "en" ? 180 : 260))], [0.25, clamp((diversite - 0.35) / 0.35, 0, 1)], [0.25, Math.min(1, connecteurs / 6)]];
+    if (longueur != null) parts.push([0.2, clamp((longueur - 6) / 12, 0, 1)]);
+    const s0 = parts.reduce((a, [p, v]) => a + p * v, 0) / parts.reduce((a, [p]) => a + p, 0);
+    const s = clamp(s0 - Math.min(0.25, tauxHes * 3), 0, 1);
     let niveau = s < 0.25 ? "A2" : s < 0.45 ? "B1" : s < 0.65 ? "B2" : "C1";
-    if (langue === "en" && partLangue < 0.6) niveau = "A2"; // English part answered mostly in French
-    return { niveau, indice: Math.round(s * 100), mots: n, reponses: textes.length, diversite: Math.round(diversite * 100) / 100, longueurPhrase: Math.round(longueur), connecteurs, partLangue: Math.round(partLangue * 100) };
+    if (partLangue < 0.6) niveau = "A2"; // answered mostly in the other language
+    return { niveau, indice: Math.round(s * 100), mots: n, reponses: textes.length, inexploitables: brut.length - utiles.length, diversite: Math.round(diversite * 100) / 100, longueurPhrase: longueur == null ? null : Math.round(longueur), connecteurs, hesitations: hes, partLangue: Math.round(partLangue * 100) };
   }
 
   /* ctx = { grille, parts:[{id, titre, langue}], transcript, cvTexte, questionnaire:{score, reponses}, logique:{score,
@@ -76,12 +109,19 @@
     const cvLines = String(ctx.cvTexte || "").split(/\n|•|·|\|/).flatMap(s => s.length > 200 ? (s.match(/[^.!?;]+[.!?;]?/g) || [s]) : [s]).map(s => s.trim()).filter(s => s.split(/\s+/).length >= 3);
     const cvLine = (re) => { const l = cvLines.find(s => re.test(norm(s))); return l ? { citation: quote(l), source: "cv" } : null; };
 
+    // indicative CEFR level of each language: the French / English notes follow it, so the sheet never shows « C1 » next
+    // to 2/5 (v3.1). The level the candidate declared is NOT a bonus: only what was said counts.
+    const NIV = { fr: fr.length ? niveauLangue(fr.map(a => a.text), "fr") : null, en: en.length ? niveauLangue(en.map(a => a.text), "en") : null };
+    const LV = { A2: 0.25, B1: 0.5, B2: 0.75, C1: 1 };
+    const langRule = (list, code, oldV, score) => {
+      if (!list.length) return null;
+      const N = NIV[code], ok = list.filter(a => !isEmptyAnswer(a.text));
+      if (!ok.length) return { v: 0, preuve: null };
+      return { v: N && N.niveau ? LV[N.niveau] : Math.min(0.5, oldV(ok)), preuve: fromAns(ok, score) };
+    };
     const R = {
-      francais: () => { if (!fr.length) return null; const v = 0.6 * Math.min(1, avg(fr, a => nWords(a.text)) / 60) + 0.4 * Math.min(1, avg(fr, a => (norm(a.text).match(new RegExp(CONNECT, "g")) || []).length) / 1.5);
-        return { v, preuve: fromAns(fr, s => s.length <= 300 ? s.length : 0) }; },
-      anglais: () => { if (!en.length) return null; const ratio = avg(en, a => { const e = (a.text.match(EN) || []).length, f = (a.text.match(FR) || []).length; return e + f ? e / (e + f) : 0; });
-        const lvl = ctx.questionnaire?.reponses?.en, bonus = /C1|C2|maternelle/i.test(lvl || "") ? 0.1 : 0;
-        return { v: 0.5 * ratio + 0.5 * Math.min(1, avg(en, a => nWords(a.text)) / 40) + bonus, preuve: fromAns(en, s => (s.match(EN) || []).length) }; },
+      francais: () => langRule(fr, "fr", (l) => 0.6 * Math.min(1, avg(l, a => nWords(a.text)) / 60) + 0.4 * Math.min(1, avg(l, a => (norm(a.text).match(new RegExp(CONNECT, "g")) || []).length) / 1.5), s => s.length <= 300 ? s.length : 0),
+      anglais: () => langRule(en, "en", (l) => 0.5 * avg(l, a => { const e = (a.text.toLowerCase().match(EN) || []).length, f = (a.text.toLowerCase().match(FR) || []).length; return e + f ? e / (e + f) : 0; }) + 0.5 * Math.min(1, avg(l, a => nWords(a.text)) / 40), s => (s.toLowerCase().match(EN) || []).length),
       communication: () => { if (!answers.length) return null; const onTopic = avg(answers, a => { const qw = new Set(content(a.q).map(stem)); return !qw.size || content(a.text).some(w => qw.has(stem(w))) ? 1 : 0; });
         return { v: 0.5 * onTopic + 0.5 * avg(answers, a => nWords(a.text) >= 25 ? 1 : 0), preuve: fromAns(answers, s => s.length <= 250 ? s.split(/\s+/).length : 0) }; },
       analytique: () => { if (!cas.length) return null; const cov = cas.map(coverage).filter(x => x != null), mk = avg(cas, a => (norm(a.text).match(new RegExp(REASON, "g")) || []).length);
@@ -119,6 +159,17 @@
     if (I.collages) signals.push(`texte collé ${I.collages} fois dans les réponses : à vérifier en entretien`);
     if (I.insertions) signals.push(`texte apparu sans frappe ${I.insertions} fois : à vérifier en entretien`);
     if ((I.sortiesOnglet || 0) > 2) signals.push(`${I.sortiesOnglet} sorties de la page pendant le parcours`);
+    // answers that say nothing (keyboard noise, « je ne sais pas »): a fact to check, not a fraud
+    const vides = answers.filter(a => isEmptyAnswer(a.text)).length;
+    if (vides >= 3) signals.push(`${vides} réponses sur ${answers.length} vides ou inexploitables (suites de lettres, « je ne sais pas ») : ${vides * 2 >= answers.length ? "entretien à reprendre ou à vérifier" : "à vérifier en entretien"}`);
+    // declared level vs what was said
+    const RANK = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6 }, decl = (v) => /maternelle|native|bilingue/i.test(v || "") ? 6 : RANK[String(v || "").toUpperCase().match(/[ABC][12]/)?.[0]] || null;
+    for (const [code, nom] of [["fr", "français"], ["en", "anglais"]]) {
+      const d = decl(ctx.questionnaire?.reponses?.[code]), N = NIV[code];
+      if (!d || !N) continue;
+      if (!N.niveau && /inexploitables/.test(N.raison || "")) signals.push(`${nom} : niveau déclaré ${ctx.questionnaire.reponses[code]}, réponses inexploitables`);
+      else if (N.niveau && Math.abs(d - RANK[N.niveau]) >= 2) signals.push(`${nom} : niveau déclaré ${ctx.questionnaire.reponses[code]}, niveau estimé ${N.niveau} : à vérifier en entretien`);
+    }
     // reading of the CV, as on the AI sheets: degrees, dated experiences, languages, terms of the offer found
     const cv = ctx.cvTexte ? (() => { const ad = Math.round(clamp(overlap(ctx.cvTexte) * 160, 0, 100)), fe = (criteres.find(c => c.id === "parcours" || c.id === "experience")?.note || 3) * 20;
       const common = [...new Set(content(ctx.cvTexte))].filter(w => offerWords.has(stem(w))).slice(0, 6);
@@ -126,12 +177,12 @@
       const lang = cvLines.find(s => /^(langues?|languages?)\b/.test(norm(s)));
       return { adequation: ad, formation_experience: fe, resume: `Termes de l’offre retrouvés dans le CV : ${common.join(", ") || "aucun"}.`,
         diplomes: pick(DEGREE, 3), experiences_pertinentes: pick(DATED, 4), langues: lang ? [quote(lang)] : [], manquants: [!cvLines.some(s => DATED.test(norm(s))) ? "dates des expériences" : "", !lang ? "niveau de langues" : ""].filter(Boolean) }; })() : undefined;
-    const lg = (l, nom, code) => { if (!l.length) return `Aucune réponse en ${nom}.`; const N = niveauLangue(l.map(a => a.text), code);
-      return (N.niveau ? `Niveau estimé ${N.niveau} (indicatif, sans IA). ` : "") + `${l.length} réponse${l.length > 1 ? "s" : ""} en ${nom}, ${Math.round(avg(l, a => nWords(a.text)))} mots en moyenne` + (N.niveau ? `, vocabulaire varié à ${Math.round(N.diversite * 100)} %, ${N.connecteurs} connecteur${N.connecteurs > 1 ? "s" : ""} logique${N.connecteurs > 1 ? "s" : ""}.` : "."); };
+    const lg = (l, nom, code) => { if (!l.length) return `Aucune réponse en ${nom}.`; const N = NIV[code];
+      return (N.niveau ? `Niveau estimé ${N.niveau} (indicatif, sans IA). ` : "") + (!N.niveau && N.raison ? `Niveau non estimé : ${N.raison}. ` : "") + `${l.length} réponse${l.length > 1 ? "s" : ""} en ${nom}, ${Math.round(avg(l, a => nWords(a.text)))} mot${Math.round(avg(l, a => nWords(a.text))) > 1 ? "s" : ""} en moyenne` + (N.niveau ? `, vocabulaire varié à ${Math.round(N.diversite * 100)} %, ${N.connecteurs} connecteur${N.connecteurs > 1 ? "s" : ""} logique${N.connecteurs > 1 ? "s" : ""}.` : "."); };
     return {
       score, criteres, preuves, recommandation,
       forts: strong.length ? strong.map(c => label(c.id)) : ["Parcours complet en ligne (candidature, entretien et test)"],
-      vigilance: [...missingMandatory.map(id => `${label(id)} : critère obligatoire sans preuve dans le dossier`), ...weak.filter(c => !missingMandatory.includes(c.id)).slice(0, 2).map(c => `${label(c.id)} : peu démontré`), ...signals].slice(0, 6),
+      vigilance: [...missingMandatory.map(id => `${label(id)} : critère obligatoire sans preuve dans le dossier`), ...signals, ...weak.filter(c => !missingMandatory.includes(c.id)).slice(0, 2).map(c => `${label(c.id)} : peu démontré`)].slice(0, 6),
       lacunes: missingMandatory.map(label),
       questions_manager: weak.slice(0, 3).map(c => `Pouvez-vous donner un exemple concret qui montre : ${label(c.id).toLowerCase()} ?`),
       analyse: `Pré-évaluation calculée par des règles fixes, sans IA, à partir des réponses, du CV, du questionnaire et du test. Points solides : ${strong.map(c => label(c.id).toLowerCase()).join(", ") || "aucun point nettement au-dessus"}. À vérifier : ${weak.map(c => label(c.id).toLowerCase()).join(", ") || "rien de particulier"}.`,

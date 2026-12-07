@@ -85,15 +85,18 @@ const words = (s) => NORM(s).split(/[^a-z0-9+#]+/).filter(w => w.length >= 4 && 
 if (action === "stats") {
   const cles = json("config/logique")?.cles || null, only = arg("campaign", null), by = {};
   for (const x of applications(only)) {
-    const k = x.camp, s = by[k] ??= { campagne: x.c?.titre || k, type: x.c?.typeContrat || "stage_pfe", modeEntretien: x.c?.modeEntretien || "oral", statuts: {}, etapes: {}, evaluation: { a_evaluer: 0, ia_a_valider: 0, validees: 0 }, oral: 0, ecrit: 0, scores: [], dossiers: [] };
+    const k = x.camp, s = by[k] ??= { campagne: x.c?.titre || k, type: x.c?.typeContrat || "stage_pfe", modeEntretien: x.c?.modeEntretien || "oral", statuts: {}, etapes: {}, evaluation: { a_evaluer: 0, pre_evaluation_a_valider: 0, ia_a_valider: 0, validees: 0 }, oral: 0, ecrit: 0, scores: [], dossiers: [] };
     s.statuts[x.d.statut || "?"] = (s.statuts[x.d.statut || "?"] || 0) + 1;
     const fini = x.d.statut === "termine", L = etapesOf(x.c), et = x.d.etape?.index ?? (fini ? 0 : null);
     if (et != null) { const lab = et === -1 ? "Non retenu" : L[et]; s.etapes[lab] = (s.etapes[lab] || 0) + 1; }
-    if (fini) { if (!x.ev.eval) s.evaluation.a_evaluer++; else if (x.ev.eval.statutValidation === "a_valider") s.evaluation.ia_a_valider++; else s.evaluation.validees++; }
+    // v3.1: the automatic pre-evaluation (rules, no AI) is told apart from an AI analysis: both wait for the recruiter,
+    // but only the first is still offered to the AI analysis (list_pending_evaluations)
+    const pre = x.ev.eval?.origine === PRE_EVAL, evLabel = !x.ev.eval ? "à évaluer" : x.ev.eval.statutValidation === "a_valider" ? (pre ? "pré-évaluation automatique, à valider" : "IA, à valider") : "validée";
+    if (fini) { if (!x.ev.eval) s.evaluation.a_evaluer++; else if (x.ev.eval.statutValidation === "a_valider") s.evaluation[pre ? "pre_evaluation_a_valider" : "ia_a_valider"]++; else s.evaluation.validees++; }
     const m = x.d.integrite?.modeEntretien; if (m === "oral") s.oral++; else if (m === "ecrit") s.ecrit++;
     const sc = scoreCandidate(x.d, x.ev, x.c, cles);
-    if (sc.score != null) s.scores.push(sc.score);
-    if (fini) s.dossiers.push({ id: opaqueId(x.key, SECRET), score: sc.score, complet: sc.complete, reco: sc.reco, etape: et == null ? null : et === -1 ? "Non retenu" : L[et], evaluation: !x.ev.eval ? "à évaluer" : x.ev.eval.statutValidation === "a_valider" ? "IA, à valider" : "validée", termineLe: (x.d.termineAt || "").slice(0, 10) });
+    if (fini && sc.score != null) s.scores.push(sc.score); // mean over finished applications only
+    if (fini) s.dossiers.push({ id: opaqueId(x.key, SECRET), score: sc.score, complet: sc.complete, reco: sc.reco, etape: et == null ? null : et === -1 ? "Non retenu" : L[et], evaluation: evLabel, termineLe: (x.d.termineAt || "").slice(0, 10) });
   }
   for (const s of Object.values(by)) { s.scoreMoyen = s.scores.length ? Math.round(s.scores.reduce((a, b) => a + b, 0) / s.scores.length) : null; s.nbScores = s.scores.length; delete s.scores; s.dossiers.sort((a, b) => (b.score ?? -1) - (a.score ?? -1)); }
   log("mcp_stats", { campagnes: Object.keys(by).length });
@@ -132,7 +135,7 @@ if (action === "stats") {
     if (!x.d.entretienMode || Date.parse(x.d.entretienMode.at || 0) < since) continue;
     const log = (x.d.transcript?.length ? x.d.transcript : x.d.iv?.log || []).filter(m => m.who === "cand");
     const stt = log.filter(m => m.stt), dict = log.filter(m => m.dicte);
-    rows.push({ id: opaqueId(x.key, SECRET), le: (x.d.entretienMode.at || "").slice(0, 16), campagneMode: x.c?.modeEntretien || "oral", modeEffectif: x.d.entretienMode.effectif, raisonEcrit: x.d.entretienMode.raison || null, navigateur: x.d.entretienMode.diag?.navigateur || null, diagnosticDemarrage: x.d.entretienMode.diag || null,
+    rows.push({ id: opaqueId(x.key, SECRET), le: (x.d.entretienMode.at || "").slice(0, 16), campagneMode: x.d.integrite?.modeCampagne || x.c?.modeEntretien || "oral", campagneModeActuel: x.c?.modeEntretien || "oral", modeEffectif: x.d.entretienMode.effectif, raisonEcrit: x.d.entretienMode.raison || null, navigateur: x.d.entretienMode.diag?.navigateur || null, diagnosticDemarrage: x.d.entretienMode.diag || null,
       reponses: log.length, dictees: dict.length, tapees: log.filter(m => m.typed).length, motsMoyens: log.length ? Math.round(log.reduce((a, m) => a + (m.words || 0), 0) / log.length) : 0,
       reponsesTresCourtes: dict.filter(m => (m.words || 0) < 8).length, redemarragesMoteur: stt.reduce((a, m) => a + (m.stt.restarts || 0), 0), erreursMoteur: [...new Set(stt.map(m => m.stt.err).filter(Boolean))], tentativesSansParole: x.d.integrite?.silences ?? null, statut: x.d.statut });
   }
@@ -179,8 +182,8 @@ if (action === "stats") {
   const sc = scoreCandidate(x.d, x.ev, x.c, cles), E = x.ev.eval;
   log("mcp_dossier", {});
   out({ ...anonymisedDossier({ key: x.key, d: x.d, camp: x.c, logic: x.d.logique ? scoreLogic(x.d.logique, cles, x.d.ltServeur) : null, secret: SECRET }),
-    statut: x.d.statut || null, etape: x.d.etape?.label || null,
-    evaluation: E ? { statut: E.statutValidation === "a_valider" ? "IA, à valider" : E.statutValidation === "corrigee" ? "corrigée par le recruteur" : "validée", scoreEntretien: E.entretienScore ?? null, recommandationIA: E.recommandationIA || null, origine: E.origine || null } : null,
+    statut: x.d.statut || null, etape: x.d.etape?.label || (x.d.statut === "termine" ? etapesOf(x.c)[0] : null), // same default as campaign_stats
+    evaluation: E ? { statut: E.statutValidation === "a_valider" ? (E.origine === PRE_EVAL ? "pré-évaluation automatique, à valider" : "IA, à valider") : E.statutValidation === "corrigee" ? "corrigée par le recruteur" : "validée", scoreEntretien: E.entretienScore ?? null, recommandationIA: E.recommandationIA || null, origine: E.origine || null } : null,
     scoreGlobal: sc.score, recommandation: sc.reco, complet: sc.complete });
 } else if (action === "langues") {
   // language level of one application: the same indicative calculation as the recruiter sheet (no AI), per language,

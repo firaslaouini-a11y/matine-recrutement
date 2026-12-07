@@ -51,6 +51,20 @@ const CV = "Yasmine Ben Salah\nMaster finance d’entreprise, IHEC Carthage (202
   const nl = (t, l) => ER.niveauLangue(t, l).niveau;
   ok("niveau de langue : réponses développées et structurées > réponses minimales", ["B2", "C1"].includes(nl(STRONG.filter(x => x[1] !== 3).map(x => x[2]), "fr")) && [null, "A2"].includes(nl(WEAK.map(x => x[2]), "fr")), nl(STRONG.filter(x => x[1] !== 3).map(x => x[2]), "fr") + " / " + nl(WEAK.map(x => x[2]), "fr"));
   ok("niveau d’anglais : partie anglaise répondue en français → A2", nl(["Je pense que ce projet était intéressant pour moi et pour toute mon équipe de travail au quotidien, avec beaucoup de choses à faire."], "en") === "A2");
+  /* v3.1, patterns seen in production (6 December), with SYNTHETIC answers: keyboard noise, hesitant dictated English */
+  const NOISE = ["kkkkkkkkkkkkkkk", "lllllllllllllllllllllll", "dddddddddddddddddddd", "ddddddddddddddddddddddddddddddddd", "dddddddddddddddd", "sss", "ssss"];
+  ok("suites de lettres : aucun niveau (réponses inexploitables), ni A2 ni B1", nl(NOISE, "fr") === null && /inexploitables/.test(ER.niveauLangue(NOISE, "fr").raison) && nl(NOISE, "en") === null);
+  const DICT_EN = ["Okay so I am a student in in business school and I did many many internships In in audit and in in marketing and I was working on data and reporting for the the clients",
+    "During my my last internship I worked on sales data euh I extracted the data and and I cleaned it and finally I make a dashboard to to show to show the results to my manager",
+    "My main strengths my main strengths are communication and adaptability to to any situation and one weakness is I I check many times the same work the same work before I send it",
+    "I find consulting very very interesting and I think it is a a good place where I can learn learn many things and develop my skills and and work with with many clients"];
+  ok("anglais dicté, hésitant (mots répétés, « euh ») : pas C1 ni B2", ["A2", "B1"].includes(nl(DICT_EN, "en")), nl(DICT_EN, "en") + " " + JSON.stringify(ER.niveauLangue(DICT_EN, "en")));
+  ok("« je ne sais pas » : ne compte pas comme du français", ER.niveauLangue(["je ne sais pas", "je ne sais pas je ne sais pas"], "fr").niveau === null);
+  const noisy = ER.evaluer(ctx(STRONG.filter(x => x[1] !== 3).map(([k, p]) => [k, p, "dddddddddddddddd"]).concat([["p3", 3, "ddddddddddddd"]]), { questionnaire: { score: 80, reponses: { en: "C2", fr: "Langue maternelle" } } }));
+  ok("dossier « dddd » : français et anglais 1/5, signalé (réponses inexploitables, écart avec le niveau déclaré)", noisy.criteres.find(c => c.id === "francais").note === 1 && noisy.criteres.find(c => c.id === "anglais").note === 1 && noisy.vigilance.some(v => /inexploitables/.test(v)) && noisy.vigilance.some(v => /niveau déclaré C2/.test(v)), JSON.stringify(noisy.vigilance));
+  const lvl = (r, k) => (r.langues[k].match(/Niveau estimé (A2|B1|B2|C1)/) || [])[1], NOTE = { A2: 2, B1: 3, B2: 4, C1: 5 };
+  ok("fiche cohérente : la note de langue suit le niveau estimé (jamais « C1 » à côté de 2/5)", ["francais", "anglais"].every(k => !lvl(strong, k) || strong.criteres.find(c => c.id === k).note === NOTE[lvl(strong, k)]), JSON.stringify(strong.langues) + " " + JSON.stringify(strong.criteres.slice(0, 2)));
+  ok("le niveau déclaré n’est pas un bonus : même note d’anglais en déclarant A2 ou C2", ER.evaluer(ctx(STRONG, { questionnaire: { score: 80, reponses: { en: "A2" } } })).criteres.find(c => c.id === "anglais").note === ER.evaluer(ctx(STRONG, { questionnaire: { score: 80, reponses: { en: "C2" } } })).criteres.find(c => c.id === "anglais").note);
   ok("fiche : le niveau estimé figure dans la partie langues", /Niveau estimé (A2|B1|B2|C1) \(indicatif, sans IA\)/.test(strong.langues.francais));
   ok("textes sans jargon technique", !/IA générative|JSON|API|MCP|Claude/.test(JSON.stringify(strong)));
 

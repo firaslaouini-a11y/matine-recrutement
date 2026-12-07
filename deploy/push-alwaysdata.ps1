@@ -1,4 +1,4 @@
-# Déploie la plateforme sur alwaysdata (hébergement Node.js, HTTPS fourni par alwaysdata).
+﻿# Déploie la plateforme sur alwaysdata (hébergement Node.js, HTTPS fourni par alwaysdata).
 # Mise à jour (par défaut, le CODE seulement : les données du serveur ne sont jamais touchées) :
 #   powershell -ExecutionPolicy Bypass -File deploy\push-alwaysdata.ps1
 # Première installation avec les données du PC : ajoutez -WithData. Si le serveur a déjà une base, l'envoi est refusé,

@@ -39,6 +39,12 @@ const results = []; const ok = (n, c, x) => results.push((c ? "PASS " : "FAIL ")
   // generic texts, editable
   r = decide({ question: Q_PROJET, reponse: "Court.", langue: "fr", config: { textes: { court: "Pourriez-vous en dire davantage ?" } } });
   ok("textes de relance modifiables par modèle", r?.texte === "Pourriez-vous en dire davantage ?", r);
+  r = decide({ question: Q_PROJET, reponse: "dddddddddddddddd", langue: "fr" });
+  ok("suite de lettres (« dddd ») → « je n’ai pas compris », pas « développez »", r?.regle === "inexploitable" && /pas compris/.test(r.texte), r);
+  r = decide({ question: Q_PROJET, reponse: "kkkk llll", langue: "en" });
+  ok("suite de lettres (anglais) : texte anglais", r?.regle === "inexploitable" && /did not understand/.test(r.texte), r);
+  r = decide({ question: Q_PROJET, reponse: "Je suis étudiant.", langue: "fr" });
+  ok("réponse courte mais réelle : toujours « court »", r?.regle === "court", r);
   ok("aucun texte par défaut ne contient de prénom ni de variable autre que {mots}", Object.values(DEFAUTS.textes).every(t => !/prénom|\{(?!mots\})/i.test(t)));
   console.log(results.join("\n")); console.log("\n" + results.filter(x => x.startsWith("PASS")).length + "/" + results.length + " passed");
 })();

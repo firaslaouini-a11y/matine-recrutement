@@ -1,4 +1,4 @@
-# Déploie la plateforme depuis ce PC vers la machine Oracle (première installation ou mise à jour).
+﻿# Déploie la plateforme depuis ce PC vers la machine Oracle (première installation ou mise à jour).
 # Usage :  powershell -ExecutionPolicy Bypass -File deploy\push.ps1 -Ip 141.144.12.34 -Key "$HOME\Downloads\oracle.key" -Domain recrutement.matineconsulting.com
 #          ajoutez -CodeOnly pour une mise à jour du code SANS écraser les données du serveur.
 param(

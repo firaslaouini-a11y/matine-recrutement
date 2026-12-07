@@ -1,4 +1,4 @@
-# Copie hors hébergement des sauvegardes (lot E) : récupère par SSH la dernière sauvegarde quotidienne du serveur,
+﻿# Copie hors hébergement des sauvegardes (lot E) : récupère par SSH la dernière sauvegarde quotidienne du serveur,
 # la chiffre en 7z AES-256 (noms de fichiers chiffrés aussi) dans un dossier synchronisé avec SharePoint, et garde
 # 7 archives quotidiennes + 4 hebdomadaires.
 #

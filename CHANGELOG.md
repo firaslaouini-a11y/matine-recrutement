@@ -22,6 +22,26 @@ Derrière l'interrupteur `PIPELINE_V2_ENABLED` (désactivé par défaut : sans l
 - Lien des e-mails : l'adresse du site (`PUBLIC_URL`, sinon celle utilisée par le recruteur).
 - Tests : 702 vérifications (lots O, P, Q) + 9 pour le retour arrière.
 
+## 3.1.0 (décembre 2026) : qualité de l'évaluation
+
+### Niveau de langue (sans IA)
+- Les suites de lettres (« dddd ») et les « je ne sais pas » ne comptent plus comme du français ou de l'anglais : *Niveau non estimé : réponses inexploitables* au lieu de A2 ou B1.
+- Réponses dictées : la longueur de phrase n'est plus mesurée (une dictée n'a pas de ponctuation, elle gonflait le niveau). Les hésitations (« euh », mots répétés) pèsent, dans une limite fixe.
+- Les notes *Niveau de français* et *Niveau d'anglais* suivent le niveau estimé : la fiche n'affiche plus « C1 » à côté de 2/5.
+- Le niveau déclaré au questionnaire n'est plus un bonus. Un écart de deux niveaux ou plus, ou des réponses inexploitables, sont signalés dans les points de vigilance.
+
+### Entretien
+- Lina relance une réponse faite de suites de lettres : « Je n'ai pas compris votre réponse. Pouvez-vous répondre à la question avec vos propres mots ? »
+
+### Claude Code
+- Consignes d'évaluation v3 : réponses vides ou inexploitables, niveau déclaré jamais pris comme preuve.
+- `campaign_stats` et `get_dossier` distinguent la *pré-évaluation automatique, à valider* de l'analyse *IA, à valider*. Le score moyen ne porte que sur les dossiers terminés. L'étape d'un dossier terminé est la même dans les deux outils.
+- `oral_diagnostics` affiche le mode de la campagne au moment de l'entretien (et le mode actuel à part).
+- Skill `/evaluer-langues` : « non évaluable » pour les réponses vides, hésitations prises avec mesure.
+
+### Exploitation
+- Scripts de déploiement en UTF-8 avec BOM : la version et le nom de la page ne s'affichent plus « Â· » sur le serveur.
+
 ## 3.0.0 (décembre 2026)
 
 ### Équité et protection

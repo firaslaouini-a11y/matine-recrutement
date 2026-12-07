@@ -1,6 +1,7 @@
 /* Follow-up rules of the guided interview (no AI, no external call). Loaded by the page (window.Relances) and by the
    unit tests (require). One follow-up at most per question; the page also checks the 20-minute budget.
    Rules, in this order:
+     0. no real words (keyboard noise « dddd »)     → « I did not understand: in your own words » (v3.1)
      1. English part answered in French            → ask again in English
      2. too short (< minMots words)                 → « develop with a concrete example »
      3. off topic (no overlap with the question)    → the question is rephrased
@@ -11,6 +12,8 @@
   const DEFAUTS = {
     minMots: 25,
     textes: {
+      inexploitable: "Je n’ai pas compris votre réponse. Pouvez-vous répondre à la question avec vos propres mots ?",
+      inexploitable_en: "I did not understand your answer. Could you answer the question in your own words?",
       anglais: "This part of the interview is in English. Could you please answer the question again in English?",
       court: "Pouvez-vous développer avec un exemple concret ?",
       court_en: "Could you develop a little more, with a concrete example?",
@@ -47,6 +50,9 @@
     const cfg = { minMots: ctx.config?.minMots || DEFAUTS.minMots, textes: { ...DEFAUTS.textes, ...(ctx.config?.textes || {}) } };
     const en = ctx.langue === "en", T = (k) => pick(cfg.textes[en && cfg.textes[k + "_en"] ? k + "_en" : k], ctx.rand);
     const ans = String(ctx.reponse || ""), nb = ans.split(/\s+/).filter(Boolean).length;
+    // 0. keyboard noise: (almost) no token looks like a word (a letter 3 times in a row, or 5+ letters without a vowel)
+    const toks = words(ans), noise = toks.filter(t => /[a-z]/.test(t) && (/([a-z])\1\1/.test(t) || (t.length >= 5 && !/[aeiouy]/.test(t))));
+    if (toks.length && noise.length * 2 >= toks.length && toks.length - noise.length < 3) return { regle: "inexploitable", texte: T("inexploitable") };
     // 1. English part answered in French
     if (en && nb >= 4 && (ans.match(FR_WORDS) || []).length > (ans.match(EN_WORDS) || []).length + 1) return { regle: "anglais", texte: pick(cfg.textes.anglais, ctx.rand) };
     // 2. too short
