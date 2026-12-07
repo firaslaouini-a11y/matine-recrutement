@@ -16,6 +16,11 @@ import { scoreLogic } from "./scoring.js";
 import * as PL from "./pipeline.js";
 import { makeStore } from "./pipeline-store.js";
 import { makeOdooSync } from "./odoo-sync.js";
+import { routeIntervieweur } from "./routes/intervieweur.js";
+import { routeRecruteur, routeRecruteurPipeline } from "./routes/recruteur.js";
+import { routeOdoo } from "./routes/odoo.js";
+import { routeCandidat } from "./routes/candidat.js";
+import { apiV1 } from "./routes/api-externe.js";
 import { makeLogger, dirSize, backupNow, listBackups, retentionScan, anonymiseApplication, deleteCandidate } from "./ops.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -285,6 +290,7 @@ const IV_GRACE_MS = (Number(process.env.INTERVIEW_GRACE_SEC) || 30) * 1000;
 const TEST_CLOCK = process.env.TEST_CLOCK === "1"; // automated tests only: lets a test move the server clock forward
 let clockOffset = 0;
 const nowMs = () => Date.now() + clockOffset;
+const setClockOffset = (ms) => { clockOffset = Number(ms) || 0; }; // the test clock (TEST_CLOCK), set from routes/candidat.js
 const DOSSIER_RE = /^dossiers\/([a-f0-9]{32})\/c\/([^/]+)$/;
 function ivMaxMin(campId) {
   const v = Number(docData("campagnes/" + campId)?.dureeMaxEntretienMin);
@@ -511,51 +517,7 @@ async function deliver(job) {
 /* -------------------------------------------------------------- REST API v1
    Authorization: Bearer mk_<40 hex>. Keys are created in the recruiter space (tab Intégrations) and stored hashed. */
 const KEY_RE = /^Bearer\s+(mk_[a-f0-9]{40})$/;
-function apiV1(req, res, url, body) {
-  const m = KEY_RE.exec(String(req.headers.authorization || ""));
-  const k = m ? q.keyByHash.get(sha(m[1]).toString("hex")) : null;
-  if (!k) return fail(res, 401, "unauthorized");
-  if (limited("api:" + k.id, 120, 60000)) return fail(res, 429, "rate_limited");
-  q.keyTouch.run(Date.now(), k.id);
-  const p = url.pathname, sp = url.searchParams;
-  if (req.method === "GET" && p === "/api/v1/campaigns") {
-    const camps = q.list.all("campagnes").map(r => { const c = JSON.parse(r.data); return { id: r.path.split("/")[1], title: c.titre, description: c.description || "", active: c.active !== false, visibility: c.visibilite || "publique", specialties: c.specialites || [], weights: c.poids || null, thresholds: c.seuils || null, created_at: c.createdAt || null, demo: !!c.demo }; });
-    return json(res, 200, { data: camps });
-  }
-  if (req.method === "GET" && p === "/api/v1/candidates") {
-    const since = sp.get("updated_since") ? Date.parse(sp.get("updated_since")) : null;
-    const limit = Math.min(500, Math.max(1, Number(sp.get("limit")) || 100));
-    const out = [];
-    for (const r of q.allDossiers.all()) {
-      const s = r.path.split("/"), key = s[1] + "__" + s[3];
-      const evRow = q.getRow.get("evaluations/" + key);
-      if (since && Math.max(r.updated, evRow?.updated || 0) < since) continue;
-      const v = candidateView(key); if (!v) continue;
-      if (sp.get("campaign") && v.campaign.id !== sp.get("campaign")) continue;
-      if (sp.get("status") && v.status !== sp.get("status")) continue;
-      if (sp.get("recommendation") && v.recommendation.code !== sp.get("recommendation")) continue;
-      out.push(v); if (out.length >= limit) break;
-    }
-    return json(res, 200, { data: out, count: out.length });
-  }
-  const one = /^\/api\/v1\/candidates\/([A-Za-z0-9_\-.~:@+]+)(\/decision)?$/.exec(p);
-  if (one && req.method === "GET" && !one[2]) {
-    const v = candidateView(one[1], { transcript: sp.get("include") === "transcript" });
-    return v ? json(res, 200, { data: v }) : fail(res, 404, "not_found");
-  }
-  if (one && one[2] && (req.method === "PATCH" || req.method === "POST")) {
-    if (!candidateView(one[1])) return fail(res, 404, "not_found");
-    if (!DECISIONS.includes(body?.status)) return json(res, 400, { error: { code: "invalid_argument", allowed: DECISIONS } });
-    const path = "evaluations/" + one[1], prev = docData(path);
-    const next = { ...(prev || { createdAt: new Date().toISOString() }) };
-    next.decision = { ...(prev?.decision || {}), statut: body.status, at: new Date().toISOString(), source: "api:" + k.name };
-    if (typeof body.comment === "string") next.decision.commentaire = body.comment.slice(0, 5000);
-    q.put.run(path, "evaluations", JSON.stringify(next), Date.now()); bump();
-    detectEvents(path, prev, next);
-    return json(res, 200, { data: candidateView(one[1]) });
-  }
-  return fail(res, 404, "not_found");
-}
+// REST API v1: routes/api-externe.js
 
 /* ---------------------------------------------------------------- claude api */
 const HAS_KEY = !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
@@ -699,147 +661,7 @@ if (ODOO_SYNC?.configured()) {
 }
 const { dossier: plDossier, state: plState, decision: plDecision, templates: plTemplates, feedback: plFeedback, saveFeedback: plSaveFeedback } = PS;
 const plMove = (x, to, o) => PS.move(x, to, o), plDecide = (x, etape, d, motif, par) => PS.decide(x, etape, d, motif, par);
-const intOf = (req) => { const t = cookies(req).mc_int; if (!t) return null; const s = db.prepare("SELECT interviewer, expires FROM interviewer_sessions WHERE token = ?").get(t); if (!s || s.expires < Date.now()) return null; return db.prepare("SELECT id, login, nom, role, actif FROM interviewers WHERE id = ? AND actif = 1").get(s.interviewer) || null; };
-const assigned = (iv) => db.prepare("SELECT key, etape FROM stage_assignment WHERE interviewer = ?").all(iv.id);
-async function pipelineRoute(req, res, url, p, who) {
-  const by = who.admin ? (ADMIN_USER || "recruteur") : null;
-  if (who.admin) rememberBase(req);
-  /* ---- interviewer (manager, partner): login, the dossiers assigned to them, their own feedback only */
-  if (p === "/api/int/login" && req.method === "POST") {
-    if (limited("intlogin:" + ipOf(req), 10, 15 * 60000)) return fail(res, 429, "rate_limited");
-    const b = await readJson(req, 4096), iv = db.prepare("SELECT * FROM interviewers WHERE login = ? AND actif = 1").get(String(b.login || "").trim().toLowerCase());
-    if (!iv || !PL.checkPw(b.password || "", iv.salt, iv.hash)) return fail(res, 401, "not_granted");
-    const t = crypto.randomBytes(32).toString("hex"); db.prepare("INSERT INTO interviewer_sessions(token, interviewer, expires) VALUES(?, ?, ?)").run(t, iv.id, Date.now() + 12 * 3600e3);
-    return json(res, 200, { nom: iv.nom, role: iv.role }, { "set-cookie": setCookie("mc_int", t, 12 * 3600) });
-  }
-  if (p === "/api/int/logout" && req.method === "POST") { const t = cookies(req).mc_int; if (t) db.prepare("DELETE FROM interviewer_sessions WHERE token = ?").run(t); return json(res, 200, { ok: true }, { "set-cookie": setCookie("mc_int", "", 0) }); }
-  if (p.startsWith("/api/int/")) {
-    const iv = intOf(req); if (!iv) return fail(res, 401, "not_granted");
-    if (p === "/api/int/me") return json(res, 200, { nom: iv.nom, role: iv.role });
-    if (p === "/api/int/dossiers" && req.method === "GET") {
-      // only what an interviewer needs: identity, the position, the CV text and the interview answers; no score
-      // details, no integrity data, no export, no other interviewer's feedback
-      const out = [];
-      for (const a of assigned(iv)) {
-        const x = plDossier(a.key); if (!x) continue;
-        const mine = plFeedback(a.key).filter(f => f.auteur === iv.id && f.etape === a.etape);
-        const log = (x.d.transcript?.length ? x.d.transcript : x.d.iv?.log || []);
-        out.push({ key: a.key, etape: a.etape, etapeLabel: PL.stageLabel(x.c, a.etape), etapeActuelle: PL.stageLabel(x.c, plState(x).etape), prenom: x.d.prenom || "", nom: x.d.nom || "", poste: x.c.titre || x.d.campagne || "",
-          cvTexte: x.d.cvTexte || "", reponses: log.map(m => ({ qui: m.who === "ai" ? "Lina" : "Candidat", texte: m.text })), grille: PL.gridOfStage(x.c, a.etape), mesFeedbacks: mine });
-      }
-      return json(res, 200, { nom: iv.nom, dossiers: out });
-    }
-    if (p === "/api/int/feedback" && req.method === "POST") {
-      const b = await readJson(req, 64 * 1024);
-      if (!assigned(iv).some(a => a.key === b.key && a.etape === b.etape)) return fail(res, 403, "not_granted");
-      const x = plDossier(b.key); if (!x) return fail(res, 404, "not_found");
-      const r = plSaveFeedback(x, b.etape, { ...b, intervieweur: iv.nom }, iv.id);
-      if (r.error) return json(res, 400, { error: { code: "invalid_argument", message: r.error } });
-      journal(iv.nom + " (intervieweur)", "pipeline_feedback", opaqueId(x.key, ADMIN_PASSWORD), `${PL.stageLabel(x.c, b.etape)} : feedback v${r.version}`);
-      return json(res, 200, r);
-    }
-    return fail(res, 404, "not_found");
-  }
-  /* ---- recruiter */
-  if (!who.admin) return fail(res, 401, "not_granted");
-  if (p === "/api/admin/pipeline" && req.method === "GET") {
-    const fbCount = new Map(db.prepare("SELECT key, etape, COUNT(*) AS n FROM stage_feedback WHERE remplace_par IS NULL AND brouillon = 0 GROUP BY key, etape").all().map(r => [r.key + "|" + r.etape, r.n]));
-    const asg = db.prepare("SELECT a.key, a.etape, i.nom FROM stage_assignment a JOIN interviewers i ON i.id = a.interviewer").all();
-    const items = [];
-    for (const r of db.prepare("SELECT path, data FROM docs WHERE path LIKE 'dossiers/%/c/%'").all()) {
-      const [, uid, , camp] = r.path.split("/"), x = { key: uid + "__" + camp, uid, camp, d: JSON.parse(r.data), c: null };
-      if (x.d.demo) continue;
-      const st = plState(x), who2 = asg.filter(a => a.key === x.key && a.etape === st.etape).map(a => a.nom);
-      const dec = st.etape ? plDecision(x.key, st.etape) : null;
-      items.push({ key: x.key, etape: st.etape, depuis: new Date(st.entered_at).toISOString(), aDecider: st.a_decider || null, decision: dec?.decision || null,
-        intervieweurs: who2, feedbackEnAttente: who2.length > (fbCount.get(x.key + "|" + st.etape) || 0), brouillons: db.prepare("SELECT COUNT(*) AS n FROM stage_feedback WHERE key = ? AND brouillon = 1 AND remplace_par IS NULL").get(x.key).n });
-    }
-    return json(res, 200, { etapesDefaut: PL.STAGES_DEF, nonRetenu: PL.NON_RETENU, items });
-  }
-  if (p === "/api/admin/pipeline/dossier" && req.method === "GET") {
-    const x = plDossier(url.searchParams.get("key")); if (!x) return fail(res, 404, "not_found");
-    const st = plState(x);
-    return json(res, 200, { etapes: PL.stagesOf(x.c), etape: st.etape, depuis: new Date(st.entered_at).toISOString(), aDecider: st.a_decider || null,
-      historique: db.prepare("SELECT from_etape, to_etape, motif, saut, par, at FROM pipeline_history WHERE key = ? ORDER BY id").all(x.key),
-      decisions: db.prepare("SELECT etape, decision, motif, par, at FROM stage_decision WHERE key = ? ORDER BY id").all(x.key),
-      feedback: plFeedback(x.key), grilles: Object.fromEntries(PL.stagesOf(x.c).filter(s => s.entretien).map(s => [s.id, PL.gridOfStage(x.c, s.id)])),
-      assignations: db.prepare("SELECT a.etape, a.interviewer, i.nom, i.role FROM stage_assignment a JOIN interviewers i ON i.id = a.interviewer WHERE a.key = ?").all(x.key),
-      emails: db.prepare("SELECT id, modele, statut, objet, cree_at, envoye_at, par_envoi FROM email_queue WHERE key = ? ORDER BY id").all(x.key) });
-  }
-  if (req.method !== "GET" && req.method !== "PUT" && req.method !== "POST" && req.method !== "DELETE") return fail(res, 405, "invalid_argument");
-  const b = req.method === "GET" ? {} : await readJson(req, 64 * 1024);
-  const bad = (msg) => json(res, 400, { error: { code: "invalid_argument", message: msg } });
-  if (p === "/api/admin/pipeline/move" && req.method === "POST") {
-    const x = plDossier(b.key); if (!x) return fail(res, 404, "not_found");
-    const r = plMove(x, String(b.to || ""), { motif: b.motif, par: by }); return r.error ? json(res, 409, { error: { code: "refused", message: r.error } }) : json(res, 200, r);
-  }
-  if (p === "/api/admin/pipeline/decision" && req.method === "POST") {
-    const x = plDossier(b.key); if (!x) return fail(res, 404, "not_found");
-    const r = plDecide(x, String(b.etape || plState(x).etape), b.decision, b.motif, by); return r.error ? bad(r.error) : json(res, 200, r);
-  }
-  if (p === "/api/admin/pipeline/feedback" && req.method === "POST") {
-    const x = plDossier(b.key); if (!x) return fail(res, 404, "not_found");
-    const r = plSaveFeedback(x, String(b.etape || ""), b, by); if (r.error) return bad(r.error);
-    // a draft (e.g. from Claude Code) validated by the recruiter: the draft row is replaced by the validated version
-    if (Number.isInteger(b.brouillonId)) db.prepare("UPDATE stage_feedback SET remplace_par = ? WHERE id = ? AND key = ? AND brouillon = 1").run(r.id, b.brouillonId, x.key);
-    journal(by, "pipeline_feedback", opaqueId(x.key, ADMIN_PASSWORD), `${PL.stageLabel(x.c, b.etape)} : feedback de ${b.intervieweur} v${r.version}`);
-    return json(res, 200, r);
-  }
-  if (p === "/api/admin/pipeline/assign" && req.method === "POST") {
-    const x = plDossier(b.key); if (!x) return fail(res, 404, "not_found");
-    if (!PL.stagesOf(x.c).some(s => s.id === b.etape && s.entretien)) return bad("étape sans entretien");
-    if (!db.prepare("SELECT 1 FROM interviewers WHERE id = ? AND actif = 1").get(String(b.interviewer || ""))) return bad("intervieweur inconnu");
-    if (b.retirer) db.prepare("DELETE FROM stage_assignment WHERE key = ? AND etape = ? AND interviewer = ?").run(x.key, b.etape, b.interviewer);
-    else db.prepare("INSERT OR IGNORE INTO stage_assignment(key, etape, interviewer, par, at) VALUES(?, ?, ?, ?, ?)").run(x.key, b.etape, b.interviewer, by, Date.now());
-    return json(res, 200, { ok: true });
-  }
-  if (p === "/api/admin/interviewers" && req.method === "GET") return json(res, 200, { intervieweurs: db.prepare("SELECT id, login, nom, role, actif, created FROM interviewers ORDER BY nom").all() });
-  if (p === "/api/admin/interviewers" && req.method === "POST") {
-    const login = String(b.login || "").trim().toLowerCase(), nom = String(b.nom || "").trim(), role = ["manager", "partner", "rh"].includes(b.role) ? b.role : null;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(login) || nom.length < 2 || nom.length > 80 || !role) return bad("e-mail, nom (2 à 80 caractères) et rôle (manager, partner ou rh) requis");
-    if (db.prepare("SELECT 1 FROM interviewers WHERE login = ?").get(login)) return json(res, 409, { error: { code: "exists", message: "un intervieweur a déjà cet identifiant" } });
-    const pw = PL.tempPassword(), h = PL.hashPw(pw), id = crypto.randomBytes(8).toString("hex");
-    db.prepare("INSERT INTO interviewers(id, login, nom, role, salt, hash, actif, created) VALUES(?, ?, ?, ?, ?, ?, 1, ?)").run(id, login, nom, role, h.salt, h.hash, Date.now());
-    journal(by, "intervieweur_cree", id, `compte ${role} créé`);
-    return json(res, 200, { id, login, nom, role, motDePasseProvisoire: pw }); // shown once
-  }
-  let m;
-  if ((m = /^\/api\/admin\/interviewers\/([a-f0-9]{16})\/(reset|desactiver)$/.exec(p)) && req.method === "POST") {
-    if (m[2] === "desactiver") { db.prepare("UPDATE interviewers SET actif = 0 WHERE id = ?").run(m[1]); db.prepare("DELETE FROM interviewer_sessions WHERE interviewer = ?").run(m[1]); return json(res, 200, { ok: true }); }
-    const pw = PL.tempPassword(), h = PL.hashPw(pw); db.prepare("UPDATE interviewers SET salt = ?, hash = ? WHERE id = ?").run(h.salt, h.hash, m[1]); db.prepare("DELETE FROM interviewer_sessions WHERE interviewer = ?").run(m[1]);
-    return json(res, 200, { motDePasseProvisoire: pw });
-  }
-  /* ---- prepared e-mails: the ATS never sends them */
-  if (p === "/api/admin/emails" && req.method === "GET") {
-    const statut = url.searchParams.get("statut");
-    const rows = db.prepare(`SELECT id, key, modele, destinataire, objet, corps, statut, cree_par, cree_at, maj_at, envoye_at, par_envoi FROM email_queue${statut ? " WHERE statut = ?" : ""} ORDER BY id DESC LIMIT 300`).all(...(statut ? [statut] : []));
-    // once sent or cancelled, the body is not shown again (the chronology keeps the event, not a copy of the text)
-    return json(res, 200, { envoiParOdoo: ODOO, emails: rows.map(r => ({ ...r, corps: r.statut === "brouillon" ? r.corps : null })) });
-  }
-  if ((m = /^\/api\/admin\/emails\/(\d+)(?:\/(annuler|envoye-manuel|envoyer))?$/.exec(p))) {
-    const e = db.prepare("SELECT * FROM email_queue WHERE id = ?").get(Number(m[1])); if (!e) return fail(res, 404, "not_found");
-    if (e.statut !== "brouillon") return json(res, 409, { error: { code: "refused", message: "cet e-mail n’est plus un brouillon" } });
-    if (!m[2] && req.method === "PUT") {
-      const objet = String(b.objet ?? e.objet).slice(0, 200), corps = String(b.corps ?? e.corps).slice(0, 8000);
-      db.prepare("UPDATE email_queue SET objet = ?, corps = ?, maj_at = ? WHERE id = ?").run(objet, corps, Date.now(), e.id); return json(res, 200, { ok: true });
-    }
-    if (m[2] === "annuler") { db.prepare("UPDATE email_queue SET statut = 'annule', corps = NULL, maj_at = ? WHERE id = ?").run(Date.now(), e.id); journal(by, "email_annule", opaqueId(e.key, ADMIN_PASSWORD), e.modele); return json(res, 200, { ok: true }); }
-    if (m[2] === "envoye-manuel") { db.prepare("UPDATE email_queue SET statut = 'envoye_manuel', corps = NULL, envoye_at = ?, par_envoi = ?, maj_at = ? WHERE id = ?").run(Date.now(), by, Date.now(), e.id); journal(by, "email_envoye_manuel", opaqueId(e.key, ADMIN_PASSWORD), e.modele); return json(res, 200, { ok: true }); }
-    if (m[2] === "envoyer") return json(res, 409, { error: { code: "odoo_inactif", message: "L’envoi passe par Odoo (partie 2), pas encore activé : copiez le texte puis marquez l’e-mail comme envoyé manuellement." } });
-  }
-  if (p === "/api/admin/email-templates" && req.method === "GET") return json(res, 200, { modeles: plTemplates(), variables: ["{prenom}", "{poste}", "{date}", "{lien}", "{etape}"] });
-  if (p === "/api/admin/email-templates" && req.method === "PUT") {
-    const cur = docData("config/emails") || {}, mod = { ...(cur.modeles || {}) };
-    for (const [k, v] of Object.entries(b.modeles || {})) {
-      if (!PL.EMAIL_TEMPLATES_DEF[k] || typeof v?.objet !== "string" || typeof v?.corps !== "string" || v.objet.length > 200 || v.corps.length > 8000) return bad("modèle inconnu ou texte trop long : " + k);
-      if (/\{(?!(prenom|poste|date|lien|etape)\})/.test(v.objet + v.corps)) return bad("variable inconnue dans « " + k + " » (variables : {prenom} {poste} {date} {lien} {etape})");
-      mod[k] = { objet: v.objet, corps: v.corps };
-    }
-    q.put.run("config/emails", "config", JSON.stringify({ ...cur, modeles: mod }), Date.now()); bump();
-    return json(res, 200, { modeles: plTemplates() });
-  }
-  return fail(res, 404, "not_found");
-}
+// interviewer and pipeline routes: routes/intervieweur.js and routes/recruteur.js
 const photoReveals = new Map(); // "uid__camp" -> expiry (ms)
 function identityPhotoOf(a) {
   if (!/^image\//.test(a.type)) return null;
@@ -918,6 +740,9 @@ function serveFile(res, file, type) {
   catch { res.writeHead(500); res.end("Fichier introuvable : " + path.basename(file)); }
 }
 
+/* CTX (the shared helpers handed to the route modules of each actor, routes/*.js) is built at the end of this file */
+let CTX = null;
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x"); const p = url.pathname;
   try {
@@ -990,7 +815,7 @@ const server = http.createServer(async (req, res) => {
     // REST API for ATS / HR tools: bearer key only (cookies are never accepted there, so no CSRF exposure)
     if (p.startsWith("/api/v1/")) {
       const body = req.method === "GET" ? null : await readJson(req, 64 * 1024);
-      return apiV1(req, res, url, body);
+      return apiV1(CTX, req, res, url, body);
     }
     // CSRF guard: every state-changing call must carry a custom header (forces a CORS preflight cross-site)
     if (req.method !== "GET" && req.headers["x-mc"] !== "1") return fail(res, 403, "not_granted");
@@ -1003,310 +828,16 @@ const server = http.createServer(async (req, res) => {
     const who = whoOf(req);
 
     /* recruitment pipeline v2 (part 1): recruiter routes and interviewer routes, only when PIPELINE_V2_ENABLED is on */
-    if (p.startsWith("/api/int/") || /^\/api\/admin\/(pipeline|interviewers|emails|email-templates)(\/|$)/.test(p)) {
-      if (!PIPELINE_V2) return fail(res, 404, "not_found");
-      return pipelineRoute(req, res, url, p, who);
-    }
-    /* Odoo collection (part 2, lot 2.1): status, « Synchroniser maintenant », job ↔ campaign table, CV text */
-    if (p.startsWith("/api/admin/odoo/")) {
-      if (!ODOO) return fail(res, 404, "not_found");
-      if (!who.admin) return fail(res, 401, "not_granted");
-      if (p === "/api/admin/odoo/status" && req.method === "GET") return json(res, 200, ODOO_SYNC.status());
-      if (p === "/api/admin/odoo/sync" && req.method === "POST") { if (limited("odoosync", 6, 60000)) return fail(res, 429, "rate_limited"); return json(res, 200, await ODOO_SYNC.run({ manuel: true })); }
-      if (p === "/api/admin/odoo/postes" && req.method === "PUT") {
-        const b = await readJson(req, 4096), job = Number(b.job_id), camp = b.campagne ? String(b.campagne) : "";
-        if (!Number.isInteger(job) || job <= 0) return json(res, 400, { error: { code: "invalid_argument", message: "poste Odoo invalide" } });
-        if (camp && (!/^[A-Za-z0-9_-]{1,64}$/.test(camp) || !docData("campagnes/" + camp))) return json(res, 400, { error: { code: "invalid_argument", message: "campagne inconnue" } });
-        const m = ODOO_SYNC.setPoste(job, camp); journal(ADMIN_USER || "recruteur", "odoo_correspondance", "poste " + job, camp ? "relié à la campagne " + camp : "correspondance retirée");
-        return json(res, 200, { correspondances: m });
-      }
-      // the text of a CV received from Odoo, read by the recruiter's browser (pdf.js) when Odoo had not indexed it
-      if (p === "/api/admin/odoo/cv-texte" && req.method === "POST") {
-        const b = await readJson(req, 256 * 1024), m = APP_KEY_RE.exec(String(b.key || "")); if (!m) return fail(res, 400, "invalid_argument");
-        const dp = `dossiers/${m[1]}/c/${m[2]}`, d = docData(dp);
-        if (!d || d.source !== "odoo" || !d.cvAsset) return fail(res, 404, "not_found");
-        if (String(d.cvTexte || "").trim()) return json(res, 200, { ok: true, deja: true });
-        q.put.run(dp, dp.split("/").slice(0, -1).join("/"), JSON.stringify({ ...d, cvTexte: String(b.texte || "").slice(0, 60000) }), Date.now()); bump();
-        return json(res, 200, { ok: true });
-      }
-      if (p === "/api/admin/odoo/etapes" && req.method === "GET") {
-        const d = plDossier(url.searchParams.get("key")); if (!d || !d.d.odooId) return fail(res, 404, "not_found");
-        return json(res, 200, { etapes: ODOO_SYNC.stagesOf(d.d.odooId) });
-      }
-      return fail(res, 404, "not_found");
-    }
+    if (p.startsWith("/api/int/")) { if (!PIPELINE_V2) return fail(res, 404, "not_found"); return routeIntervieweur(CTX, req, res, url, p, who); } // routes/intervieweur.js
+    if (/^\/api\/admin\/(pipeline|interviewers|emails|email-templates)(\/|$)/.test(p)) { if (!PIPELINE_V2) return fail(res, 404, "not_found"); return routeRecruteurPipeline(CTX, req, res, url, p, who); } // routes/recruteur.js
+    /* Odoo collection (part 2): routes/odoo.js */
+    if (p.startsWith("/api/admin/odoo/")) { await routeOdoo(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
 
-    /* recruiter-only integration settings */
-    if (p.startsWith("/api/admin/")) {
-      if (!who.admin) return fail(res, 401, "not_granted");
-      if (p === "/api/admin/keys" && req.method === "GET") return json(res, 200, { keys: q.keyList.all() });
-      /* settings (caps, behaviours, budget) and today's usage */
-      if (p === "/api/admin/settings" && req.method === "GET") return json(res, 200, { settings: allSettings(), timezone: TZ_REF });
-      if (p === "/api/admin/settings" && req.method === "PUT") {
-        const b = await readJson(req, 8192);
-        for (const [k, v] of Object.entries(b || {})) {
-          const d = SETTINGS[k]; if (!d) return fail(res, 400, "invalid_argument");
-          if (d.values ? !d.values.includes(v) : !(Number.isFinite(Number(v)) && Number(v) >= d.min && Number(v) <= d.max)) return fail(res, 400, "invalid_argument");
-        }
-        for (const [k, v] of Object.entries(b)) q.setPut.run("cfg:" + k, String(v));
-        return json(res, 200, { settings: allSettings() });
-      }
-      /* system status (lot E): version, storage, backups, retention, recent errors */
-      if (p === "/api/admin/system" && req.method === "GET") {
-        const r = retentionScan(db, { months: setting("retention_months"), monthsPool: setting("retention_months_vivier"), now: nowMs() });
-        const ev = LOG.recent(86400000), bk = BACKUP_DIR ? listBackups(BACKUP_DIR) : [];
-        return json(res, 200, { version: VERSION, startedAt: new Date(STARTED).toISOString(), timezone: TZ_REF, storage: storage(), interrupteurs: { PIPELINE_V2_ENABLED: PIPELINE_V2, ODOO_ENABLED: ODOO },
-          backups: { enabled: !!BACKUP_DIR, last: bk.at(-1) || null, count: bk.length, list: bk.slice(-11).reverse() },
-          retention: { months: setting("retention_months"), monthsPool: setting("retention_months_vivier"), dueNow: r.due.length, soon: r.soon.slice(0, 50) },
-          errors24h: ev.filter(e => e.level === "error").length, mailErrors24h: ev.filter(e => e.event === "mail_failed").length,
-          recentErrors: ev.filter(e => e.level === "error").slice(-10).map(e => ({ t: e.t, event: e.event })) });
-      }
-      /* identity photo opened before the score is validated: journaled, then visible for one hour (lot A2) */
-      if (p === "/api/admin/photo/reveal" && req.method === "POST") {
-        const b = await readJson(req, 4096), [uid, camp] = String(b.key || "").split("__"), dp = `dossiers/${uid}/c/${camp}`;
-        if (!uid || !camp || !checkPath(dp, true) || !q.get.get(dp)) return fail(res, 400, "invalid_argument");
-        photoReveals.set(uid + "__" + camp, Date.now() + 3600000);
-        journal(ADMIN_USER || "recruteur", "afficher_photo", opaqueId(uid + "__" + camp, ADMIN_PASSWORD), scoreValidated(uid, camp) ? "photo d’identité affichée (score validé)" : "photo d’identité affichée AVANT validation du score");
-        return json(res, 200, { ok: true, until: new Date(Date.now() + 3600000).toISOString() });
-      }
-      /* « Évaluer via claude.ai » (v3 lot C): the SAME instructions (prompts/evaluation.md) and the SAME anonymised
-         dossier as the batch evaluation; the pasted answer goes through the same schema and quote check */
-      if (p === "/api/admin/eval-dossier" && req.method === "GET") {
-        const [uid, camp] = String(url.searchParams.get("key") || "").split("__"), dp = `dossiers/${uid}/c/${camp}`;
-        if (!uid || !camp || !checkPath(dp, true)) return fail(res, 400, "invalid_argument");
-        const cur = q.get.get(dp); if (!cur) return fail(res, 404, "not_found");
-        const d = JSON.parse(cur.data), cr = q.get.get("campagnes/" + camp), c = cr ? JSON.parse(cr.data) : null, kr = q.get.get("config/logique");
-        let prompt = ""; try { prompt = fs.readFileSync(path.join(HERE, "prompts", "evaluation.md"), "utf8"); } catch { return fail(res, 500, "unavailable"); }
-        const dossier = anonymisedDossier({ key: uid + "__" + camp, d, camp: c, logic: d.logique ? scoreLogic(d.logique, kr ? JSON.parse(kr.data).cles : null, d.ltServeur) : null, secret: ADMIN_PASSWORD });
-        return json(res, 200, { prompt, dossier });
-      }
-      if (p === "/api/admin/eval-import" && req.method === "POST") {
-        const b = await readJson(req, 256 * 1024), [uid, camp] = String(b.key || "").split("__"), dp = `dossiers/${uid}/c/${camp}`;
-        if (!uid || !camp || !checkPath(dp, true)) return fail(res, 400, "invalid_argument");
-        const cur = q.get.get(dp); if (!cur) return fail(res, 404, "not_found");
-        const d = JSON.parse(cur.data), cr = q.get.get("campagnes/" + camp), c = cr ? JSON.parse(cr.data) : null, grille = gridOf(c);
-        const r = b.result && typeof b.result === "object" ? { ...b.result } : null; if (r) delete r.id;
-        const errs = r ? validateEvaluation(r, grille) : ["le résultat doit être un objet JSON"];
-        if (!errs.length) errs.push(...verifyQuotes(r, anonymisedDossier({ key: uid + "__" + camp, d, camp: c, logic: null, secret: ADMIN_PASSWORD })));
-        if (errs.length) return json(res, 422, { error: "invalid_result", details: errs });
-        const ep = `evaluations/${uid}__${camp}`, er = q.get.get(ep), ev = er ? JSON.parse(er.data) : { uid, campagneId: camp };
-        if (!replaceable(ev.eval) && !b.force) return json(res, 409, { error: "exists", details: ["une évaluation existe déjà pour ce dossier"] });
-        ev.eval = toStoredEval(r, grille, ORIGINES.manuel);
-        if (r.cv) ev.cv = { adequation: r.cv.adequation, formation_experience: r.cv.formation_experience, score10: Math.round(r.cv.adequation) / 10, resume: r.cv.resume || "", origine: ORIGINES.manuel, at: new Date().toISOString() };
-        ev.erreur = null; ev.manuel = true;
-        q.put.run(ep, "evaluations", JSON.stringify(ev), Date.now()); bump();
-        journal(ADMIN_USER || "recruteur", "submit_evaluation", opaqueId(uid + "__" + camp, ADMIN_PASSWORD), `évaluation claude.ai « IA, à valider » : score ${r.score}, recommandation ${r.recommandation}${b.force ? " (remplacement)" : ""}`);
-        return json(res, 200, { ok: true });
-      }
-      /* journal of sensitive actions (MCP writes, photo openings): the last 100, or all as CSV */
-      if (p === "/api/admin/journal" && req.method === "GET") {
-        const csv = url.searchParams.get("format") === "csv";
-        const rows = db.prepare(`SELECT at, par, outil, cible, resume FROM journal_ecritures ORDER BY id DESC${csv ? "" : " LIMIT 100"}`).all().map(r => ({ ...r, at: new Date(r.at).toISOString() }));
-        if (!csv) return json(res, 200, { entries: rows });
-        const cell = (v) => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-        res.writeHead(200, { "content-type": "text/csv; charset=utf-8", "content-disposition": "attachment; filename=journal-ecritures.csv", "cache-control": "no-store", ...SEC_HEADERS });
-        return res.end("﻿" + ["date;par;outil;cible;resume", ...rows.map(r => [r.at, r.par, r.outil, r.cible, r.resume].map(cell).join(";"))].join("\r\n"));
-      }
-      if (p === "/api/admin/backup" && req.method === "POST") {
-        if (!BACKUP_DIR) return fail(res, 400, "not_configured");
-        const r = runBackup(); return r?.error ? fail(res, 500, "unavailable") : json(res, 200, r);
-      }
-      if (p === "/api/admin/avatar" && req.method === "POST") {
-        const type = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
-        const data = await readBody(req, 1.5 * 1048576);
-        if (!IMAGE.test(type) || realImageType(data) !== type) return fail(res, 400, "invalid_argument");
-        fs.mkdirSync(AVATAR_DIR, { recursive: true });
-        for (const f of fs.readdirSync(AVATAR_DIR)) fs.rmSync(path.join(AVATAR_DIR, f));
-        fs.writeFileSync(path.join(AVATAR_DIR, "portrait." + type.split("/")[1]), data);
-        LOG.log("info", "avatar_portrait_set", { bytes: data.length }); bump();
-        return json(res, 200, { v: avatarFile()?.v });
-      }
-      if (p === "/api/admin/avatar" && req.method === "DELETE") { fs.rmSync(AVATAR_DIR, { recursive: true, force: true }); bump(); return json(res, 200, { ok: true }); }
-      if (p === "/api/admin/retention/run" && req.method === "POST") { const r = runRetention(); return json(res, 200, { anonymised: r.due.length }); }
-      if (p === "/api/admin/retention/hold" && req.method === "POST") {
-        // the recruiter keeps an application longer (e.g. a candidate kept for a future offer)
-        const b = await readJson(req, 4096), [uid, camp] = String(b.key || "").split("__"), months = Math.min(24, Math.max(1, Number(b.months) || 6));
-        const dp = `dossiers/${uid}/c/${camp}`; if (!uid || !camp || !checkPath(dp, true)) return fail(res, 400, "invalid_argument");
-        const cur = q.get.get(dp); if (!cur) return fail(res, 404, "not_found");
-        const d = JSON.parse(cur.data); d.conservationJusqua = new Date(nowMs() + months * 30.44 * 864e5).toISOString();
-        q.put.run(dp, dp.split("/").slice(0, -1).join("/"), JSON.stringify(d), Date.now()); bump();
-        LOG.log("info", "retention_hold", { key: b.key, months }); return json(res, 200, { until: d.conservationJusqua });
-      }
-      if (p === "/api/admin/usage" && req.method === "GET") {
-        const now = nowMs(), day = dayOf(now); sweepOral(now);
-        return json(res, 200, { day, timezone: TZ_REF, oral: { used: qo.countDay.get(day).n, max: setting("oral_interviews_max_per_day"), maxPerCampaign: setting("oral_interviews_max_per_campaign_per_day"), byCampaign: qo.byCamp.all(day) },
-          month: monthOf(now), budgetCapEuros: setting("monthly_budget_cap"), providers: qp.month.all(monthOf(now)) });
-      }
-      if (p === "/api/admin/keys" && req.method === "POST") {
-        const { name } = await readJson(req, 4096);
-        const label = String(name || "").trim().slice(0, 60);
-        if (!label) return fail(res, 400, "invalid_argument");
-        const key = "mk_" + crypto.randomBytes(20).toString("hex"), id = crypto.randomBytes(8).toString("hex");
-        q.keyPut.run(id, label, sha(key).toString("hex"), key.slice(0, 7) + "…" + key.slice(-4), Date.now());
-        return json(res, 200, { id, name: label, key }); // shown once, never stored in clear
-      }
-      const del = /^\/api\/admin\/keys\/([a-f0-9]{16})$/.exec(p);
-      if (del && req.method === "DELETE") { q.keyRevoke.run(Date.now(), del[1]); return json(res, 200, { ok: true }); }
-      if (p === "/api/admin/webhook" && req.method === "GET") {
-        const wh = getSetting("webhook") || {};
-        return json(res, 200, { url: wh.url || "", events: wh.events || [], active: !!wh.active, hasSecret: !!wh.secret, allEvents: WEBHOOK_EVENTS });
-      }
-      if (p === "/api/admin/webhook" && req.method === "PUT") {
-        const b = await readJson(req, 8192), cur = getSetting("webhook") || {};
-        const urlv = String(b.url || "").trim();
-        if (urlv && !validWebhookUrl(urlv)) return json(res, 400, { error: { code: "invalid_argument", message: "URL HTTPS requise" } });
-        const next = { url: urlv, events: (Array.isArray(b.events) ? b.events : []).filter(e => WEBHOOK_EVENTS.includes(e)), active: !!b.active && !!urlv, secret: cur.secret };
-        let secret = null;
-        if (!next.secret || b.regenerateSecret) secret = next.secret = "whsec_" + crypto.randomBytes(24).toString("hex");
-        q.setPut.run("webhook", JSON.stringify(next));
-        return json(res, 200, { ok: true, secret }); // a new secret is shown once
-      }
-      if (p === "/api/admin/webhook/test" && req.method === "POST") return json(res, emit("ping", null, true) ? 200 : 400, { ok: true });
-      if (p === "/api/admin/webhook/log" && req.method === "GET") return json(res, 200, { deliveries: q.logList.all() });
-      // candidate account of a dossier, and password reset (no e-mail is sent: the recruiter passes it on)
-      const ra = /^\/api\/admin\/cand-account\/([a-f0-9]{32})(\/reset)?$/.exec(p);
-      if (ra) {
-        const a = q.accByUid.get(ra[1]);
-        if (!ra[2] && req.method === "GET") return json(res, 200, { email: a?.email || null });
-        if (ra[2] && req.method === "POST") {
-          if (!a) return fail(res, 404, "not_found");
-          const pw = crypto.randomBytes(9).toString("base64url"), salt = crypto.randomBytes(16).toString("hex");
-          q.accPass.run(salt, passHash(pw, salt), ra[1]); qa.verified.run(ra[1]); // the recruiter vouches for the address
-          return json(res, 200, { email: a.email, password: pw }); // shown once to the recruiter
-        }
-      }
-      return fail(res, 404, "not_found");
-    }
+    /* recruiter space: routes/recruteur.js */
+    if (p.startsWith("/api/admin/")) { await routeRecruteur(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
 
-    if (p === "/api/me" && req.method === "GET") {
-      if (who.id) return json(res, 200, { id: who.id, admin: who.admin });
-      // generous: a whole campus or company can share one public IP address
-      if (limited("newid:" + ipOf(req), 400, 3600000)) return fail(res, 429, "rate_limited");
-      const id = crypto.randomBytes(16).toString("hex");
-      return json(res, 200, { id, admin: who.admin }, { "set-cookie": setCookie("mc_id", id, 180 * 86400) });
-    }
-    /* ---- the candidate deletes all their data (right to erasure, loi organique 2004-63 / RGPD): immediate */
-    if (p === "/api/cand/delete-me" && req.method === "POST") {
-      const b = await readJson(req, 1024);
-      if (!who.id || b.confirm !== "SUPPRIMER") return fail(res, 400, "invalid_argument");
-      if (limited("delme:" + ipOf(req), 10, 3600000)) return fail(res, 429, "rate_limited");
-      const n = deleteCandidate(db, who.id, deleteAssetsOf); bump();
-      LOG.log("info", "candidate_deleted", { docs: n }); // no identifier kept
-      return json(res, 200, { deleted: n }, { "set-cookie": setCookie("mc_id", "", 0) });
-    }
-    /* ---- interview clock: starts it once (or returns the existing one) and gives the server time to the page */
-    if (p === "/api/iv/start" && req.method === "POST") {
-      const b = await readJson(req, 4096), dp = `dossiers/${who.id}/c/${String(b.camp || "")}`;
-      if (!who.id || !checkPath(dp, true)) return fail(res, 400, "invalid_argument");
-      const cur = q.get.get(dp); if (!cur) return fail(res, 404, "not_found");
-      const d = JSON.parse(cur.data);
-      if (!d.ivServeur) { d.ivServeur = ivStamp(String(b.camp)); q.put.run(dp, dp.split("/").slice(0, -1).join("/"), JSON.stringify(d), Date.now()); bump(); }
-      return json(res, 200, { ...d.ivServeur, now: nowMs(), graceMs: IV_GRACE_MS });
-    }
-    /* ---- reasoning test: the server draws the questions once (a resume gets the same ones, same option order) */
-    if (p === "/api/lt/start" && req.method === "POST") {
-      const b = await readJson(req, 4096), camp = String(b.camp || ""), dp = `dossiers/${who.id}/c/${camp}`;
-      if (!who.id || !checkPath(dp, true)) return fail(res, 400, "invalid_argument");
-      const cur = q.get.get(dp); if (!cur) return fail(res, 404, "not_found");
-      const d = JSON.parse(cur.data);
-      if (!d.ltServeur?.items?.length) { d.ltServeur = drawTest(docData("campagnes/" + camp), d); q.put.run(dp, dp.split("/").slice(0, -1).join("/"), JSON.stringify(d), Date.now()); bump(); }
-      return json(res, 200, { niveau: d.ltServeur.niveau, items: servedItems(d.ltServeur) });
-    }
-    /* ---- oral interview: reserve today's place (or reuse it), give it back if abandoned at the very start */
-    if ((p === "/api/oral/reserve" || p === "/api/oral/release") && req.method === "POST") {
-      const b = await readJson(req, 4096), camp = String(b.camp || "");
-      if (!who.id || !checkPath(`dossiers/${who.id}/c/${camp}`, true) || !q.get.get(`dossiers/${who.id}/c/${camp}`)) return fail(res, 400, "invalid_argument");
-      if (limited("oral:" + who.id, 30, 3600000)) return fail(res, 429, "rate_limited");
-      return json(res, 200, p.endsWith("reserve") ? reserveOral(who.id, camp) : { released: releaseOral(who.id, camp) });
-    }
-    if (TEST_CLOCK && p === "/api/test/clock" && req.method === "POST") {
-      const b = await readJson(req, 1024); clockOffset = Number(b.offsetMs) || 0; return json(res, 200, { now: nowMs() });
-    }
-    /* ---- candidate accounts */
-    if (p === "/api/cand/me" && req.method === "GET") {
-      const a = who.id ? q.accByUid.get(who.id) : null, st = a ? qa.state.get(a.email) : null;
-      return json(res, 200, { id: who.id, email: a?.email || null, verified: a ? (!!st?.verified || !MAIL_ON) : null, mail: MAIL_ON });
-    }
-    // link from the confirmation e-mail: activates the account and logs this browser in
-    if (p === "/api/cand/verify" && req.method === "GET") {
-      const a = qa.byVerify.get(sha(String(url.searchParams.get("t") || "")).toString("hex"));
-      if (!a || a.vexp < Date.now()) { res.writeHead(302, { location: "/?lien-expire#espace", "cache-control": "no-store", ...SEC_HEADERS }); return res.end(); }
-      qa.verified.run(a.uid); q.accLogin.run(Date.now(), a.uid);
-      res.writeHead(302, { location: "/?compte-active#espace", "cache-control": "no-store", ...SEC_HEADERS, "set-cookie": setCookie("mc_id", a.uid, 180 * 86400) });
-      return res.end();
-    }
-    // the replies below never say whether an address has an account (no account enumeration)
-    if (p === "/api/cand/resend" && req.method === "POST") {
-      const b = await readJson(req, 4096), email = String(b.email || "").trim().toLowerCase();
-      if (limited("cmail:" + ipOf(req), 10, 3600000) || limited("cmail:" + email, 3, 3600000)) return fail(res, 429, "rate_limited");
-      const a = qa.state.get(email);
-      if (a && !a.verified && MAIL_ON) await sendVerify(req, a.uid, a.email);
-      return json(res, 200, { ok: true });
-    }
-    if (p === "/api/cand/forgot" && req.method === "POST") {
-      const b = await readJson(req, 4096), email = String(b.email || "").trim().toLowerCase();
-      if (limited("cmail:" + ipOf(req), 10, 3600000) || limited("cmail:" + email, 3, 3600000)) return fail(res, 429, "rate_limited");
-      const a = qa.state.get(email);
-      if (a && MAIL_ON) {
-        const [t, h] = newToken(); qa.setReset.run(h, Date.now() + 2 * 3600000, a.uid);
-        await sendMail(a.email, "Réinitialisation de votre mot de passe - Matine Consulting",
-          `Bonjour,\n\nPour choisir un nouveau mot de passe pour votre compte candidat Matine Consulting, cliquez sur ce lien (valable 2 heures) :\n\n${publicBase(req)}/?nouveau-mdp=${t}#espace\n\nSi vous n’avez rien demandé, ignorez ce message : votre mot de passe actuel reste valable.\n\nL’équipe recrutement de Matine Consulting\n(message automatique, merci de ne pas y répondre)`);
-      }
-      return json(res, 200, { ok: true, mail: MAIL_ON });
-    }
-    if (p === "/api/cand/reset" && req.method === "POST") {
-      if (limited("creset:" + ipOf(req), 20, 3600000)) return fail(res, 429, "rate_limited");
-      const b = await readJson(req, 4096), pw = String(b.password || "");
-      const a = qa.byReset.get(sha(String(b.token || "")).toString("hex"));
-      if (!a || a.rexp < Date.now()) return json(res, 400, { error: { code: "expired", message: "Ce lien a expiré ou a déjà servi. Demandez un nouveau lien." } });
-      if (pw.length < 8 || pw.length > 200) return json(res, 400, { error: { code: "invalid_argument", message: "Le mot de passe doit contenir au moins 8 caractères." } });
-      const salt = crypto.randomBytes(16).toString("hex");
-      qa.resetDone.run(salt, passHash(pw, salt), a.uid); q.accLogin.run(Date.now(), a.uid);
-      return json(res, 200, { ok: true }, { "set-cookie": setCookie("mc_id", a.uid, 180 * 86400) });
-    }
-    if (p === "/api/cand/register" && req.method === "POST") {
-      if (limited("creg:" + ipOf(req), 20, 3600000)) return fail(res, 429, "rate_limited");
-      if (!who.id) return fail(res, 401, "not_granted");
-      const b = await readJson(req, 4096), email = String(b.email || "").trim().toLowerCase(), pw = String(b.password || "");
-      if (!EMAIL_RE.test(email)) return json(res, 400, { error: { code: "invalid_argument", message: "Adresse e-mail invalide." } });
-      if (pw.length < 8 || pw.length > 200) return json(res, 400, { error: { code: "invalid_argument", message: "Le mot de passe doit contenir au moins 8 caractères." } });
-      if (q.accByUid.get(who.id)) return json(res, 409, { error: { code: "already_exists", message: "Un compte est déjà associé à cette candidature." } });
-      if (q.accByEmail.get(email)) return json(res, 409, { error: { code: "already_exists", message: "Cette adresse a déjà un compte : connectez-vous." } });
-      const salt = crypto.randomBytes(16).toString("hex");
-      q.accPut.run(email, who.id, salt, passHash(pw, salt), Date.now());
-      if (!MAIL_ON) { qa.verified.run(who.id); return json(res, 200, { ok: true, email, verified: true }); }
-      const sent = await sendVerify(req, who.id, email);
-      return json(res, 200, { ok: true, email, verified: false, sent });
-    }
-    if (p === "/api/cand/login" && req.method === "POST") {
-      const b = await readJson(req, 4096), email = String(b.email || "").trim().toLowerCase();
-      if (limited("clogin:" + ipOf(req), 15, 15 * 60000) || limited("clogin:" + email, 8, 15 * 60000)) return fail(res, 429, "rate_limited");
-      const a = q.accByEmail.get(email);
-      // the hash is computed even for an unknown address, so the reply time does not reveal which accounts exist
-      const good = passOk(b.password || "", a?.salt || "00", a?.hash || "0".repeat(64)) && !!a;
-      if (!good) return json(res, 401, { error: { code: "not_granted", message: "Adresse e-mail ou mot de passe incorrect." } });
-      if (MAIL_ON && !qa.state.get(email)?.verified) return json(res, 403, { error: { code: "not_verified", message: "Confirmez d’abord votre adresse e-mail en cliquant sur le lien reçu (pensez aux courriers indésirables)." } });
-      q.accLogin.run(Date.now(), a.uid);
-      return json(res, 200, { ok: true }, { "set-cookie": setCookie("mc_id", a.uid, 180 * 86400) });
-    }
-    if (p === "/api/cand/logout" && req.method === "POST") {
-      return json(res, 200, { ok: true }, { "set-cookie": setCookie("mc_id", "", 0) });
-    }
-    if (p === "/api/login" && req.method === "POST") {
-      if (limited("login:" + ipOf(req), 10, 15 * 60000)) return fail(res, 429, "rate_limited");
-      const { password, user } = await readJson(req, 4096);
-      // both checks always run, in constant time, so a reply never tells which of the two was wrong
-      const userOk = !ADMIN_USER || crypto.timingSafeEqual(sha(String(user || "").trim().toLowerCase()), sha(ADMIN_USER.toLowerCase()));
-      const passOk = typeof password === "string" && crypto.timingSafeEqual(sha(password), sha(ADMIN_PASSWORD));
-      if (!(userOk && passOk)) return fail(res, 401, "not_granted");
-      const token = crypto.randomBytes(32).toString("hex");
-      q.sessPut.run(token, Date.now() + 12 * 3600000);
-      return json(res, 200, { ok: true }, { "set-cookie": setCookie("mc_admin", token, 12 * 3600) });
-    }
-    if (p === "/api/logout" && req.method === "POST") {
-      const t = cookies(req).mc_admin; if (t) q.sessDel.run(t);
-      return json(res, 200, { ok: true }, { "set-cookie": setCookie("mc_admin", "", 0) });
-    }
+    await routeCandidat(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; // routes/candidat.js
+    for (const route of [routeRecruteur]) { await route(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; } // routes/recruteur.js
     if (p === "/api/rev" && req.method === "GET") return json(res, 200, { rev: REV });
     if (p === "/api/db" && req.method === "POST") {
       if (!who.id && !who.admin) return fail(res, 401, "not_granted");
@@ -1362,3 +893,6 @@ setInterval(() => {
 }, 5000).unref();
 // IP: listening address given by hosts such as alwaysdata
 server.listen(PORT, process.env.HOST || process.env.IP || undefined, () => console.log(`Recrutement IA : http://localhost:${PORT}  (modèle ${MODEL}${MODEL_INTERVIEW !== MODEL ? ", entretien : " + MODEL_INTERVIEW : ""})${HAS_KEY ? "" : "  [IA NON CONFIGURÉE : ajoutez ANTHROPIC_API_KEY dans .env]"}`));
+
+/* the shared helpers handed to the route modules of each actor (routes/*.js) */
+CTX = { ADMIN_PASSWORD, ADMIN_USER, APP_KEY_RE, AVATAR_DIR, BACKUP_DIR, DECISIONS, EMAIL_RE, HERE, IMAGE, IV_GRACE_MS, KEY_RE, LOG, MAIL_ON, ODOO, ODOO_SYNC, ORIGINES, PIPELINE_V2, PL, SETTINGS, STARTED, TEST_CLOCK, TZ_REF, VERSION, WEBHOOK_EVENTS, allSettings, anonymisedDossier, avatarFile, bump, candidateView, checkPath, cookies, crypto, dayOf, db, deleteAssetsOf, deleteCandidate, detectEvents, docData, drawTest, emit, fail, fs, getSetting, gridOf, ipOf, ivStamp, journal, json, limited, listBackups, monthOf, newToken, nowMs, opaqueId, passHash, passOk, path, photoReveals, plDecide, plDecision, plDossier, plFeedback, plMove, plSaveFeedback, plState, plTemplates, publicBase, q, qa, qo, qp, readBody, readJson, realImageType, releaseOral, rememberBase, replaceable, reserveOral, retentionScan, runBackup, runRetention, scoreLogic, scoreValidated, sendMail, sendVerify, servedItems, setClockOffset, setCookie, setting, sha, storage, sweepOral, toStoredEval, validWebhookUrl, validateEvaluation, SEC_HEADERS, verifyQuotes };
