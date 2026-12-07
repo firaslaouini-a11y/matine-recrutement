@@ -1,8 +1,8 @@
 MATINE RECRUTEMENT : ÉTAT DE L'APPLICATION ET PROMPTS POUR CLAUDE CODE
-Version en ligne : 4b87c3e (5 décembre 2026) · https://matine-recrutement.alwaysdata.net
-Tests automatiques : 702 vérifications, toutes au vert avant chaque déploiement.
-En préparation (branche feature/pipeline, pas en ligne) : pipeline de recrutement v4, derrière
-l'interrupteur PIPELINE_V2_ENABLED (voir CHANGELOG 4.0.0).
+Version en ligne : v5.1-odoo (7 décembre 2026) · https://matine-recrutement.alwaysdata.net
+Prête, en attente de validation : 4.2.0, synchronisation Odoo → plateforme (branche feature/odoo,
+voir CHANGELOG 4.2.0). Point de retour : étiquette v3b-avant-sync-odoo (docs/NON-REGRESSION.md).
+Tests automatiques : toutes les suites au vert avant chaque déploiement (node tests/run-all.js).
 
 ==============================================================================
 PARTIE 1 : CE QU'IL Y A DANS L'APPLICATION
@@ -71,8 +71,7 @@ PARTIE 1 : CE QU'IL Y A DANS L'APPLICATION
 
 4. EXPLOITATION ET SÉCURITÉ (fonctionne)
 - Hébergement :
-  - alwaysdata, Paris, offre gratuite de 100 Mo, dont environ 18 Mo utilisés ;
-  - capacité d'environ 200 à 320 candidatures.
+  - alwaysdata, Paris, pack de 10 Go, dont environ 32 Mo utilisés (docs/CAPACITE.md).
 - Sauvegardes :
   - une par jour, automatique (7 jours et 4 semaines gardés) ;
   - une copie avant chaque déploiement ;
@@ -88,7 +87,18 @@ PARTIE 1 : CE QU'IL Y A DANS L'APPLICATION
 - Code sous Git ; documentation dans docs/ (EXPLOITATION, GUIDE-RECRUTEUR,
   EVALUATION-SSH, MCP).
 
-5. PAS ENCORE FAIT
+5. SYNCHRONISATION ODOO → PLATEFORME (4.2.0, lecture seule, un seul sens)
+- Circuit : CV déposé dans Odoo → synchronisation (toutes les 5 minutes) → dossier « Nouveau »
+  dans le pipeline, avec la copie du PDF et son texte (extrait par la plateforme : Odoo ne
+  fournit pas le texte), diplôme, profil, années d'expérience et de conseil, source.
+- Rien n'est écrit dans Odoo ; aucun module Odoo. Interrupteur ODOO_SYNC_ENABLED ; lecture à
+  blanc ; alerte après 30 minutes d'échecs ; candidatures archivées ou supprimées signalées.
+- Supervision : onglets Odoo et Système ; outil MCP odoo_sync_status (19 outils, version 1.3.0).
+- Références : docs/odoo/CORRESPONDANCE.md, docs/CAPACITE.md (10 Go : plus de 10 ans de marge).
+- Suite prévue (docs/BACKLOG.md) : avis sur le CV (dont l'école) → e-mail selon l'avis (refus,
+  ou lien pour continuer le parcours), envoyé sur clic du recruteur → visibilité de la décision.
+
+6. PAS ENCORE FAIT
 - Vidéos de Lina : le système est prêt, mais il faut filmer une personne qui a signé un
   accord. En attendant, photo et voix du navigateur.
 - Copie de sauvegarde sur le PC : le script est prêt (7z chiffré) ; il manque le chemin
@@ -97,11 +107,10 @@ PARTIE 1 : CE QU'IL Y A DANS L'APPLICATION
 - Déclaration INPDP : démarche administrative à faire par Matine.
 - E-mails aux candidats : préparés dans la plateforme (pipeline v4) ; l'envoi par Odoo est
   prévu en partie 2.
-- Offre alwaysdata de 10 Go : préparée, pas souscrite.
 - Évaluation automatique par IA en direct : désactivée volontairement (pas de clé API,
   entretien en direct sans IA).
 
-6. LIMITES
+7. LIMITES
 - La dictée sur l'appareil exige Chrome ou Edge récent.
 - L'évaluation se fait sur demande (claude.ai ou Claude Code), pas automatiquement.
 
@@ -332,4 +341,6 @@ Outils disponibles :
 - les connecteurs Microsoft 365 et Claude Meetings, si je les demande.
 Avant d'agir, dis-moi en 3 lignes quel skill ou quel outil MCP tu vas utiliser et pourquoi.
 Puis fais le travail, teste tout, et ne déploie qu'avec tous les tests au vert.
+Lis aussi docs/BACKLOG.md (priorités et questions ouvertes) et docs/NON-REGRESSION.md
+(points de retour) avant toute modification.
 Ma demande : [ÉCRIRE ICI] »

@@ -113,7 +113,7 @@ export async function routeRecruteurPipeline(ctx, req, res, url, p, who) {
 }
 
 export async function routeRecruteur(ctx, req, res, url, p, who) {
-  const { ADMIN_PASSWORD, ADMIN_USER, AVATAR_DIR, BACKUP_DIR, HERE, IMAGE, LOG, ODOO, ORIGINES, PIPELINE_V2, SETTINGS, STARTED, TZ_REF, VERSION, WEBHOOK_EVENTS, allSettings, anonymisedDossier, avatarFile, bump, checkPath, cookies, crypto, dayOf, db, emit, fail, fs, getSetting, gridOf, ipOf, journal, json, limited, listBackups, monthOf, nowMs, opaqueId, passHash, passOk, path, photoReveals, q, qa, qo, qp, readBody, readJson, realImageType, replaceable, retentionScan, runBackup, runRetention, scoreLogic, scoreValidated, setCookie, setting, sha, storage, sweepOral, toStoredEval, validWebhookUrl, validateEvaluation, SEC_HEADERS, verifyQuotes } = ctx;
+  const { ADMIN_PASSWORD, ADMIN_USER, AVATAR_DIR, BACKUP_DIR, HERE, IMAGE, LOG, ODOO, ODOO_SYNC, ODOO_SYNC_ON, ORIGINES, PIPELINE_V2, SETTINGS, STARTED, TZ_REF, VERSION, WEBHOOK_EVENTS, allSettings, anonymisedDossier, avatarFile, bump, checkPath, cookies, crypto, dayOf, db, emit, fail, fs, getSetting, gridOf, ipOf, journal, json, limited, listBackups, monthOf, nowMs, opaqueId, passHash, passOk, path, photoReveals, q, qa, qo, qp, readBody, readJson, realImageType, replaceable, retentionScan, runBackup, runRetention, scoreLogic, scoreValidated, setCookie, setting, sha, storage, sweepOral, toStoredEval, validWebhookUrl, validateEvaluation, SEC_HEADERS, verifyQuotes } = ctx;
     if (p === "/api/login" && req.method === "POST") {
       if (limited("login:" + ipOf(req), 10, 15 * 60000)) return fail(res, 429, "rate_limited");
       const { password, user } = await readJson(req, 4096);
@@ -148,7 +148,7 @@ export async function routeRecruteur(ctx, req, res, url, p, who) {
       if (p === "/api/admin/system" && req.method === "GET") {
         const r = retentionScan(db, { months: setting("retention_months"), monthsPool: setting("retention_months_vivier"), now: nowMs() });
         const ev = LOG.recent(86400000), bk = BACKUP_DIR ? listBackups(BACKUP_DIR) : [];
-        return json(res, 200, { version: VERSION, startedAt: new Date(STARTED).toISOString(), timezone: TZ_REF, storage: storage(), interrupteurs: { PIPELINE_V2_ENABLED: PIPELINE_V2, ODOO_ENABLED: ODOO },
+        return json(res, 200, { version: VERSION, startedAt: new Date(STARTED).toISOString(), timezone: TZ_REF, storage: storage(), interrupteurs: { PIPELINE_V2_ENABLED: PIPELINE_V2, ODOO_ENABLED: ODOO, ODOO_SYNC_ENABLED: ODOO_SYNC_ON }, odoo: ODOO_SYNC ? (({ actif, configure, dernierSucces, derniereErreur, alerte, compteurs, postesEnAttente }) => ({ actif, configure, dernierSucces, derniereErreur, alerte, compteurs, postesNonRelies: postesEnAttente.length }))(ODOO_SYNC.status()) : null,
           backups: { enabled: !!BACKUP_DIR, last: bk.at(-1) || null, count: bk.length, list: bk.slice(-11).reverse() },
           retention: { months: setting("retention_months"), monthsPool: setting("retention_months_vivier"), dueNow: r.due.length, soon: r.soon.slice(0, 50) },
           errors24h: ev.filter(e => e.level === "error").length, mailErrors24h: ev.filter(e => e.event === "mail_failed").length,

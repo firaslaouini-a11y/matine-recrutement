@@ -106,6 +106,7 @@ h3{font-weight:600;font-size:18px}
 .pill.demo{background:var(--yellow-soft);color:#7A5B00;font-size:11px;padding:3px 8px}
 .alert{padding:13px 16px;border-radius:12px;background:var(--soft);color:var(--ink);font-size:15px;margin-bottom:16px}
 .alert.warn{background:#FBE3EA;color:#8E1440}
+.alert.err{background:#970048;color:#fff;font-weight:600}
 /* recruiter notice: information first, not an alarm (a real problem still stands out by its edge) */
 #adm-warn{background:var(--surface);color:var(--muted);border:1px solid var(--line);border-left:4px solid var(--m-primary);font-size:14px;border-radius:var(--r-sm)}
 
@@ -4575,12 +4576,20 @@ SYS_SECTIONS.unshift(async (box) => {
   // switches of the next parts (administrator only): off = the platform behaves as before
   if (s.interrupteurs) Object.entries(s.interrupteurs).forEach(([k, v]) => { const dt = el("dt","tech-only",k === "PIPELINE_V2_ENABLED" ? "Pipeline v2 (" + k + ")" : "Odoo (" + k + ")"), dd = el("dd","tech-only",v ? "activé" : "désactivé"); kv.append(dt, dd); });
   et.append(kv);
+  // Odoo → platform synchronisation (supervision; details and dry run in the Odoo tab)
+  if (s.odoo) {
+    const o = s.odoo, C = o.compteurs, od = el("div"); od.id = "sys-odoo";
+    od.append(el("p",null,"Synchronisation Odoo : " + (!o.configure ? "non configurée" : o.actif ? "active" : "désactivée (lecture à blanc seulement)") + (o.dernierSucces ? " · dernière lecture réussie le " + new Date(o.dernierSucces).toLocaleString("fr-FR") : "")));
+    od.append(el("p","small",`Reçues aujourd’hui : ${C.recusAujourdhui} · sur 7 jours : ${C.recus7j} · erreurs (24 h) : ${C.erreurs24h} · postes non reliés : ${o.postesNonRelies} (${C.attentePoste} candidature(s) en attente) · CV sans texte lisible : ${C.cvSansTexte} · retirées dans Odoo : ${C.retirees}`));
+    if (o.alerte) od.append(Object.assign(el("div","alert warn"), { textContent:"Alerte Odoo : " + o.alerte + (o.derniereErreur ? " Dernier problème : " + o.derniereErreur : "") }));
+    et.append(od);
+  }
   if (s.recentErrors.length) et.append(el("p","small muted","Dernières erreurs : " + s.recentErrors.map(e => fmtDate(e.t) + " " + e.event).join(" · ")));
   // storage
   const st = card("Stockage"); st.id = "sys-storage";
   const used = s.storage.usedBytes, quota = s.storage.quotaBytes, pct = Math.round(used / quota * 100);
   st.append(gauge("Espace utilisé (" + mb(used) + " sur " + mb(quota) + ")", pct, 100));
-  if (pct >= 80) st.append(Object.assign(el("div","alert warn"), { id:"sys-storage-alert", textContent:"Alerte : plus de 80 % de l’espace est utilisé. Anonymisez les anciennes candidatures, allégez les vidéos de l’avatar, ou passez à l’offre alwaysdata supérieure (voir docs/EXPLOITATION.md)." }));
+  if (pct >= 80) st.append(Object.assign(el("div", pct >= 95 ? "alert err" : "alert warn"), { id:"sys-storage-alert", textContent:(pct >= 95 ? "Critique : plus de 95 % de l’espace est utilisé, les écritures et les sauvegardes risquent d’échouer. " : "") + "Alerte : plus de 80 % de l’espace est utilisé. Anonymisez les anciennes candidatures, allégez les vidéos de l’avatar, ou passez à l’offre alwaysdata supérieure (voir docs/EXPLOITATION.md)." }));
   const names = { base:"Base de données", photos:"Photos d’identité", videos_avatar:"Vidéos de l’avatar", journaux:"Journaux", application:"Application", sauvegardes:"Sauvegardes" };
   st.append(el("p","small", Object.entries(s.storage.parts).map(([k, v]) => names[k] + " " + mb(v)).join(" · ")));
   if (s.storage.perCandidateBytes) {
@@ -4664,7 +4673,7 @@ SYS_SECTIONS.push(async (box) => {
   c.append(dl); box.append(c);
 });
 /* =================== part 2, lot 2.1: applications collected from Odoo =================== */
-const ODOO_EV = { importe:"reçue", attente_poste:"en attente : poste à relier", erreur:"erreur", ok:"ok", partiel:"partielle" };
+const ODOO_EV = { importe:"reçue", attente_poste:"en attente : poste à relier", erreur:"erreur", ok:"ok", partiel:"partielle", retire_odoo:"retirée dans Odoo", supprime_odoo:"supprimée dans Odoo" };
 async function renderOdoo(){
   const box = $("odoo-box"); box.innerHTML = "";
   let S; try { S = await adminApi("/api/admin/odoo/status"); } catch { box.append(el("p","muted","La liaison avec Odoo n’est pas disponible.")); return; }
@@ -4673,14 +4682,29 @@ async function renderOdoo(){
   const st = card("État de la liaison");
   if (!S.configure) st.append(el("div","alert warn","La liaison n’est pas encore configurée sur le serveur : l’administrateur doit renseigner l’adresse d’Odoo, la base, le compte et la date de mise en service."));
   else {
-    st.append(el("p",null,`Lecture d’Odoo toutes les ${S.toutesLesMinutes} minutes · candidatures créées depuis le ${fmtDate(S.depuis.slice(0,10))}.`));
+    st.append(el("p",null,S.actif ? `Synchronisation active : lecture d’Odoo toutes les ${S.toutesLesMinutes} minutes · candidatures créées depuis le ${fmtDate(S.depuis.slice(0,10))}.` : `Synchronisation désactivée (ODOO_SYNC_ENABLED) : seule la lecture à blanc est possible · candidatures créées depuis le ${fmtDate(S.depuis.slice(0,10))}.`));
+    if (S.alerte) st.append(Object.assign(el("div","alert warn"), { id:"od-alerte", textContent:"Alerte : " + S.alerte + " Les candidatures déposées entre-temps seront reçues au retour d’Odoo, sans perte." }));
     st.append(el("p","small " + (S.derniereErreur ? "" : "muted"), S.derniereErreur ? "Dernier problème : " + S.derniereErreur : S.dernierSucces ? "Dernière lecture réussie : " + new Date(S.dernierSucces).toLocaleString("fr-FR") : "Pas encore de lecture."));
   }
-  const kp = el("div","kpis"); [["Reçues", S.compteurs.importes + S.compteurs.attenteCv], ["CV pas encore déposé", S.compteurs.attenteCv], ["En attente d’une campagne", S.compteurs.attentePoste]].forEach(([l, v]) => { const k = el("div","kpi"); k.append(el("div","n",String(v)), el("div","small muted",l)); kp.append(k); }); st.append(kp);
-  const go = el("button","btn sm","Synchroniser maintenant"); go.id = "od-sync"; go.disabled = !S.configure;
+  const kp = el("div","kpis"); [["Reçues aujourd’hui", S.compteurs.recusAujourdhui], ["Reçues sur 7 jours", S.compteurs.recus7j], ["En attente d’une campagne", S.compteurs.attentePoste], ["CV sans texte lisible", S.compteurs.cvSansTexte], ["CV pas encore déposé", S.compteurs.attenteCv], ["Retirées dans Odoo", S.compteurs.retirees], ["Erreurs (24 h)", S.compteurs.erreurs24h]].forEach(([l, v]) => { const k = el("div","kpi"); k.append(el("div","n",String(v)), el("div","small muted",l)); kp.append(k); }); st.append(kp);
+  const go = el("button","btn sm","Synchroniser maintenant"); go.id = "od-sync"; go.disabled = !S.configure || !S.actif;
+  const dry = el("button","btn ghost sm","Lecture à blanc"); dry.id = "od-blanc"; dry.disabled = !S.configure; dry.title = "Compte ce qu’une synchronisation ferait, sans rien créer";
+  const dryOut = el("div"); dryOut.id = "od-blanc-out";
   const msg = el("p","small muted");
   go.onclick = async () => { go.disabled = true; msg.textContent = "Lecture d’Odoo…"; try { const r = await adminApi("/api/admin/odoo/sync", "POST", {}); msg.textContent = r.ok ? `${r.lus} candidature(s) lue(s), ${r.importes} reçue(s), ${r.attentePoste} en attente d’une campagne, ${r.cvAjoutes} CV ajouté(s).` : "Problème : " + r.erreur; } catch (e) { msg.textContent = e.message; } go.disabled = false; renderOdoo(); };
-  st.append(go, msg); box.append(st);
+  dry.onclick = async () => { dry.disabled = true; dryOut.innerHTML = ""; msg.textContent = "Lecture à blanc d’Odoo…";
+    try { const r = await adminApi("/api/admin/odoo/a-blanc", "POST", {});
+      if (!r.ok) msg.textContent = "Problème : " + r.erreur;
+      else {
+        msg.textContent = `À blanc, rien n’a été créé : ${r.lues} candidature(s) depuis le ${fmtDate(r.depuis.slice(0,10))} · ${r.aCreer} à créer${r.avecCv != null ? " (" + r.avecCv + " CV en PDF)" : ""} · ${r.dejaRecues} déjà reçue(s) · ${r.enAttentePoste} en attente d’une campagne · ${r.archivees} archivée(s) dans Odoo.`;
+        const t = el("table","t compact"); const hr = el("tr"); ["Poste dans Odoo","Candidatures","À créer","Campagne"].forEach(h => hr.append(el("th",null,h))); t.append(hr);
+        r.parPoste.forEach(p => { const tr = el("tr"); tr.style.cursor = "default"; const camp = p.campagne ? (ADM.camps.find(c => c.id === p.campagne)?.titre || p.campagne) + (p.campagneOk ? "" : " (introuvable)") : "— à relier —"; tr.append(el("td",null,p.job_nom), el("td","small",String(p.n)), el("td","small",String(p.aCreer)), el("td","small",camp)); t.append(tr); });
+        dryOut.append(t);
+      }
+    } catch (e) { msg.textContent = e.message; }
+    dry.disabled = false; };
+  const btns = el("div"); btns.style.cssText = "display:flex;gap:8px;flex-wrap:wrap"; btns.append(go, dry);
+  st.append(btns, msg, dryOut); box.append(st);
   // Odoo jobs ↔ ATS campaigns
   const pc = card("Postes Odoo → campagnes");
   pc.append(el("p","small muted","Chaque poste d’Odoo est relié à une campagne de la plateforme. Une candidature dont le poste n’est pas encore relié attend ici, sans que rien ne soit copié."));
@@ -4706,16 +4730,20 @@ async function renderOdoo(){
   else { const ul = el("ul","list"); S.evenements.forEach(e => ul.append(el("li","small",`${new Date(e.at).toLocaleString("fr-FR")} · ${({ candidature:"Candidature", cv:"CV", etape:"Étape dans Odoo", synchro:"Lecture", correspondance:"Correspondance" })[e.type] || e.type}${e.odoo_id ? " n° " + e.odoo_id : ""} · ${ODOO_EV[e.statut] || e.statut}${e.detail ? " · " + e.detail : ""}`))); ev.append(ul); }
   box.append(ev);
 }
-function odCount(S){ const n = S ? S.compteurs.attentePoste : 0; $("od-count").textContent = n || ""; }
+function odCount(S){ const n = S ? S.compteurs.attentePoste + (S.alerte ? 1 : 0) : 0; $("od-count").textContent = n || ""; }
 // on the sheet of a dossier received from Odoo: where it comes from, the PDF, the stages it went through in Odoo
 function odooCard(c){
   const k = card("Candidature reçue d’Odoo"); k.id = "odoo-card"; k.style.marginBottom = "16px";
+  if (c.odooSupprime) k.append(Object.assign(el("div","alert warn"), { textContent:"Candidature supprimée dans Odoo le " + fmtDate(c.odooSupprime.slice(0,10)) + ". Le dossier est conservé ici : à vous de décider de la suite." }));
+  else if (c.odooRetire) k.append(Object.assign(el("div","alert warn"), { textContent:"Candidature retirée (archivée) dans Odoo le " + fmtDate(c.odooRetire.slice(0,10)) + ". Le dossier est conservé ici : à vous de décider de la suite." }));
   k.append(el("p",null,`Poste dans Odoo : ${c.odooPoste || "—"} · reçue le ${c.odooRecuLe ? fmtDate(c.odooRecuLe.slice(0,10)) : "—"}.`));
+  const ex = [c.odooDiplome && "Diplôme : " + c.odooDiplome, c.odooProfil && "Profil : " + c.odooProfil, c.odooAnneesExp && "Expérience : " + c.odooAnneesExp + " an(s)", c.odooAnneesConseil && "dont conseil : " + c.odooAnneesConseil + " an(s)", c.odooSource && "Source : " + c.odooSource].filter(Boolean);
+  if (ex.length) k.append(el("p","small muted","Selon Odoo · " + ex.join(" · ")));
   const row = el("div"); row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin:8px 0";
   if (!/^[a-f0-9]{32}$/.test(c.cvAsset || "")) c = { ...c, cvAsset:null }; // a stored file id, nothing else
   if (c.cvAsset) { const a = el("a","btn sm","Ouvrir le CV (PDF)"); a.href = "/_blob/" + c.cvAsset; a.target = "_blank"; a.rel = "noopener"; row.append(a); }
   else row.append(el("span","small muted","CV pas encore déposé dans Odoo : il sera ajouté automatiquement."));
-  if (/^https:\/\//.test(c.odooLien || "")) { const o = el("a","btn ghost sm","Ouvrir dans Odoo"); o.href = c.odooLien; o.target = "_blank"; o.rel = "noopener"; row.append(o); }
+  if (/^https:\/\//.test(c.odooLien || "")) { const o = el("a","btn ghost sm","Ouvrir le CV dans Odoo"); o.href = c.odooLien; o.target = "_blank"; o.rel = "noopener"; row.append(o); }
   k.append(row);
   const hist = el("div"); k.append(hist);
   adminApi("/api/admin/odoo/etapes?key=" + encodeURIComponent(c.key)).then(r => {
@@ -4724,7 +4752,7 @@ function odooCard(c){
     const ul = el("ul","list"); r.etapes.forEach(s => ul.append(el("li","small",`${s.odoo_at ? new Date(s.odoo_at.replace(" ", "T") + "Z").toLocaleString("fr-FR") : new Date(s.vu_at).toLocaleString("fr-FR")} · ${s.de ? s.de + " → " : ""}${s.vers}`))); hist.append(ul);
   }).catch(() => {});
   // a CV Odoo had not indexed: read here with pdf.js (as for the CVs deposited in the platform), then kept as text
-  if (c.cvAsset && !String(c.cvTexte || "").trim()) odooCvText(c, k);
+  if (c.cvAsset && String(c.cvTexte || "").trim().length < 200) odooCvText(c, k);
   return k;
 }
 async function odooCvText(c, k){

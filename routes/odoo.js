@@ -1,3 +1,4 @@
+import { usableText } from "../pdf-text.js";
 /* Odoo collection (part 2, lot 2.1), recruiter side: status, « Synchroniser maintenant », job ↔ campaign table, CV text, Odoo stages.
    Routes moved out of server.js unchanged (part 1D/2: the code is organised by actor). The shared helpers come from
    server.js through the context object CTX; the response is sent here, server.js only dispatches. */
@@ -9,6 +10,8 @@ export async function routeOdoo(ctx, req, res, url, p, who) {
       if (!who.admin) return fail(res, 401, "not_granted");
       if (p === "/api/admin/odoo/status" && req.method === "GET") return json(res, 200, ODOO_SYNC.status());
       if (p === "/api/admin/odoo/sync" && req.method === "POST") { if (limited("odoosync", 6, 60000)) return fail(res, 429, "rate_limited"); return json(res, 200, await ODOO_SYNC.run({ manuel: true })); }
+      // « à blanc »: counts what a synchronisation would do, creates nothing (allowed while ODOO_SYNC_ENABLED=false)
+      if (p === "/api/admin/odoo/a-blanc" && req.method === "POST") { if (limited("odoosync", 6, 60000)) return fail(res, 429, "rate_limited"); const r = await ODOO_SYNC.aBlanc(); journal(ADMIN_USER || "recruteur", "odoo_a_blanc", "-", r.ok ? `lecture à blanc : ${r.lues} lues, ${r.aCreer} à créer, ${r.enAttentePoste} en attente de poste` : "lecture à blanc en échec"); return json(res, 200, r); }
       if (p === "/api/admin/odoo/postes" && req.method === "PUT") {
         const b = await readJson(req, 4096), job = Number(b.job_id), camp = b.campagne ? String(b.campagne) : "";
         if (!Number.isInteger(job) || job <= 0) return json(res, 400, { error: { code: "invalid_argument", message: "poste Odoo invalide" } });
@@ -21,8 +24,8 @@ export async function routeOdoo(ctx, req, res, url, p, who) {
         const b = await readJson(req, 256 * 1024), m = APP_KEY_RE.exec(String(b.key || "")); if (!m) return fail(res, 400, "invalid_argument");
         const dp = `dossiers/${m[1]}/c/${m[2]}`, d = docData(dp);
         if (!d || d.source !== "odoo" || !d.cvAsset) return fail(res, 404, "not_found");
-        if (String(d.cvTexte || "").trim()) return json(res, 200, { ok: true, deja: true });
-        q.put.run(dp, dp.split("/").slice(0, -1).join("/"), JSON.stringify({ ...d, cvTexte: String(b.texte || "").slice(0, 60000) }), Date.now()); bump();
+        if (usableText(d.cvTexte)) return json(res, 200, { ok: true, deja: true });
+        q.put.run(dp, dp.split("/").slice(0, -1).join("/"), JSON.stringify({ ...d, cvTexte: String(b.texte || "").slice(0, 60000), cvTexteSource: "navigateur" }), Date.now()); bump();
         return json(res, 200, { ok: true });
       }
       if (p === "/api/admin/odoo/etapes" && req.method === "GET") {

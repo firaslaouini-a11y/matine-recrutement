@@ -1,5 +1,26 @@
 # Journal des modifications
 
+## 4.2.0 (7 décembre 2026, branche feature/odoo) : synchronisation Odoo → plateforme prête pour la production
+
+Le flux va dans un seul sens, d'Odoo vers la plateforme. Rien n'est écrit dans Odoo, et aucun module Odoo n'est nécessaire.
+- **Texte des CV :** Odoo ne fournit que le mot « application » à la place du texte (son indexation ne fonctionne pas). Le texte est désormais **extrait par la plateforme** (`pdf-text.js`, pdf.js dans un fil séparé, 3,4 Mo dans `vendor/pdfjs`). La copie du PDF est conservée. Corrige un défaut de la 4.1 : « application » aurait été enregistré comme texte du CV.
+- **Champs repris d'Odoo :** diplôme, profil, années d'expérience, années en conseil, source (`docs/odoo/CORRESPONDANCE.md`). Ils sont affichés sur la carte Odoo de la fiche.
+- **Robustesse :**
+  - curseur avec 2 minutes de chevauchement ;
+  - lots de 100 ;
+  - 2 nouvelles tentatives en cas d'erreur réseau ;
+  - **alerte** après 30 minutes d'échecs (journal, onglet Odoo, onglet Système) ;
+  - correction : le curseur n'avançait pas à la toute première lecture.
+- **Candidatures archivées dans Odoo :** le dossier est marqué « retirée dans Odoo ». **Candidatures supprimées dans Odoo :** contrôle quotidien, dossier marqué « supprimée dans Odoo ». Dans les deux cas, le dossier est conservé et le recruteur est prévenu.
+- **Lecture à blanc :** elle compte ce que ferait une synchronisation (à créer, déjà reçues, en attente d'un poste, archivées, CV) sans rien écrire.
+- **Interrupteurs :**
+  - `ODOO_SYNC_ENABLED` (false : onglet et lecture à blanc seulement) ;
+  - `ODOO_SYNC_SINCE` et `ODOO_SYNC_MINUTES`.
+  Les anciens noms restent reconnus.
+- **Supervision dans l'onglet Système :** dernière lecture, reçues aujourd'hui et sur 7 jours, erreurs, postes non reliés, CV sans texte lisible, retirées. Le quota de stockage par défaut passe à 10 Go, avec une alerte critique à 95 %.
+- **MCP 1.3.0 :** outil `odoo_sync_status` (19 outils), en lecture, sans donnée personnelle.
+- Tests : `lot-t` (39 vérifications), `lot-r` mis à jour.
+
 ## 4.1.0 (décembre 2026, branche feature/odoo, pas encore en ligne)
 
 Derrière l'interrupteur `ODOO_ENABLED` (désactivé par défaut).

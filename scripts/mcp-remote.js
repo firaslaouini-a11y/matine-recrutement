@@ -371,6 +371,23 @@ if (action === "stats") {
       out({ id: cid, applique: true, modifications: lines });
     }
   }
+} else if (action === "odoo-status") {
+  // Odoo → platform synchronisation, read only: last success, failure, counters, jobs not linked. No personal data and
+  // no applicant id: only the jobs' titles (from Odoo) and counts. Read from the database: Odoo itself is not called.
+  const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'odoo_links'").get();
+  const S = (k) => db.prepare("SELECT v FROM settings WHERE k = ?").get("odoo:" + k)?.v || null;
+  const n = (st) => has ? db.prepare("SELECT COUNT(*) AS n FROM odoo_links WHERE statut = ?").get(st).n : 0, now = Date.now();
+  const premiere = S("premiere_erreur");
+  out({ activeSurLeServeur: /^(1|true|yes|oui)$/i.test(String(process.env.ODOO_SYNC_ENABLED ?? process.env.ODOO_ENABLED ?? "").trim()),
+    depuis: process.env.ODOO_SYNC_SINCE || process.env.ODOO_DEPUIS || null, dernierSucces: S("dernier_ok"), derniereErreur: S("derniere_erreur"),
+    alerte: premiere && now - Date.parse(premiere) >= 30 * 60e3 ? `échecs depuis ${Math.round((now - Date.parse(premiere)) / 60000)} minutes` : null,
+    compteurs: { recues: n("importe") + n("attente_cv") + n("retire_odoo"), cvPasEncoreDepose: n("attente_cv"), enAttenteDUneCampagne: n("attente_poste"), retireesDansOdoo: n("retire_odoo"), supprimeesDansOdoo: n("supprime_odoo"), erreursImport: n("erreur_import"),
+      recues24h: has ? db.prepare("SELECT COUNT(*) AS n FROM odoo_links WHERE key IS NOT NULL AND created_at >= ?").get(now - 864e5).n : 0,
+      recues7j: has ? db.prepare("SELECT COUNT(*) AS n FROM odoo_links WHERE key IS NOT NULL AND created_at >= ?").get(now - 7 * 864e5).n : 0,
+      cvSansTexte: db.prepare("SELECT COUNT(*) AS n FROM docs WHERE path GLOB 'dossiers/*/c/*' AND json_extract(data, '$.source') = 'odoo' AND json_extract(data, '$.cvAsset') IS NOT NULL AND LENGTH(COALESCE(json_extract(data, '$.cvTexte'), '')) < 200").get().n,
+      erreurs24h: has ? db.prepare("SELECT COUNT(*) AS n FROM odoo_events WHERE statut = 'erreur' AND at >= ?").get(now - 864e5).n : 0 },
+    postesNonRelies: has ? db.prepare("SELECT job_id AS posteOdoo, job_nom AS intitule, COUNT(*) AS candidatures FROM odoo_links WHERE statut = 'attente_poste' GROUP BY job_id, job_nom ORDER BY candidatures DESC").all() : [] });
+  log("mcp_odoo_status", {});
 } else if (action === "pipeline") {
   // pipeline v2 overview: per stage, the applications (opaque ids), days in the stage, decision, interviewers,
   // feedback expected and drafts to validate. No name, e-mail, CV or answer.

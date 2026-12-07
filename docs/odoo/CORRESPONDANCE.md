@@ -69,10 +69,8 @@ Autre solution, plus fiable mais qui demande un administrateur Odoo : créer un 
 
 19 étapes, dont plusieurs propres à des projets (experts, consultants externes, missions). Elles ne sont **pas** reproduites dans la plateforme. Le dossier entre à l'étape « Nouveau ». Les changements d'étape faits dans Odoo restent consultables sur la fiche, en lecture seule. Rien n'est renvoyé vers Odoo.
 
-## 6. Décisions à valider
+## 6. Décisions (7 décembre 2026)
 
-1. **PDF.** La mission demande que le PDF reste dans Odoo. La version en ligne en garde une copie, comme décidé le 7 décembre au matin.
-   - **Proposé :** la plateforme lit le PDF **en mémoire**, en extrait le texte et ne le garde pas (bouton « Ouvrir le CV dans Odoo »). L'extraction se fait sur le serveur avec `pdfjs-dist` : 2 fichiers, **3,4 Mo** une seule fois, aucune dépendance native.
-   - Gain : environ 445 Ko par candidature, soit environ 490 Mo par an (voir `docs/CAPACITE.md`).
-2. **École :** extraction depuis le CV (proposé), ou champ `x_ecole` créé dans Odoo.
-3. **Champs proposés** (`type_id`, `x_profil`, `x_year_experience`, `x_experience_consulting`, `source_id`) : à reprendre ou non.
+1. **PDF : copié dans la plateforme** (décision de l'administrateur : « on voulait effectuer aussi l'ingestion du PDF »). Le texte est extrait par la plateforme (`pdf-text.js`, pdf.js, 3,4 Mo). La place prise reste très faible : voir `docs/CAPACITE.md`, scénario « avec copie du PDF », environ 13 ans avant 80 % du quota.
+2. **École : jugée dans l'avis sur le CV.** L'école est lue dans le texte du CV au moment du jugement du CV, qui donne un avis. Cet avis, validé par le recruteur, prépare l'e-mail : refus si le candidat n'est pas retenu selon les critères, sinon lien pour continuer son parcours. Voir `docs/BACKLOG.md`, lot 2.
+3. **Champs repris :** diplôme, profil, années d'expérience, années en conseil, source. Livrés dans la version 4.2.0, ils serviront à l'avis.

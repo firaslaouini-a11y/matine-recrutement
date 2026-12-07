@@ -8,7 +8,7 @@
    user's confirmation in Claude Code at each call (see .claude/settings.json); each write is journaled on the server.
    v1.1 (v3 lot B): get_dossier, evaluation_agreement, match_vivier, integrity_overview, campaign_config_get/preview/
    update; resources matine://grilles/<campaign>; prompt "evaluation".
-   v1.2 (pipeline v2, part 1 lot 1C): pipeline_overview, submit_stage_feedback_draft (a draft the recruiter validates),
+   v1.3 (synchronisation Odoo): odoo_sync_status (read only, no personal data). v1.2 (pipeline v2, part 1 lot 1C): pipeline_overview, submit_stage_feedback_draft (a draft the recruiter validates),
    move_stage on the v2 stages (refused without the recruiter's « Passe »).
    Tests: MATINE_MCP_LOCAL_APP=<app folder> runs the scripts locally with node instead of SSH. */
 import { spawnSync } from "node:child_process";
@@ -21,7 +21,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HOST = process.env.MATINE_SSH_HOST || "matine-prod", APP = process.env.MATINE_APP_DIR || "recrutement";
 const LOCAL = process.env.MATINE_MCP_LOCAL_APP || "";
 const { validateEvaluation, verifyQuotes } = await import(pathToFileURL(path.join(ROOT, "evaluation.js")).href);
-const VERSION = "1.2.0", PROTOCOL = "2025-06-18";
+const VERSION = "1.3.0", PROTOCOL = "2025-06-18";
 
 // runs one platform script on the server (or locally in tests); arguments are validated before, never free text
 // a value coming from Claude (campaign id, opaque id…) must start with a letter or a digit: never read as an option
@@ -92,6 +92,11 @@ const TOOLS = [
     inputSchema: { type: "object", properties: { campaign_id: { type: "string" } }, additionalProperties: false },
     annotations: { readOnlyHint: true, openWorldHint: false },
     run: ({ campaign_id }) => asJson(remote("mcp-remote.js", ["pipeline", ...(campaign_id ? ["--campaign", campaign_id] : [])])) },
+  { name: "odoo_sync_status", title: "État de la synchronisation Odoo",
+    description: "Synchronisation Odoo → plateforme (lecture seule) : interrupteur, date de mise en service, dernière lecture réussie, dernier problème et alerte (échecs depuis plus de 30 minutes), candidatures reçues (24 h, 7 jours), en attente d’une campagne, CV sans texte lisible, retirées ou supprimées dans Odoo, postes Odoo non reliés (intitulé et nombre). Aucune donnée personnelle ni identifiant de candidat ; Odoo n’est pas interrogé.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: () => asJson(remote("mcp-remote.js", ["odoo-status"])) },
   { name: "submit_stage_feedback_draft", title: "Proposer un brouillon de feedback d’entretien",
     description: "Enregistre un BROUILLON du feedback d’un intervieweur (entretien RH, manager ou partner) pour un candidat (identifiant opaque), par exemple à partir du compte rendu d’une réunion Claude Meetings (skill /synthese-entretien). Le brouillon apparaît sur la fiche du candidat, « brouillon à valider » : il ne compte pour rien (ni décision, ni changement d’étape, ni e-mail) tant que le recruteur ne l’a pas validé ou corrigé. Notes 1 à 5 sur chaque critère de la grille de l’étape (voir get_dossier / campaign_config_get : grillesEntretien, sinon grille par défaut), décision PROPOSÉE (passe, ne_passe_pas, en_attente ; motif si pas « passe »). Jamais le nom ni les coordonnées du candidat dans les textes (refusé) : écrire « le candidat ».",
     inputSchema: { type: "object", required: ["id", "etape", "intervieweur", "date", "mode", "notes", "decision"], additionalProperties: false, properties: {

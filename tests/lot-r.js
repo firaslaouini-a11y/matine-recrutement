@@ -99,8 +99,8 @@ function pdfWith(lines) {
     const ds = db.prepare("SELECT path, data FROM docs WHERE path LIKE 'dossiers/%/c/campR'").all().map(x => ({ path: x.path, ...JSON.parse(x.data) }));
     const dA = ds.find(d => d.odooId === 101), dB = ds.find(d => d.odooId === 102);
     ok("dossiers créés : Nouveau (invité), origine Odoo, identité, lien vers Odoo", ds.length === 2 && dA.statut === "invite" && dA.source === "odoo" && dA.prenom === "Amira" && dA.nom === "Ben Salah" && dA.email === "amira@exemple.tn" && dA.odooLien.includes("id=101"), JSON.stringify(dA).slice(0, 300));
-    ok("CV de A : PDF copié et texte indexé par Odoo repris", !!dA.cvAsset && /Power BI/.test(dA.cvTexte) && dA.cvFichier === "CV_Amira.pdf");
-    ok("CV de B : PDF copié, sans texte (Odoo ne l’a pas indexé)", !!dB.cvAsset && !dB.cvTexte);
+    ok("CV de A : PDF copié, index d’Odoo trop court ignoré, texte extrait par la plateforme", !!dA.cvAsset && /Power BI/.test(dA.cvTexte) && /modelisation financiere/.test(dA.cvTexte) && dA.cvTexteSource === "plateforme" && dA.cvFichier === "CV_Amira.pdf", dA.cvTexteSource);
+    ok("CV de B : PDF copié, texte extrait par la plateforme (Odoo ne l’a pas indexé)", !!dB.cvAsset && /tableaux de bord/.test(dB.cvTexte || "") && dB.cvTexteSource === "plateforme", dB.cvTexte);
     const ev = db.prepare("SELECT type, odoo_id, statut, detail FROM odoo_events").all();
     ok("journal technique sans donnée personnelle", ev.length >= 4 && !PII.test(JSON.stringify(ev)), JSON.stringify(ev).match(PII)?.[0]);
     db.close();
@@ -136,6 +136,10 @@ function pdfWith(lines) {
     await pg.select("#pf-orig", "ats");
     ok("filtre « ATS » : les dossiers Odoo disparaissent", await waitFor(pg, () => document.querySelector('#kanban .kb-col[data-stage="nouveau"]').querySelectorAll(".kb-card").length === 0));
     await pg.select("#pf-orig", "");
+    // a dossier received by the former version, whose text is Odoo's placeholder « application »: the page reads the PDF
+    { const w = new DatabaseSync(path.join(DATA, "recrutement.sqlite")); const row = JSON.parse(w.prepare("SELECT data FROM docs WHERE path = ?").get(dB.path).data);
+      w.prepare("UPDATE docs SET data = ? WHERE path = ?").run(JSON.stringify({ ...row, cvTexte: "application", cvTexteSource: undefined }), dB.path); w.close(); }
+    await pg.reload(); await waitFor(pg, () => window.__mc && __mc.ADM && __mc.ADM.cands && __mc.ADM.cands.length > 0);
     await pg.evaluate((k) => { const c = __mc.ADM.cands.find(x => x.key === k); __mc.openSheet(c.id); }, keyB);
     ok("fiche : carte Odoo avec « Ouvrir le CV (PDF) » et « Ouvrir dans Odoo » absent (adresse http de test)", await waitFor(pg, () => { const k = document.getElementById("odoo-card"); return k && /Ouvrir le CV \(PDF\)/.test(k.textContent) && /Consultant junior/.test(k.textContent); }));
     ok("texte du CV de B lu dans la page et enregistré", await waitFor(pg, () => /Texte du CV lu et enregistré/.test(document.getElementById("odoo-card")?.textContent || ""), 25000), await pg.evaluate(() => document.getElementById("odoo-card")?.textContent));

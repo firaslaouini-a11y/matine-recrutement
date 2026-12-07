@@ -31,7 +31,11 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
 const ADMIN_USER = (process.env.ADMIN_USER || "").trim(); // optional recruiter username, checked with the password
 // switches of the next parts (docs/NON-REGRESSION.md), OFF by default: while off, the platform behaves exactly as v3
 const FLAG = (v) => /^(1|true|yes|oui)$/i.test(String(v || "").trim());
-const PIPELINE_V2 = FLAG(process.env.PIPELINE_V2_ENABLED), ODOO = FLAG(process.env.ODOO_ENABLED);
+const PIPELINE_V2 = FLAG(process.env.PIPELINE_V2_ENABLED);
+// Odoo: ODOO_SYNC_ENABLED (new name) decides whether dossiers are created; when it is set, even to false, the Odoo tab
+// stays available for the dry run (« à blanc »). Without it, the former ODOO_ENABLED keeps its meaning (both on or off).
+const ODOO_SYNC_SET = /\S/.test(process.env.ODOO_SYNC_ENABLED || "");
+const ODOO = FLAG(process.env.ODOO_ENABLED) || ODOO_SYNC_SET, ODOO_SYNC_ON = ODOO_SYNC_SET ? FLAG(process.env.ODOO_SYNC_ENABLED) : FLAG(process.env.ODOO_ENABLED);
 const MODEL = process.env.CLAUDE_MODEL || "claude-opus-5-5";
 const USE_FALLBACKS = process.env.CLAUDE_FALLBACKS !== "off";
 const COOKIE_SECURE = process.env.COOKIE_SECURE !== "false";
@@ -316,7 +320,7 @@ function guardInterview(p, prev, data) {
   if (prev?.ltServeur) data.ltServeur = prev.ltServeur; else delete data.ltServeur;
   // the provenance of a dossier received from Odoo (and its stored PDF) is written by the server only: a candidate can
   // neither forge an Odoo origin, a link « Ouvrir dans Odoo », another applicant's Odoo id, nor point cvAsset elsewhere
-  for (const k of ["source", "odooId", "odooLien", "odooPoste", "odooRecuLe", "cvSource", "cvAsset"]) {
+  for (const k of ["source", "odooId", "odooLien", "odooPoste", "odooRecuLe", "odooRetire", "odooSupprime", "odooDiplome", "odooProfil", "odooAnneesExp", "odooAnneesConseil", "odooSource", "cvSource", "cvAsset", "cvTexteSource"]) {
     if (prev && prev[k] !== undefined) data[k] = prev[k]; else if (k === "source" ? data[k] === "odoo" : true) delete data[k];
   }
   if (!data.ivServeur && (data.entretienAt || data.iv || ivLog(data).length)) data.ivServeur = ivStamp(m[2]);
@@ -345,7 +349,7 @@ const SETTINGS = {
   retention_months:                         { def: 12, min: 1, max: 120 },   // applications not hired: anonymised after this many months without activity
   retention_months_vivier:                  { def: 24, min: 1, max: 120 },   // same, when the candidate asked to be kept for other offers
   cv_max_mb:                                { def: 5,  min: 1, max: 20 },    // largest CV accepted (PDF read in the browser; only its text is kept)
-  storage_quota_mb:                         { def: 100, min: 10, max: 100000 }, // hosting quota, for the storage gauge (alert at 80 %)
+  storage_quota_mb:                         { def: 10240, min: 10, max: 100000 }, // hosting quota, for the storage gauge (alert at 80 %)
 };
 const TZ_REF = process.env.TZ_REF || "Africa/Tunis"; // the day of the quotas starts at midnight in this time zone
 function setting(k) {
@@ -652,15 +656,18 @@ function rememberBase(req) {
   if (!/^(https:\/\/[A-Za-z0-9.-]+(:\d+)?|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/.test(b) || b === siteBase()) return;
   SITE_BASE = b; db.prepare("INSERT INTO settings(k, v) VALUES('public_base', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").run(b);
 }
-/* =================== part 2, lot 2.1: applications collected from Odoo (ODOO_ENABLED, read only) ===================
-   ODOO_URL, ODOO_DB, ODOO_USER, ODOO_PASSWORD (the administrator fills them in the server's .env), ODOO_DEPUIS (start
-   date: only applicants created from then on), ODOO_TOUTES_LES_MINUTES (default 5). Nothing is ever written to Odoo. */
+/* =================== Odoo → platform synchronisation (ODOO_SYNC_ENABLED, read only) ===================
+   ODOO_URL, ODOO_DB, ODOO_USER, ODOO_PASSWORD (the administrator fills them in the server's .env), ODOO_SYNC_SINCE (start
+   date: only applicants created from then on; former name ODOO_DEPUIS), ODOO_SYNC_MINUTES (default 5; former name
+   ODOO_TOUTES_LES_MINUTES). Nothing is ever written to Odoo. */
+const ODOO_SINCE = process.env.ODOO_SYNC_SINCE || process.env.ODOO_DEPUIS || "";
 const APP_KEY_RE = /^([a-f0-9]{32})__([A-Za-z0-9_-]{1,64})$/; // « uid__campaign »
 const ODOO_SYNC = ODOO ? makeOdooSync({ db, docData, putDoc: (p, data) => q.put.run(p, p.split("/").slice(0, -1).join("/"), data, Date.now()), bump: () => bump(),
   journal: (...a) => journal(...a), opaque: (k) => opaqueId(k, ADMIN_PASSWORD), uploadsDir: UPLOADS, maxCvBytes: (Number(setting("cv_max_mb")) || 5) * 1048576, log: (e, f) => LOG.log("error", e, f),
   cfg: { url: process.env.ODOO_URL || "", db: process.env.ODOO_DB || "", user: process.env.ODOO_USER || "", password: process.env.ODOO_PASSWORD || "",
-    since: /^\d{4}-\d{2}-\d{2}/.test(process.env.ODOO_DEPUIS || "") ? String(process.env.ODOO_DEPUIS).slice(0, 10) + " 00:00:00" : "", pollMin: Math.min(60, Math.max(1, Number(process.env.ODOO_TOUTES_LES_MINUTES) || 5)) } }) : null;
-if (ODOO_SYNC?.configured()) {
+    enabled: ODOO_SYNC_ON, since: /^\d{4}-\d{2}-\d{2}/.test(ODOO_SINCE) ? String(ODOO_SINCE).slice(0, 10) + " 00:00:00" : "",
+    pollMin: Math.min(60, Math.max(1, Number(process.env.ODOO_SYNC_MINUTES || process.env.ODOO_TOUTES_LES_MINUTES) || 5)) } }) : null;
+if (ODOO_SYNC?.configured() && ODOO_SYNC_ON) {
   const every = ODOO_SYNC.status().toutesLesMinutes * 60000;
   setTimeout(() => ODOO_SYNC.run().catch(() => {}), 20000).unref();
   setInterval(() => ODOO_SYNC.run().catch(() => {}), every).unref();
@@ -901,4 +908,4 @@ setInterval(() => {
 server.listen(PORT, process.env.HOST || process.env.IP || undefined, () => console.log(`Recrutement IA : http://localhost:${PORT}  (modèle ${MODEL}${MODEL_INTERVIEW !== MODEL ? ", entretien : " + MODEL_INTERVIEW : ""})${HAS_KEY ? "" : "  [IA NON CONFIGURÉE : ajoutez ANTHROPIC_API_KEY dans .env]"}`));
 
 /* the shared helpers handed to the route modules of each actor (routes/*.js) */
-CTX = { ADMIN_PASSWORD, ADMIN_USER, APP_KEY_RE, AVATAR_DIR, BACKUP_DIR, DECISIONS, EMAIL_RE, HERE, IMAGE, IV_GRACE_MS, KEY_RE, LOG, MAIL_ON, ODOO, ODOO_SYNC, ORIGINES, PIPELINE_V2, PL, SETTINGS, STARTED, TEST_CLOCK, TZ_REF, VERSION, WEBHOOK_EVENTS, allSettings, anonymisedDossier, avatarFile, bump, candidateView, checkPath, cookies, crypto, dayOf, db, deleteAssetsOf, deleteCandidate, detectEvents, docData, drawTest, emit, fail, fs, getSetting, gridOf, ipOf, ivStamp, journal, json, limited, listBackups, monthOf, newToken, nowMs, opaqueId, passHash, passOk, path, photoReveals, plDecide, plDecision, plDossier, plFeedback, plMove, plSaveFeedback, plState, plTemplates, publicBase, q, qa, qo, qp, readBody, readJson, realImageType, releaseOral, rememberBase, replaceable, reserveOral, retentionScan, runBackup, runRetention, scoreLogic, scoreValidated, sendMail, sendVerify, servedItems, setClockOffset, setCookie, setting, sha, storage, sweepOral, toStoredEval, validWebhookUrl, validateEvaluation, SEC_HEADERS, verifyQuotes };
+CTX = { ADMIN_PASSWORD, ADMIN_USER, APP_KEY_RE, AVATAR_DIR, BACKUP_DIR, DECISIONS, EMAIL_RE, HERE, IMAGE, IV_GRACE_MS, KEY_RE, LOG, MAIL_ON, ODOO, ODOO_SYNC, ODOO_SYNC_ON, ORIGINES, PIPELINE_V2, PL, SETTINGS, STARTED, TEST_CLOCK, TZ_REF, VERSION, WEBHOOK_EVENTS, allSettings, anonymisedDossier, avatarFile, bump, candidateView, checkPath, cookies, crypto, dayOf, db, deleteAssetsOf, deleteCandidate, detectEvents, docData, drawTest, emit, fail, fs, getSetting, gridOf, ipOf, ivStamp, journal, json, limited, listBackups, monthOf, newToken, nowMs, opaqueId, passHash, passOk, path, photoReveals, plDecide, plDecision, plDossier, plFeedback, plMove, plSaveFeedback, plState, plTemplates, publicBase, q, qa, qo, qp, readBody, readJson, realImageType, releaseOral, rememberBase, replaceable, reserveOral, retentionScan, runBackup, runRetention, scoreLogic, scoreValidated, sendMail, sendVerify, servedItems, setClockOffset, setCookie, setting, sha, storage, sweepOral, toStoredEval, validWebhookUrl, validateEvaluation, SEC_HEADERS, verifyQuotes };

@@ -24,7 +24,8 @@ Le tag `v3-avant-pipeline` est mentionné dans ce document mais n'en fait pas pa
 | Réglage (`.env` du serveur) | Effet quand il est désactivé |
 |---|---|
 | `PIPELINE_V2_ENABLED` | Aucun onglet Pipeline, aucun formulaire de feedback, aucune file d'e-mails, aucun rôle Intervieweur : l'application se comporte exactement comme la version `v3-avant-pipeline`. |
-| `ODOO_ENABLED` | Les routes `/api/odoo/*` répondent 404, aucun échange avec Odoo. |
+| `ODOO_SYNC_ENABLED` (depuis la 4.2.0) | `false` : l'onglet Odoo et la « Lecture à blanc » restent disponibles, mais aucun dossier n'est créé et aucune lecture automatique n'a lieu. Absent : l'ancien `ODOO_ENABLED` décide. |
+| `ODOO_ENABLED` (ancien nom) | Sans `ODOO_SYNC_ENABLED` : les routes `/api/odoo/*` répondent 404, aucun échange avec Odoo. |
 
 Leur état s'affiche dans l'onglet Système (mode administrateur).
 
