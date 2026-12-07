@@ -30,68 +30,23 @@ export function checkTarget(url, prod = PROD) {
   return null;
 }
 
-/* ---- minimal XML-RPC (no dependency) */
-const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-export function enc(v) {
-  if (v === null || v === undefined) return "<value><boolean>0</boolean></value>";
-  if (typeof v === "boolean") return `<value><boolean>${v ? 1 : 0}</boolean></value>`;
-  if (typeof v === "number") return Number.isInteger(v) ? `<value><int>${v}</int></value>` : `<value><double>${v}</double></value>`;
-  if (Array.isArray(v)) return `<value><array><data>${v.map(enc).join("")}</data></array></value>`;
-  if (typeof v === "object") return `<value><struct>${Object.entries(v).map(([k, x]) => `<member><name>${esc(k)}</name>${enc(x)}</member>`).join("")}</struct></value>`;
-  return `<value><string>${esc(v)}</string></value>`;
-}
-const unesc = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, "&");
-export function dec(xml) {
-  let i = 0; const s = xml;
-  const skip = () => { while (i < s.length && /\s/.test(s[i])) i++; };
-  const tag = () => { skip(); const m = /^<(\/?)([A-Za-z0-9_.]+)\s*(\/?)>/.exec(s.slice(i, i + 64)); if (!m) throw new Error("XML-RPC illisible près de « " + s.slice(i, i + 40) + " »"); i += m[0].length; return { close: !!m[1], name: m[2], self: !!m[3] }; };
-  const text = (end) => { const j = s.indexOf("</" + end + ">", i); const t = s.slice(i, j); i = j + end.length + 3; return unesc(t); };
-  function value() {
-    const t = tag(); if (t.name !== "value") throw new Error("value attendu");
-    skip();
-    if (s.startsWith("</value>", i)) { i += 8; return ""; }
-    if (s[i] !== "<") { const t2 = text("value"); return t2; }
-    const k = tag(); let v;
-    if (k.self) v = k.name === "nil" ? null : "";
-    else if (k.name === "string") v = text("string");
-    else if (["int", "i4", "i8"].includes(k.name)) v = parseInt(text(k.name), 10);
-    else if (k.name === "double") v = parseFloat(text("double"));
-    else if (k.name === "boolean") v = text("boolean").trim() === "1";
-    else if (k.name === "nil") { v = null; tag(); }
-    else if (k.name === "dateTime.iso8601") v = text("dateTime.iso8601");
-    else if (k.name === "base64") v = "[base64]";
-    else if (k.name === "array") { tag(); v = []; skip(); while (!s.startsWith("</data>", i)) { v.push(value()); skip(); } tag(); tag(); }
-    else if (k.name === "struct") { v = {}; skip(); while (!s.startsWith("</struct>", i)) { tag(); tag(); const n = text("name"); v[n] = value(); tag(); skip(); } tag(); }
-    else throw new Error("type XML-RPC inconnu : " + k.name);
-    tag(); return v;
-  }
-  const f = s.indexOf("<fault>"); if (f >= 0) { i = f + 7; const v = value(); throw new Error("Odoo : " + (v.faultString || "erreur").split("\n").filter(Boolean).slice(-1)[0]); }
-  i = s.indexOf("<param>"); if (i < 0) throw new Error("réponse XML-RPC sans valeur"); i += 7; return value();
-}
-async function rpc(endpoint, method, params) {
-  const body = `<?xml version="1.0"?><methodCall><methodName>${method}</methodName><params>${params.map(p => `<param>${enc(p)}</param>`).join("")}</params></methodCall>`;
-  const r = await fetch(URL_ + "/xmlrpc/2/" + endpoint, { method: "POST", headers: { "content-type": "text/xml" }, body, signal: AbortSignal.timeout(30000) });
-  if (!r.ok) throw new Error(`HTTP ${r.status} sur /xmlrpc/2/${endpoint}`);
-  return dec(await r.text());
-}
-// THE allow-list: nothing else can ever be sent to Odoo by this script
-export const READ_METHODS = new Set(["search_read", "read", "search_count", "fields_get", "read_group"]);
+/* ---- XML-RPC: the shared read-only client (odoo-xmlrpc.js) */
+import { enc, dec, READ_METHODS, client } from "../odoo-xmlrpc.js";
+export { enc, dec, READ_METHODS };
 // hr.applicant: only counts and groupings, never records
 const NO_RECORDS = new Set(["hr.applicant", "mail.message", "res.partner", "ir.attachment"]);
-let UID = null;
+const C = client({ url: URL_, db: DB, user: USER, password: PASS });
 async function call(model, method, args = [], kw = {}) {
-  if (!READ_METHODS.has(method)) throw new Error("méthode refusée (lecture seule) : " + method);
   if (NO_RECORDS.has(model) && !["search_count", "read_group", "fields_get"].includes(method)) throw new Error(`${model} : seuls les comptages sont autorisés`);
-  return rpc("object", "execute_kw", [DB, UID, PASS, model, method, args, kw]);
+  return C.call(model, method, args, kw);
 }
 const has = async (model) => (await call("ir.model", "search_count", [[["model", "=", model]]])) > 0;
 
 async function main() {
   const bad = checkTarget(URL_); if (bad) die(bad);
   if (!DB || !USER || !PASS) die("ODOO_TEST_DB, ODOO_TEST_USER et ODOO_TEST_PASSWORD sont à renseigner dans .env.odoo-test (par vous, jamais dans Git)");
-  const version = await rpc("common", "version", []);
-  UID = await rpc("common", "authenticate", [DB, USER, PASS, {}]);
-  if (!UID) die("connexion refusée par la copie de test (utilisateur ou mot de passe)");
+  const version = await C.version();
+  try { await C.login(); } catch (e) { die(e.auth ? "connexion refusée par la copie de test (utilisateur ou mot de passe)" : e.message); }
   const out = { genereLe: new Date().toISOString(), cible: new URL(URL_).hostname, base: DB, version: { serveur: version.server_version, serie: version.server_serie, edition: version.server_version_info?.[5] === "e" ? "Enterprise" : "Community" } };
 
   // each part is read on its own: a part this account may not read is noted, the others go on (an ordinary

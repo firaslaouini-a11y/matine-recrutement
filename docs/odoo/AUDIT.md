@@ -9,7 +9,7 @@ Ce document ne contient **aucune donnée de candidat** : uniquement la structure
 | Version | **13.0** (build `13.0-20210318`) | `POST https://mymatine.com/web/webclient/version_info` (route publique, lecture seule) |
 | Édition | **Community** (`server_version_info[5]` vide) | idem |
 | Hébergement | **auto-hébergé** (serveur interne ou VPS), confirmé par l'administrateur | l'édition Community exclut Odoo Online et Odoo.sh |
-| Branche retenue | **A** : module `matine_ats_connector` | mission, 2.4 |
+| Branche retenue | **A** : module `matine_ats_connector`, **reporté**. Le 7 décembre 2026, l'administrateur a choisi de commencer par le **seul recueil des CV**, sans droits d'administration dans Odoo : la plateforme lit Odoo par l'accès XML-RPC standard, avec son compte recrutement (voir `docs/odoo/RECUEIL.md`). | mission, 2.4 ; décision de l'administrateur |
 
 **Syntaxe imposée par Odoo 13 pour le module :** pas de `@api.multi`, `name` au lieu de `datas_fname` sur `ir.attachment`, `attrs` et `<tree>` autorisés (`<list>` n'existe qu'à partir de la 18).
 

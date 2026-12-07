@@ -162,6 +162,24 @@ export const MIGRATIONS = [
       }
     },
   },
+  {
+    id: "009-odoo-recueil",
+    // part 2, lot 2.1: applications collected from Odoo (read only, by the ATS). odoo_links: one row per Odoo applicant
+    // (its ATS dossier once imported, or why it waits: job not linked to a campaign yet, CV not attached yet);
+    // odoo_stages: the stage changes seen in Odoo (traceability; the ATS stays the source of truth of its own pipeline);
+    // odoo_events: a technical log WITHOUT personal data (ids, counts, error messages). New tables only.
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS odoo_links (odoo_id INTEGER PRIMARY KEY, key TEXT, statut TEXT NOT NULL, job_id INTEGER, job_nom TEXT, cv_att INTEGER, odoo_etape TEXT, odoo_write TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS odoo_links_key ON odoo_links(key);
+        CREATE INDEX IF NOT EXISTS odoo_links_statut ON odoo_links(statut);
+        CREATE TABLE IF NOT EXISTS odoo_stages (id INTEGER PRIMARY KEY AUTOINCREMENT, odoo_id INTEGER NOT NULL, de TEXT, vers TEXT NOT NULL, odoo_at TEXT, vu_at INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS odoo_stages_id ON odoo_stages(odoo_id);
+        CREATE TABLE IF NOT EXISTS odoo_events (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, type TEXT NOT NULL, odoo_id INTEGER, statut TEXT NOT NULL, detail TEXT);
+        CREATE INDEX IF NOT EXISTS odoo_events_at ON odoo_events(at);
+      `);
+    },
+  },
 ];
 
 export function migrate(db, { log = () => {}, list = MIGRATIONS } = {}) {

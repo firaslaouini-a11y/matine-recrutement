@@ -15,6 +15,7 @@ import { opaqueId, anonymisedDossier, gridOf, validateEvaluation, verifyQuotes, 
 import { scoreLogic } from "./scoring.js";
 import * as PL from "./pipeline.js";
 import { makeStore } from "./pipeline-store.js";
+import { makeOdooSync } from "./odoo-sync.js";
 import { makeLogger, dirSize, backupNow, listBackups, retentionScan, anonymiseApplication, deleteCandidate } from "./ops.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -683,6 +684,19 @@ function rememberBase(req) {
   if (!/^https?:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(b) || b === siteBase()) return;
   SITE_BASE = b; db.prepare("INSERT INTO settings(k, v) VALUES('public_base', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").run(b);
 }
+/* =================== part 2, lot 2.1: applications collected from Odoo (ODOO_ENABLED, read only) ===================
+   ODOO_URL, ODOO_DB, ODOO_USER, ODOO_PASSWORD (the administrator fills them in the server's .env), ODOO_DEPUIS (start
+   date: only applicants created from then on), ODOO_TOUTES_LES_MINUTES (default 5). Nothing is ever written to Odoo. */
+const APP_KEY_RE = /^([a-f0-9]{32})__([A-Za-z0-9_-]{1,64})$/; // « uid__campaign »
+const ODOO_SYNC = ODOO ? makeOdooSync({ db, docData, putDoc: (p, data) => q.put.run(p, p.split("/").slice(0, -1).join("/"), data, Date.now()), bump: () => bump(),
+  journal: (...a) => journal(...a), opaque: (k) => opaqueId(k, ADMIN_PASSWORD), uploadsDir: UPLOADS, maxCvBytes: (Number(setting("cv_max_mb")) || 5) * 1048576, log: (e, f) => LOG.log("error", e, f),
+  cfg: { url: process.env.ODOO_URL || "", db: process.env.ODOO_DB || "", user: process.env.ODOO_USER || "", password: process.env.ODOO_PASSWORD || "",
+    since: /^\d{4}-\d{2}-\d{2}/.test(process.env.ODOO_DEPUIS || "") ? String(process.env.ODOO_DEPUIS).slice(0, 10) + " 00:00:00" : "", pollMin: Math.min(60, Math.max(1, Number(process.env.ODOO_TOUTES_LES_MINUTES) || 5)) } }) : null;
+if (ODOO_SYNC?.configured()) {
+  const every = ODOO_SYNC.status().toutesLesMinutes * 60000;
+  setTimeout(() => ODOO_SYNC.run().catch(() => {}), 20000).unref();
+  setInterval(() => ODOO_SYNC.run().catch(() => {}), every).unref();
+}
 const { dossier: plDossier, state: plState, decision: plDecision, templates: plTemplates, feedback: plFeedback, saveFeedback: plSaveFeedback } = PS;
 const plMove = (x, to, o) => PS.move(x, to, o), plDecide = (x, etape, d, motif, par) => PS.decide(x, etape, d, motif, par);
 const intOf = (req) => { const t = cookies(req).mc_int; if (!t) return null; const s = db.prepare("SELECT interviewer, expires FROM interviewer_sessions WHERE token = ?").get(t); if (!s || s.expires < Date.now()) return null; return db.prepare("SELECT id, login, nom, role, actif FROM interviewers WHERE id = ? AND actif = 1").get(s.interviewer) || null; };
@@ -992,6 +1006,34 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith("/api/int/") || /^\/api\/admin\/(pipeline|interviewers|emails|email-templates)(\/|$)/.test(p)) {
       if (!PIPELINE_V2) return fail(res, 404, "not_found");
       return pipelineRoute(req, res, url, p, who);
+    }
+    /* Odoo collection (part 2, lot 2.1): status, « Synchroniser maintenant », job ↔ campaign table, CV text */
+    if (p.startsWith("/api/admin/odoo/")) {
+      if (!ODOO) return fail(res, 404, "not_found");
+      if (!who.admin) return fail(res, 401, "not_granted");
+      if (p === "/api/admin/odoo/status" && req.method === "GET") return json(res, 200, ODOO_SYNC.status());
+      if (p === "/api/admin/odoo/sync" && req.method === "POST") { if (limited("odoosync", 6, 60000)) return fail(res, 429, "rate_limited"); return json(res, 200, await ODOO_SYNC.run({ manuel: true })); }
+      if (p === "/api/admin/odoo/postes" && req.method === "PUT") {
+        const b = await readJson(req, 4096), job = Number(b.job_id), camp = b.campagne ? String(b.campagne) : "";
+        if (!Number.isInteger(job) || job <= 0) return json(res, 400, { error: { code: "invalid_argument", message: "poste Odoo invalide" } });
+        if (camp && (!/^[A-Za-z0-9_-]{1,64}$/.test(camp) || !docData("campagnes/" + camp))) return json(res, 400, { error: { code: "invalid_argument", message: "campagne inconnue" } });
+        const m = ODOO_SYNC.setPoste(job, camp); journal(ADMIN_USER || "recruteur", "odoo_correspondance", "poste " + job, camp ? "relié à la campagne " + camp : "correspondance retirée");
+        return json(res, 200, { correspondances: m });
+      }
+      // the text of a CV received from Odoo, read by the recruiter's browser (pdf.js) when Odoo had not indexed it
+      if (p === "/api/admin/odoo/cv-texte" && req.method === "POST") {
+        const b = await readJson(req, 256 * 1024), m = APP_KEY_RE.exec(String(b.key || "")); if (!m) return fail(res, 400, "invalid_argument");
+        const dp = `dossiers/${m[1]}/c/${m[2]}`, d = docData(dp);
+        if (!d || d.source !== "odoo" || !d.cvAsset) return fail(res, 404, "not_found");
+        if (String(d.cvTexte || "").trim()) return json(res, 200, { ok: true, deja: true });
+        q.put.run(dp, dp.split("/").slice(0, -1).join("/"), JSON.stringify({ ...d, cvTexte: String(b.texte || "").slice(0, 60000) }), Date.now()); bump();
+        return json(res, 200, { ok: true });
+      }
+      if (p === "/api/admin/odoo/etapes" && req.method === "GET") {
+        const d = plDossier(url.searchParams.get("key")); if (!d || !d.d.odooId) return fail(res, 404, "not_found");
+        return json(res, 200, { etapes: ODOO_SYNC.stagesOf(d.d.odooId) });
+      }
+      return fail(res, 404, "not_found");
     }
 
     /* recruiter-only integration settings */

@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## 4.1.0 (décembre 2026, branche feature/odoo, pas encore en ligne)
+
+Derrière l'interrupteur `ODOO_ENABLED` (désactivé par défaut).
+
+### Recueil des candidatures depuis Odoo (partie 2, lot 2.1)
+- La plateforme **lit** Odoo 13 toutes les 5 minutes (XML-RPC, méthodes de lecture uniquement, avec le compte recrutement de l'administrateur) : nouvelles candidatures depuis la date de mise en service.
+- Chaque candidature dont le poste est relié à une campagne devient un dossier « Nouveau » (pastille Odoo), avec une copie du CV PDF et son texte (indexé par Odoo, ou lu dans la page du recruteur). Un CV joint plus tard est ajouté.
+- Les changements d'étape faits dans Odoo sont tracés sur la fiche. Aucun doublon, rien n'est écrit dans Odoo.
+- Onglet **Odoo** : état de la liaison, *Synchroniser maintenant*, correspondance postes Odoo → campagnes, journal sans donnée personnelle.
+- Migration 009 (tables `odoo_links`, `odoo_stages`, `odoo_events`, additive). Documentation : `docs/odoo/RECUEIL.md`.
+- Audit d'Odoo en lecture seule (`scripts/odoo-audit.mjs`, copie de test uniquement).
+- Tests : 759 vérifications.
+
 ## 4.0.0 (décembre 2026, branche feature/pipeline, pas encore en ligne)
 
 Derrière l'interrupteur `PIPELINE_V2_ENABLED` (désactivé par défaut : sans lui, la plateforme est identique à la 3.0).

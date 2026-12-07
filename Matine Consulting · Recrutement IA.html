@@ -345,6 +345,7 @@ table.t tr:last-child td{border-bottom:0}
 .pager .pg-nums .btn{min-width:38px}
 /* recruitment pipeline v2: only when PIPELINE_V2_ENABLED is on */
 body:not(.pipe-v2) .pipe-only{display:none !important}
+body:not(.odoo-on) .odoo-only{display:none !important}
 .kanban{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;overflow-x:auto;padding-bottom:8px;align-items:start}
 .kb-col{background:var(--sunk);border-radius:var(--r);padding:10px;min-height:160px;display:flex;flex-direction:column;gap:8px}
 .kb-col.over{outline:2px dashed var(--m-primary);outline-offset:-2px}
@@ -903,6 +904,7 @@ table.t.compact{min-width:0}
       <a data-tab="cands"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M17 11l2 2 4-4"/></svg>Candidats</a>
       <a data-tab="pipeline" class="pipe-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>Pipeline</a>
       <a data-tab="emails" class="pipe-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>E-mails à envoyer <span id="em-count" class="chip" style="margin-left:auto;padding:1px 8px"></span></a>
+      <a data-tab="odoo" class="odoo-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="12" r="3"/><circle cx="17" cy="12" r="3"/><path d="M10 12h4"/></svg>Odoo <span id="od-count" class="chip" style="margin-left:auto;padding:1px 8px"></span></a>
       <a data-tab="camps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Campagnes</a>
       <a data-tab="audit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M5 7h14M7 7l-3 7h6zM17 7l-3 7h6z"/></svg>Audit et contrôles</a>
       <a data-tab="integ" class="tech-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5"/></svg>Intégrations</a>
@@ -1007,6 +1009,11 @@ table.t.compact{min-width:0}
         <div id="audit"></div>
       </section>
 
+      <!-- Odoo: applications collected from Odoo (part 2) -->
+      <section id="tab-odoo" class="hidden">
+        <div class="main-head"><div><h2>Candidatures reçues d’Odoo</h2><p class="muted small" style="margin:4px 0 0">Les CV déposés dans Odoo arrivent ici automatiquement, à l’étape « Nouveau ». La plateforme lit Odoo, elle n’y écrit jamais.</p></div></div>
+        <div id="odoo-box" style="display:grid;gap:16px"></div>
+      </section>
       <!-- integrations -->
       <section id="tab-integ" class="hidden">
         <div class="main-head"><div><h2>Intégrations</h2><p class="muted small" style="margin:4px 0 0">Relier la plateforme à votre ATS : export, API et webhooks.</p></div></div>
@@ -1968,7 +1975,7 @@ $("b-paste").addEventListener("click", () => { $("a-cvtext").classList.toggle("h
 const PUBLIC_CFG = window.__SELF_HOSTED ? fetch("/api/config/public").then(r => r.json()).catch(() => ({})) : Promise.resolve({});
 // recruitment pipeline v2 and Odoo (switches of the server, off by default)
 const PIPE = { on:false, odoo:false, data:null, ivs:[] };
-PUBLIC_CFG.then(c => { PIPE.on = !!c.pipelineV2; PIPE.odoo = !!c.odoo; document.body.classList.toggle("pipe-v2", PIPE.on); if (PIPE.on && typeof curView !== "undefined" && curView === "espace") renderEspace(); });
+PUBLIC_CFG.then(c => { PIPE.on = !!c.pipelineV2; PIPE.odoo = !!c.odoo; document.body.classList.toggle("pipe-v2", PIPE.on); document.body.classList.toggle("odoo-on", PIPE.odoo); if (PIPE.on && typeof curView !== "undefined" && curView === "espace") renderEspace(); });
 // a real portrait of Lina (consenting person), when the recruiter has set one, replaces the drawn avatar everywhere
 const showPortrait = (v) => { if (v) document.querySelectorAll("img.avatar").forEach(i => { i.src = "/avatar?v=" + v; i.classList.add("photo"); }); };
 PUBLIC_CFG.then(c => showPortrait(c.avatar));
@@ -3428,6 +3435,7 @@ async function initAdmin(){
   ADM.init = true;
   if (selfHosted) watchSession();
   // pipeline v2: interviewers (to assign them from a sheet), stages and the count of e-mails waiting to be sent
+  PUBLIC_CFG.then(() => { if (PIPE.odoo) adminApi("/api/admin/odoo/status").then(odCount).catch(() => {}); });
   PUBLIC_CFG.then(async () => { if (!PIPE.on) return; await plRefresh(); try { PIPE.ivs = (await adminApi("/api/admin/interviewers")).intervieweurs; } catch {} emCount(); renderAdmin(); });
   if (window.__SELF_HOSTED) fetch("/api/ai-status").then(r => r.json()).then(s => { ADM.aiConfigured = !!s.configured; renderAdmin(); if (s.configured) runQueue(); else autoEvalRegles(); }).catch(() => {});
   const to = setTimeout(() => { $("ov-sub").textContent = "Chargement plus long que prévu… vérifiez votre connexion."; }, 10000);
@@ -3472,9 +3480,10 @@ $("show-demo").addEventListener("change", renderAdmin);
 function setTab(t){
   ADM.tab = t; if (t !== "sheet") ADM.sheet = null;
   document.querySelectorAll(".side a[data-tab]").forEach(a => a.classList.toggle("on", a.dataset.tab === (t === "sheet" ? "cands" : t)));
-  ["overview","cands","sheet","pipeline","emails","camps","audit","integ","systeme"].forEach(x => $("tab-" + x).classList.toggle("hidden", x !== t));
+  ["overview","cands","sheet","pipeline","emails","odoo","camps","audit","integ","systeme"].forEach(x => $("tab-" + x).classList.toggle("hidden", x !== t));
   if (t === "pipeline") renderPipeline();
   if (t === "emails") renderEmails();
+  if (t === "odoo") renderOdoo();
   if (t === "integ") renderInteg();
   if (t === "systeme") renderSysteme();
   if (t === "overview") ovOralAt = 0; // fresh numbers each time the dashboard is opened
@@ -3606,7 +3615,7 @@ function renderTable(){
   shown.forEach(x => {
     const c = x.c, tr = el("tr");
     const tdS = el("td"); const cb = el("input"); cb.type = "checkbox"; cb.disabled = !x.g.complete; cb.checked = ADM.sel.has(c.id); cb.setAttribute("aria-label","Comparer"); cb.onclick = (e) => { e.stopPropagation(); cb.checked ? ADM.sel.add(c.id) : ADM.sel.delete(c.id); updCompare(); }; tdS.append(cb);
-    const who = el("td"); const nm = el("div"); nm.style.fontWeight = "600"; nm.textContent = (c.prenom || "—") + " " + (c.nom || ""); if (c.demo) nm.append(" ", el("span","pill demo","DÉMO")); who.append(nm, el("div","small muted",(c.ecole || "") + (c.niveau ? " · " + NIVEAUX[c.niveau] : "")));
+    const who = el("td"); const nm = el("div"); nm.style.fontWeight = "600"; nm.textContent = (c.prenom || "—") + " " + (c.nom || ""); if (c.demo) nm.append(" ", el("span","pill demo","DÉMO")); if (c.odooId) nm.append(" ", el("span","chip","Odoo")); who.append(nm, el("div","small muted",(c.ecole || "") + (c.niveau ? " · " + NIVEAUX[c.niveau] : "")));
     const g = el("td"); const gb = el("div","gbar"); const t = el("span","t"); const i = el("i"); i.style.width = (x.g.score ?? 0) + "%"; i.style.background = x.g.score == null ? "transparent" : zoneColor(x.g.score, x.camp); t.append(i); gb.append(t, el("b",null,x.g.score == null ? "—" : String(x.g.score))); g.append(gb);
     if (!x.g.complete && x.g.score != null) g.append(el("div","small muted","partiel"));
     const det = el("td"); const mb = el("div","minibars"); mb.title = COMPS.map(k => k.label + " : " + (comps(c)[k.k] ?? "—")).join("\n");
@@ -3699,6 +3708,7 @@ function renderSheet(id, silent){
   sel.onchange = async () => { try { await saveDecision(c, { ...(c.decision || {}), statut:sel.value, at:nowIso() }); } catch { sel.value = c.decision?.statut || "En attente"; } };
   right.append(lab, sel, el("div","small muted",c.decision?.at ? "Mise à jour le " + fmtDate(c.decision.at) : "Aucune décision enregistrée"));
   hero.append(mid, right); box.append(hero);
+  if (c.key && c.odooId && PIPE.odoo) box.append(odooCard(c));
   if (c.key && !c.legacy) box.append(PIPE.on ? pipelineCard(c, camp) : etapeCard(c, camp));
   if (c.eval && c.key) box.append(evalStatusCard(c, camp));
   box.append(answersCard(c));
@@ -4650,6 +4660,83 @@ SYS_SECTIONS.push(async (box) => {
   dl.onclick = () => saveFile("lina-textes-a-filmer.json", new Blob([JSON.stringify({ version:1, generatedAt:nowIso(), loop:{ id:"ecoute", usage:"boucle muette d’écoute, 4 à 6 secondes" }, textes:script.map(t => ({ ...t, aFilmer: !have.has(t.hash) })) }, null, 2)], { type:"application/json" }));
   c.append(dl); box.append(c);
 });
+/* =================== part 2, lot 2.1: applications collected from Odoo =================== */
+const ODOO_EV = { importe:"reçue", attente_poste:"en attente : poste à relier", erreur:"erreur", ok:"ok", partiel:"partielle" };
+async function renderOdoo(){
+  const box = $("odoo-box"); box.innerHTML = "";
+  let S; try { S = await adminApi("/api/admin/odoo/status"); } catch { box.append(el("p","muted","La liaison avec Odoo n’est pas disponible.")); return; }
+  odCount(S);
+  // state of the link
+  const st = card("État de la liaison");
+  if (!S.configure) st.append(el("div","alert warn","La liaison n’est pas encore configurée sur le serveur : l’administrateur doit renseigner l’adresse d’Odoo, la base, le compte et la date de mise en service."));
+  else {
+    st.append(el("p",null,`Lecture d’Odoo toutes les ${S.toutesLesMinutes} minutes · candidatures créées depuis le ${fmtDate(S.depuis.slice(0,10))}.`));
+    st.append(el("p","small " + (S.derniereErreur ? "" : "muted"), S.derniereErreur ? "Dernier problème : " + S.derniereErreur : S.dernierSucces ? "Dernière lecture réussie : " + new Date(S.dernierSucces).toLocaleString("fr-FR") : "Pas encore de lecture."));
+  }
+  const kp = el("div","kpis"); [["Reçues", S.compteurs.importes + S.compteurs.attenteCv], ["CV pas encore déposé", S.compteurs.attenteCv], ["En attente d’une campagne", S.compteurs.attentePoste]].forEach(([l, v]) => { const k = el("div","kpi"); k.append(el("div","n",String(v)), el("div","small muted",l)); kp.append(k); }); st.append(kp);
+  const go = el("button","btn sm","Synchroniser maintenant"); go.id = "od-sync"; go.disabled = !S.configure;
+  const msg = el("p","small muted");
+  go.onclick = async () => { go.disabled = true; msg.textContent = "Lecture d’Odoo…"; try { const r = await adminApi("/api/admin/odoo/sync", "POST", {}); msg.textContent = r.ok ? `${r.lus} candidature(s) lue(s), ${r.importes} reçue(s), ${r.attentePoste} en attente d’une campagne, ${r.cvAjoutes} CV ajouté(s).` : "Problème : " + r.erreur; } catch (e) { msg.textContent = e.message; } go.disabled = false; renderOdoo(); };
+  st.append(go, msg); box.append(st);
+  // Odoo jobs ↔ ATS campaigns
+  const pc = card("Postes Odoo → campagnes");
+  pc.append(el("p","small muted","Chaque poste d’Odoo est relié à une campagne de la plateforme. Une candidature dont le poste n’est pas encore relié attend ici, sans que rien ne soit copié."));
+  const jobs = new Map(); S.postesConnus.forEach(j => jobs.set(j.job_id, { ...j })); S.postesEnAttente.forEach(j => jobs.set(j.job_id, { ...(jobs.get(j.job_id) || j), attente:j.n }));
+  if (!jobs.size) pc.append(el("p","muted","Aucun poste Odoo vu pour l’instant : ils apparaissent après la première lecture."));
+  else {
+    const t = el("table","t compact"); const hr = el("tr"); ["Poste dans Odoo","Candidatures","Campagne de la plateforme"].forEach(h => hr.append(el("th",null,h))); t.append(hr);
+    [...jobs.values()].filter(j => j.job_id != null).forEach(j => {
+      const tr = el("tr"); tr.style.cursor = "default"; tr.dataset.job = j.job_id;
+      const sel = el("select"); sel.setAttribute("aria-label","Campagne pour " + j.job_nom); sel.append(new Option("— à relier —",""));
+      ADM.camps.filter(c => !c.demo).forEach(c => sel.append(new Option(c.titre + (c.active === false ? " (fermée)" : ""), c.id)));
+      sel.value = S.correspondances[String(j.job_id)] || "";
+      sel.onchange = async () => { try { await adminApi("/api/admin/odoo/postes", "PUT", { job_id:j.job_id, campagne:sel.value }); } catch (e) { alert(e.message); } renderOdoo(); };
+      const td = el("td"); td.append(sel);
+      tr.append(el("td",null,j.job_nom || "(sans poste)"), el("td","small",String(j.n) + (j.attente ? ` dont ${j.attente} en attente` : "")), td); t.append(tr);
+    });
+    pc.append(t);
+  }
+  box.append(pc);
+  // technical log (no personal data)
+  const ev = card("Journal de la liaison");
+  if (!S.evenements.length) ev.append(el("p","muted","Rien pour l’instant."));
+  else { const ul = el("ul","list"); S.evenements.forEach(e => ul.append(el("li","small",`${new Date(e.at).toLocaleString("fr-FR")} · ${({ candidature:"Candidature", cv:"CV", etape:"Étape dans Odoo", synchro:"Lecture", correspondance:"Correspondance" })[e.type] || e.type}${e.odoo_id ? " n° " + e.odoo_id : ""} · ${ODOO_EV[e.statut] || e.statut}${e.detail ? " · " + e.detail : ""}`))); ev.append(ul); }
+  box.append(ev);
+}
+function odCount(S){ const n = S ? S.compteurs.attentePoste : 0; $("od-count").textContent = n || ""; }
+// on the sheet of a dossier received from Odoo: where it comes from, the PDF, the stages it went through in Odoo
+function odooCard(c){
+  const k = card("Candidature reçue d’Odoo"); k.id = "odoo-card"; k.style.marginBottom = "16px";
+  k.append(el("p",null,`Poste dans Odoo : ${c.odooPoste || "—"} · reçue le ${c.odooRecuLe ? fmtDate(c.odooRecuLe.slice(0,10)) : "—"}.`));
+  const row = el("div"); row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin:8px 0";
+  if (c.cvAsset) { const a = el("a","btn sm","Ouvrir le CV (PDF)"); a.href = "/_blob/" + c.cvAsset; a.target = "_blank"; a.rel = "noopener"; row.append(a); }
+  else row.append(el("span","small muted","CV pas encore déposé dans Odoo : il sera ajouté automatiquement."));
+  if (/^https:\/\//.test(c.odooLien || "")) { const o = el("a","btn ghost sm","Ouvrir dans Odoo"); o.href = c.odooLien; o.target = "_blank"; o.rel = "noopener"; row.append(o); }
+  k.append(row);
+  const hist = el("div"); k.append(hist);
+  adminApi("/api/admin/odoo/etapes?key=" + encodeURIComponent(c.key)).then(r => {
+    if (!r.etapes.length) return;
+    const h = el("p","small"); h.append(el("b",null,"Étapes dans Odoo (pour la traçabilité)")); hist.append(h);
+    const ul = el("ul","list"); r.etapes.forEach(s => ul.append(el("li","small",`${s.odoo_at ? new Date(s.odoo_at.replace(" ", "T") + "Z").toLocaleString("fr-FR") : new Date(s.vu_at).toLocaleString("fr-FR")} · ${s.de ? s.de + " → " : ""}${s.vers}`))); hist.append(ul);
+  }).catch(() => {});
+  // a CV Odoo had not indexed: read here with pdf.js (as for the CVs deposited in the platform), then kept as text
+  if (c.cvAsset && !String(c.cvTexte || "").trim()) odooCvText(c, k);
+  return k;
+}
+async function odooCvText(c, k){
+  const st = el("p","small muted","Lecture du texte du CV…"); k.append(st);
+  try {
+    if (!window.pdfjsLib) throw new Error("pdfjs");
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const buf = await (await fetch("/_blob/" + c.cvAsset, { cache:"no-store" })).arrayBuffer();
+    const pdf = await Promise.race([pdfjsLib.getDocument({ data:buf }).promise, new Promise((_, r) => setTimeout(() => r(new Error("timeout")), 20000))]);
+    let text = ""; for (let i = 1; i <= Math.min(pdf.numPages, 6); i++) { const p = await pdf.getPage(i); text += (await p.getTextContent()).items.map(x => x.str).join(" ") + "\n"; }
+    text = text.replace(/[ \t]+/g, " ").trim();
+    if (text.length < 80) { st.textContent = "Le texte de ce CV n’a pas pu être lu (CV scanné ?) : ouvrez le PDF."; return; }
+    await adminApi("/api/admin/odoo/cv-texte", "POST", { key:c.key, texte:text.slice(0, 15000) });
+    st.textContent = "Texte du CV lu et enregistré.";
+  } catch { st.textContent = "Le texte du CV n’a pas pu être lu ici : ouvrez le PDF."; }
+}
 async function renderInteg(){
   const box = $("integ"); box.innerHTML = "";
   const ex = card("Export pour l’ATS"); ex.style.marginBottom = "16px";
