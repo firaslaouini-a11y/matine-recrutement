@@ -65,7 +65,7 @@ function pdfWith(lines) {
   }).listen(0);
   const FAKE = `http://localhost:${srv.address().port}`;
   const ENV = { ...process.env, DATA_DIR: DATA, ADMIN_PASSWORD: PW, ADMIN_USER: "recruteur", ANTHROPIC_API_KEY: "", COOKIE_SECURE: "false", PORT: String(PORT) };
-  const ENV_ON = { ...ENV, PIPELINE_V2_ENABLED: "true", ODOO_ENABLED: "true", ODOO_URL: FAKE, ODOO_DB: "matine", ODOO_USER: "recruteur@matine", ODOO_PASSWORD: "bon", ODOO_DEPUIS: "2026-12-01", ODOO_TOUTES_LES_MINUTES: "60" };
+  const ENV_ON = { ...ENV, PIPELINE_V2_ENABLED: "true", ODOO_ENABLED: "true", ODOO_URL: FAKE, ODOO_DB: "matine", ODOO_USER: "recruteur@matine", ODOO_PASSWORD: "bon", ODOO_DEPUIS: "2026-12-01", ODOO_TOUTES_LES_MINUTES: "60", ODOO_AUTO_CAMPAGNE: "false" };
   fs.rmSync(DATA, { recursive: true, force: true }); fs.mkdirSync(DATA);
   let s = spawn(process.execPath, [path.join(APP, "server.js")], { cwd: APP, env: ENV }); await sleep(1500);
   const login = async () => { const r = await fetch(BASE + "/api/login", { method: "POST", headers: { "content-type": "application/json", "x-mc": "1" }, body: JSON.stringify({ user: "recruteur", password: PW }) }); return { cookie: r.headers.get("set-cookie").split(";")[0], "content-type": "application/json", "x-mc": "1" }; };

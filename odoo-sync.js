@@ -146,7 +146,9 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
       if (l?.statut !== "retire_odoo") { putLink({ odoo_id: rec.id, key: null, statut: "retire_odoo", job_id: job.id, job_nom: job.nom || "(sans poste)", cv_att: null, odoo_etape: etape, odoo_write: rec.write_date, created_at: l?.created_at || t, updated_at: t }); event("candidature", rec.id, "retire_odoo", "archivée dans Odoo avant sa réception : ignorée"); }
       return;
     }
-    const campId = job.id != null ? postes()[String(job.id)] : null;
+    let campId = postes()[jobKey(job.id)] || null;
+    if (campId && !docData("campagnes/" + campId)) campId = null; // the linked campaign was deleted
+    if (!campId && cfg.autoCampagne) campId = autoCampagne(job);
     if (!campId) {
       putLink({ odoo_id: rec.id, key: null, statut: "attente_poste", job_id: job.id, job_nom: job.nom || "(sans poste)", cv_att: null, odoo_etape: etape, odoo_write: rec.write_date, created_at: l?.created_at || t, updated_at: t });
       if (l?.statut !== "attente_poste") { event("candidature", rec.id, "attente_poste", `poste Odoo ${job.id ?? "aucun"} non relié à une campagne`); stats.attentePoste++; }
@@ -210,9 +212,11 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
         after = { w: recs.at(-1).write_date, id: recs.at(-1).id };
       }
       // 2. applicants waiting for their job to be linked, now linked (and failed imports, after an hour)
+      if (cfg.autoCampagne) for (const j of db.prepare("SELECT DISTINCT job_id, job_nom FROM odoo_links WHERE statut = 'attente_poste'").all())
+        if (!postes()[jobKey(j.job_id)] || !docData("campagnes/" + postes()[jobKey(j.job_id)])) autoCampagne({ id: j.job_id, nom: j.job_nom === "(sans poste)" ? "" : j.job_nom });
       const map = postes();
       const ready = db.prepare("SELECT odoo_id, job_id, statut, updated_at FROM odoo_links WHERE statut IN ('attente_poste', 'erreur_import')").all()
-        .filter(l => l.job_id != null && map[String(l.job_id)] && (l.statut === "attente_poste" || now() - l.updated_at > 3600e3)).map(l => l.odoo_id);
+        .filter(l => map[jobKey(l.job_id)] && (l.statut === "attente_poste" || now() - l.updated_at > 3600e3)).map(l => l.odoo_id);
       for (let i = 0; i < ready.length && !full(); i += BATCH) {
         const ids = ready.slice(i, i + BATCH);
         const recs = await call("hr.applicant", "search_read", [[["id", "in", ids]]], { fields, ...ALL });
@@ -260,7 +264,7 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
           p.n++;
           if (rec.active === false) r.archivees++;
           else if (l?.key) r.dejaRecues++;
-          else if (camp && p.campagneOk) { r.aCreer++; p.aCreer++; nouveaux.push(rec.id); }
+          else if ((camp && p.campagneOk) || (!camp && cfg.autoCampagne)) { r.aCreer++; p.aCreer++; nouveaux.push(rec.id); if (!camp) p.campagneAuto = true; }
           else r.enAttentePoste++;
         }
         if (recs.length < BATCH) break;
@@ -289,9 +293,26 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
       postesConnus: db.prepare("SELECT job_id, job_nom, COUNT(*) AS n FROM odoo_links WHERE job_id IS NOT NULL GROUP BY job_id, job_nom ORDER BY job_nom").all(),
       dernieres: db.prepare("SELECT odoo_id, key, statut, job_nom, created_at, updated_at FROM odoo_links ORDER BY (key IS NULL), created_at DESC, odoo_id DESC LIMIT 60").all().map(l => {
         const d = l.key ? docData(`dossiers/${l.key.split("__")[0]}/c/${l.key.split("__")[1]}`) : null;
-        return { ...l, lien: odooLien(l.odoo_id), cv: d ? (d.cvAsset ? (usableText(d.cvTexte) ? "texte lu" : "texte illisible") : "pas encore déposé") : null };
+        return { ...l, lien: odooLien(l.odoo_id), candidat: d ? `${d.prenom || ""} ${d.nom || ""}`.trim() : null, email: d?.email || null, campagne: d?.campagne || null,
+          cv: d ? (d.cvAsset ? (usableText(d.cvTexte) ? "texte lu" : "texte illisible") : "pas encore déposé") : null };
       }),
       correspondances: postes(), evenements: db.prepare("SELECT at, type, odoo_id, statut, detail FROM odoo_events ORDER BY id DESC LIMIT 30").all() };
+  }
+  // cfg.autoCampagne: an Odoo job not linked yet gets its own campaign (« Odoo · <job> », INACTIVE: never shown to
+  // candidates), so that every application arrives at once with its whole dossier; the recruiter can link the job to
+  // another campaign at any time. Never a guess: one campaign per Odoo job, named after it.
+  const jobKey = (id) => id == null ? "aucun" : String(id);
+  function autoCampagne(job) {
+    const cid = job.id == null ? "odoo-sans-poste" : "odoo-" + job.id, titre = "Odoo · " + (job.nom || "sans poste");
+    if (!docData("campagnes/" + cid)) {
+      const pfe = /stage|stagiaire|\bpfe\b|intern/i.test(job.nom || "");
+      putDoc("campagnes/" + cid, JSON.stringify({ titre: titre.slice(0, 120), typeContrat: pfe ? "stage_pfe" : "cdi", active: false, visibilite: "publique", specialites: ["strategie", "finance", "data", "marketing", "digital"],
+        niveauTest: "auto", modeEntretien: "oral_obligatoire", poids: { cv: 20, formation: 15, questionnaire: 10, entretien: 35, logique: 20 }, seuils: { haut: 80, moyen: 60 }, dateDebut: "",
+        createdAt: new Date(now()).toISOString(), creePar: "Synchronisation Odoo", source: "odoo", odooJobId: job.id ?? null }));
+      journal("Odoo (recueil)", "odoo_campagne", cid, `campagne créée automatiquement (inactive) pour le poste Odoo « ${String(job.nom || "sans poste").slice(0, 80)} »`);
+    }
+    const m = postes(); m[jobKey(job.id)] = cid; S.set("postes", JSON.stringify(m)); event("correspondance", null, "ok", `poste Odoo ${job.id ?? "aucun"} → ${cid} (automatique)`);
+    return cid;
   }
   function setPoste(jobId, campId) {
     const m = postes();

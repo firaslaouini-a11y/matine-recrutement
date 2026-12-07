@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 4.3.1 (7 décembre 2026) : candidatures Odoo reçues en entier, bouton e-mail
+
+- **Une campagne par poste Odoo, créée automatiquement.** Elle s'appelle « Odoo · <poste> » et reste inactive, donc invisible des candidats. Plus aucune candidature n'attend qu'on relie son poste : chacune arrive avec son dossier complet (nom, e-mail, téléphone, PDF et texte du CV, diplôme, profil, avis proposé) et apparaît dans le tableau des candidats.
+  - Le poste peut toujours être rattaché à une autre campagne dans l'onglet Odoo.
+  - `ODOO_AUTO_CAMPAGNE=false` revient au fonctionnement précédent, avec un poste à relier à la main.
+  - Correction : la liste de rattachement n'offrait que les campagnes hors démonstration, et la production n'en avait aucune.
+- **Tableau « Candidatures vues dans Odoo » :** nom, e-mail, avis et campagne de chaque candidature, et plus seulement son numéro Odoo.
+- **Bouton ✉ sur la ligne du candidat**, avec la pastille de l'avis. Il ouvre votre messagerie avec l'e-mail adapté à l'avis validé : invitation si éligible, refus sinon. La plateforme n'envoie rien elle-même et n'écrit rien dans Odoo.
+- Tests : `lot-t` (49), `lot-u` (39).
+
 ## 4.3.0 (7 décembre 2026) : avis sur le CV et archivage des entretiens humains
 
 - **Avis sur le CV, proposé par la plateforme et validé par le recruteur.** Il est calculé sans IA, à partir du texte du CV, et suit la règle décidée le 7 décembre (`avis-cv.js`) :

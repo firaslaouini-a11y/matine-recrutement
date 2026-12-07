@@ -133,6 +133,8 @@ function pdfWith(lines) {
     await pg.click(`#av-table tr[data-key="${kL}"] input[type="checkbox"]`);
     await pg.click("#av-eligible");
     ok("validation par lot depuis la page (case cochée, « Valider : éligible »)", await waitFor(pg, () => document.getElementById("av-count").textContent === ""), await pg.evaluate(() => document.getElementById("av-count").textContent));
+    await pg.click('.side a[data-tab="cands"]');
+    ok("tableau des candidats : dossiers Odoo avec pastille d'avis et bouton ✉ (invitation si éligible)", await waitFor(pg, () => { const a = [...document.querySelectorAll("#tbody a[data-mail]")]; return a.length === 2 && a.every(x => x.href.startsWith("mailto:") && /subject=/.test(x.href)) && a.some(x => x.dataset.mail === "eligible" && /suite/.test(decodeURIComponent(x.href))) && document.querySelectorAll("#tbody .av").length === 2; }), await pg.evaluate(() => [...document.querySelectorAll("#tbody a[data-mail]")].map(a => a.dataset.mail).join()));
     await pg.evaluate((k) => { const c = __mc.ADM.cands.find(x => x.key === k); __mc.openSheet(c.id); }, kO);
     ok("fiche : carte « Avis sur le CV » avec l'historique et les boutons", await waitFor(pg, () => { const k = document.getElementById("avis-card"); return k && /Historique de l’avis/.test(k.textContent) && document.getElementById("av-card-non"); }), await pg.evaluate(() => document.getElementById("avis-card")?.textContent.slice(0, 300)));
     ok("pas d'erreur JavaScript", errors.length === 0, errors.join(" | "));

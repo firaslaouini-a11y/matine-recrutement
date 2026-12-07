@@ -672,7 +672,7 @@ const AVIS = makeAvisStore({ db, docData, dataDir: DATA_DIR, journal: (...a) => 
 const ODOO_SYNC = ODOO ? makeOdooSync({ db, docData, putDoc: (p, data) => q.put.run(p, p.split("/").slice(0, -1).join("/"), data, Date.now()), bump: () => bump(),
   journal: (...a) => journal(...a), opaque: (k) => opaqueId(k, ADMIN_PASSWORD), uploadsDir: UPLOADS, onDossier: (k, o) => { try { AVIS.proposer(k, o); } catch {} }, maxCvBytes: (Number(setting("cv_max_mb")) || 5) * 1048576, log: (e, f) => LOG.log("error", e, f),
   cfg: { url: process.env.ODOO_URL || "", db: process.env.ODOO_DB || "", user: process.env.ODOO_USER || "", password: process.env.ODOO_PASSWORD || "",
-    enabled: ODOO_SYNC_ON, since: /^\d{4}-\d{2}-\d{2}/.test(ODOO_SINCE) ? String(ODOO_SINCE).slice(0, 10) + " 00:00:00" : "",
+    enabled: ODOO_SYNC_ON, autoCampagne: !/^(0|false|no|non)$/i.test(String(process.env.ODOO_AUTO_CAMPAGNE || "").trim()), since: /^\d{4}-\d{2}-\d{2}/.test(ODOO_SINCE) ? String(ODOO_SINCE).slice(0, 10) + " 00:00:00" : "",
     pollMin: Math.min(60, Math.max(1, Number(process.env.ODOO_SYNC_MINUTES || process.env.ODOO_TOUTES_LES_MINUTES) || 5)) } }) : null;
 if (ODOO_SYNC?.configured() && ODOO_SYNC_ON) {
   const every = ODOO_SYNC.status().toutesLesMinutes * 60000;

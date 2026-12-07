@@ -164,6 +164,22 @@ function fakeCall(model, m, args = [], kw = {}) {
     // text extraction: a broken PDF never blocks
     const bad = await pdfText(Buffer.from("%PDF-1.4 cassé"));
     ok("PDF illisible : réponse propre, sans planter", bad.ok === false && /illisible/.test(bad.erreur));
+    // automatic campaign per Odoo job (the default on the server): nothing waits, every application arrives with its dossier
+    {
+      const db2 = new DatabaseSync(":memory:"); migrate(db2);
+      const dd = (p) => { const r = db2.prepare("SELECT data FROM docs WHERE path = ?").get(p); return r ? JSON.parse(r.data) : null; };
+      const pd = (p, d) => db2.prepare("INSERT INTO docs(path, parent, data, updated) VALUES(?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET data = excluded.data").run(p, p.split("/").slice(0, -1).join("/"), d, Date.now());
+      const O2 = makeOdooSync({ db: db2, docData: dd, putDoc: pd, uploadsDir: up, now: () => T, retryDelays: [1, 1], sleep: async () => {}, makeClient: () => ({ call: async (...a) => fakeCall(...a) }),
+        cfg: { url: "https://odoo.exemple.test", db: "matine", user: "tech", password: "x", since: SINCE, pollMin: 5, enabled: false, autoCampagne: true } });
+      const b2 = await O2.aBlanc();
+      ok("campagne automatique : la lecture à blanc compte tout « à créer », sans poste à relier", b2.ok && b2.enAttentePoste === 0 && b2.aCreer === b2.lues - b2.archivees && b2.parPoste.every(p => p.campagne || p.campagneAuto), JSON.stringify({ a: b2.aCreer, l: b2.lues, w: b2.enAttentePoste }));
+      const r2 = await O2.run({ limite: 3 });
+      const c7 = dd("campagnes/odoo-7");
+      ok("campagne automatique : « Odoo · Analyste A1 » créée INACTIVE, poste relié, dossiers créés avec nom et e-mail", r2.ok && r2.importes === 3 && r2.attentePoste === 0 && c7 && c7.active === false && c7.titre === "Odoo · Analyste A1" && c7.source === "odoo" && db2.prepare("SELECT COUNT(*) AS n FROM docs WHERE path GLOB 'dossiers/*/c/odoo-*' AND data LIKE '%@exemple.tn%'").get().n === 3, JSON.stringify({ r2, c7 }));
+      const st2 = O2.status();
+      ok("campagne automatique : tableau des candidatures vues avec le nom du candidat", st2.dernieres.filter(x => x.key).every(x => x.candidat && x.email), JSON.stringify(st2.dernieres.slice(0, 2)));
+      db2.close();
+    }
     fs.rmSync(up, { recursive: true, force: true });
 
     // ================= part 2: the server
@@ -179,7 +195,7 @@ function fakeCall(model, m, args = [], kw = {}) {
     const FAKE = `http://localhost:${srv.address().port}`;
     fs.rmSync(DATA, { recursive: true, force: true }); fs.mkdirSync(DATA);
     const ENV = { ...process.env, DATA_DIR: DATA, ADMIN_PASSWORD: PW, ADMIN_USER: "recruteur", ANTHROPIC_API_KEY: "", COOKIE_SECURE: "false", PORT: String(PORT), PIPELINE_V2_ENABLED: "true",
-      ODOO_ENABLED: "", ODOO_DEPUIS: "", ODOO_TOUTES_LES_MINUTES: "", ODOO_URL: FAKE, ODOO_DB: "matine", ODOO_USER: "tech", ODOO_PASSWORD: "x", ODOO_SYNC_SINCE: "2026-12-01", ODOO_SYNC_MINUTES: "60", ODOO_SYNC_ENABLED: "false" };
+      ODOO_ENABLED: "", ODOO_DEPUIS: "", ODOO_TOUTES_LES_MINUTES: "", ODOO_URL: FAKE, ODOO_DB: "matine", ODOO_USER: "tech", ODOO_PASSWORD: "x", ODOO_SYNC_SINCE: "2026-12-01", ODOO_SYNC_MINUTES: "60", ODOO_SYNC_ENABLED: "false", ODOO_AUTO_CAMPAGNE: "false" };
     s = spawn(process.execPath, [path.join(APP, "server.js")], { cwd: APP, env: ENV }); await sleep(1500);
     const login = async () => { const x = await fetch(BASE + "/api/login", { method: "POST", headers: { "content-type": "application/json", "x-mc": "1" }, body: JSON.stringify({ user: "recruteur", password: PW }) }); return { cookie: x.headers.get("set-cookie").split(";")[0], "content-type": "application/json", "x-mc": "1" }; };
     let H = await login();
