@@ -110,3 +110,9 @@ Tout ce qui est décrit dans `ETAT-ET-PROMPTS.txt` (partie 1) doit fonctionner �
 1. Mettre `ODOO_SYNC_ENABLED=false` dans le `.env` du serveur (ou `ODOO_ENABLED=false`, l'ancien nom, toujours reconnu), puis redémarrer. La synchronisation s'arrête. Les dossiers déjà reçus restent.
 2. Si besoin, redéployer l'étiquette : `git switch -c retour-sync v3b-avant-sync-odoo`, puis `.\deploy\push-alwaysdata.ps1`.
 3. Restaurer les données : **uniquement sur demande explicite de l'administrateur** (voir plus haut, niveau 3).
+
+## Mises en production du 7 décembre 2026 (après-midi)
+- 4.2.0 (`v5.2-sync-odoo`) : synchronisation Odoo en lecture seule, `ODOO_SYNC_ENABLED=false`, réception par lot sur clic. 821 vérifications.
+- 4.3.0 (`v5.3-avis-cv`) : avis sur le CV (migration 010, additive), `INTERVIEWERS_ENABLED=false`. 859 vérifications, 56/56 documents.
+- Aucune écriture dans Odoo (décision de l'administrateur : envoi des e-mails par Odoo reporté).
+- Retour arrière : redéployer `v5.2-sync-odoo` (les tables de l'avis sont ignorées par l'ancien code) ou `v3b-avant-sync-odoo`.
