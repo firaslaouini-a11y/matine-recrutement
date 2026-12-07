@@ -17,7 +17,7 @@ const unesc = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quo
 export function dec(xml) {
   let i = 0; const s = xml;
   const skip = () => { while (i < s.length && /\s/.test(s[i])) i++; };
-  const tag = () => { skip(); const m = /^<(\/?)([A-Za-z0-9_.]+)\s*(\/?)>/.exec(s.slice(i, i + 64)); if (!m) throw new Error("XML-RPC illisible près de « " + s.slice(i, i + 40) + " »"); i += m[0].length; return { close: !!m[1], name: m[2], self: !!m[3] }; };
+  const tag = () => { skip(); const m = /^<(\/?)([A-Za-z0-9_.]+)\s*(\/?)>/.exec(s.slice(i, i + 64)); if (!m) throw new Error("réponse XML-RPC illisible"); i += m[0].length; return { close: !!m[1], name: m[2], self: !!m[3] }; };
   const text = (end) => { const j = s.indexOf("</" + end + ">", i); if (j < 0) throw new Error("XML-RPC tronqué"); const t = s.slice(i, j); i = j + end.length + 3; return unesc(t); };
   function value() {
     const t = tag(); if (t.name !== "value") throw new Error("value attendu");
@@ -40,7 +40,9 @@ export function dec(xml) {
     tag(); return v;
   }
   const f = s.indexOf("<fault>");
-  if (f >= 0) { i = f + 7; const v = value(); const msg = String(v.faultString || "erreur").split("\n").filter(Boolean); throw Object.assign(new Error("Odoo : " + (msg.find(l => /Error|Exception|refus|denied|not allowed/i.test(l)) || msg.at(-1))), { odooFault: true, access: /AccessError|AccessDenied|not allowed|accès/i.test(v.faultString || "") }); }
+  if (f >= 0) { i = f + 7; const v = value(); const msg = String(v.faultString || "erreur").split("\n").filter(Boolean); // only the kind of error, never its text (Odoo may quote field values in it)
+    const kind = (/\b(AccessDenied|AccessError|MissingError|ValidationError|UserError|ValueError|KeyError|TypeError)\b/.exec(String(v.faultString || "")) || [])[1] || "erreur";
+    throw Object.assign(new Error("Odoo : " + kind), { odooFault: true, kind, access: /^Access/.test(kind), missing: kind === "MissingError" }); }
   i = s.indexOf("<param>"); if (i < 0) throw new Error("réponse XML-RPC sans valeur"); i += 7; return value();
 }
 
@@ -53,8 +55,9 @@ export function client({ url, db, user, password, timeoutMs = 30000, maxBytes = 
     const r = await fetchImpl(base + "/xmlrpc/2/" + endpoint, { method: "POST", headers: { "content-type": "text/xml" }, body, signal: AbortSignal.timeout(timeoutMs) });
     if (!r.ok) throw new Error(`HTTP ${r.status} sur /xmlrpc/2/${endpoint}`);
     const len = Number(r.headers.get("content-length") || 0); if (len > maxBytes) throw new Error("réponse d’Odoo trop volumineuse");
-    const text = await r.text(); if (text.length > maxBytes * 1.4) throw new Error("réponse d’Odoo trop volumineuse");
-    return dec(text);
+    const chunks = []; let size = 0;
+    for await (const c of r.body) { size += c.length; if (size > maxBytes) { try { await r.body.cancel(); } catch {} throw new Error("réponse d’Odoo trop volumineuse"); } chunks.push(c); }
+    return dec(Buffer.concat(chunks.map(c => Buffer.from(c))).toString("utf8"));
   }
   return {
     version: () => rpc("common", "version", []),

@@ -3942,6 +3942,7 @@ async function plMoveTo(c, to){
     else {
       let motif = null;
       if (i >= 0 && j > i && from !== "nouveau" && item.decision !== "passe") { const ok = await decisionDialog(c, from); if (!ok) return; }
+      if (i < 0) { motif = await askMotif("Dossier à décider : pourquoi à cette étape ?", "Par exemple : entretien RH déjà fait avant le nouveau pipeline"); if (!motif) return; }
       if (i >= 0 && (j > i + 1 || j < i)) { motif = await askMotif(j < i ? "Revenir à une étape précédente : motif" : `Sauter ${j - i - 1} étape(s) : motif`, "Par exemple : entretien partner non requis pour ce poste"); if (!motif) return; }
       await adminApi("/api/admin/pipeline/move", "POST", { key:c.key, to, motif });
     }
@@ -4041,7 +4042,9 @@ async function renderPipeline(){
   const byKey = new Map(PIPE.data.items.map(i => [i.key, i]));
   const L = visibleCands().filter(c => c.key && !c.demo && byKey.has(c.key)).filter(c => (!$("pf-camp").value || c.campagneId === $("pf-camp").value) && (!$("pf-type").value || typeOf(campOf(c)) === $("pf-type").value)
     && (!ivSel.value || byKey.get(c.key).intervieweurs.includes(ivSel.value)) && (!$("pf-orig").value || ($("pf-orig").value === "odoo") === !!c.odooId));
-  const cols = [...(PIPE.data.etapesDefaut || []), PL_FIN, { id:"__a_decider", label:"À décider" }];
+  // the default stages, then those of campaigns with their own stages (only when a dossier is there), « Non retenu », « À décider »
+  const autres = (PIPE.data.etapesAutres || []).filter(s => PIPE.data.items.some(i => i.etape === s.id));
+  const cols = [...(PIPE.data.etapesDefaut || []), ...autres, PL_FIN, { id:"__a_decider", label:"À décider" }];
   const kb = $("kanban"); kb.innerHTML = "";
   cols.forEach(s => {
     const items = L.filter(c => { const it = byKey.get(c.key); return s.id === "__a_decider" ? !it.etape : it.etape === s.id; });
@@ -4063,7 +4066,7 @@ async function renderPipeline(){
       if (c.odooId) meta.append(el("span","chip","Odoo"));
       kc.append(meta);
       if (it.aDecider) kc.append(el("div","small",it.aDecider));
-      const mv = el("select","kb-move"); mv.append(new Option("Déplacer vers…","")); cols.filter(x => x.id !== "__a_decider" && x.id !== it.etape).forEach(x => mv.append(new Option(x.label, x.id))); mv.onclick = (e) => e.stopPropagation(); mv.onchange = () => { if (mv.value) plMoveTo(c, mv.value); };
+      const mv = el("select","kb-move"); mv.append(new Option("Déplacer vers…","")); const ok = new Set([...plStages(campOf(c) || {}).map(x => x.id), "non_retenu"]); cols.filter(x => x.id !== "__a_decider" && x.id !== it.etape && ok.has(x.id)).forEach(x => mv.append(new Option(x.label, x.id))); mv.onclick = (e) => e.stopPropagation(); mv.onchange = () => { if (mv.value) plMoveTo(c, mv.value); };
       kc.append(mv); kc.onclick = () => openSheet(c.id); col.append(kc);
     });
     kb.append(col);
@@ -4709,6 +4712,7 @@ function odooCard(c){
   const k = card("Candidature reçue d’Odoo"); k.id = "odoo-card"; k.style.marginBottom = "16px";
   k.append(el("p",null,`Poste dans Odoo : ${c.odooPoste || "—"} · reçue le ${c.odooRecuLe ? fmtDate(c.odooRecuLe.slice(0,10)) : "—"}.`));
   const row = el("div"); row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin:8px 0";
+  if (!/^[a-f0-9]{32}$/.test(c.cvAsset || "")) c = { ...c, cvAsset:null }; // a stored file id, nothing else
   if (c.cvAsset) { const a = el("a","btn sm","Ouvrir le CV (PDF)"); a.href = "/_blob/" + c.cvAsset; a.target = "_blank"; a.rel = "noopener"; row.append(a); }
   else row.append(el("span","small muted","CV pas encore déposé dans Odoo : il sera ajouté automatiquement."));
   if (/^https:\/\//.test(c.odooLien || "")) { const o = el("a","btn ghost sm","Ouvrir dans Odoo"); o.href = c.odooLien; o.target = "_blank"; o.rel = "noopener"; row.append(o); }

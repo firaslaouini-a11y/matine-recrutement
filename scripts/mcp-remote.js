@@ -151,6 +151,14 @@ if (action === "stats") {
   const x0 = byId(a1), x = PS.dossier(x0.key), S = PL.stagesOf(x.c);
   if (!S.some(s => s.id === a2) && a2 !== PL.NON_RETENU.id) fail(1, `étape attendue : ${S.map(s => s.id).join(", ")} ou ${PL.NON_RETENU.id}`);
   const { motif } = stdinJson();
+  // Claude never decides: one step forward only, after the recruiter's « Passe » on the current stage during this stay;
+  // « Non retenu », a jump, a step back or placing a dossier « à décider » stay in the recruiter's hands (ATS)
+  const st = PS.state(x), i = S.findIndex(s => s.id === st.etape), j = S.findIndex(s => s.id === a2);
+  if (a2 === PL.NON_RETENU.id) fail(1, "« Non retenu » est décidé par le recruteur dans l’ATS (décision « Ne passe pas »), jamais par Claude");
+  if (i < 0) fail(1, "ce dossier est « à décider » : le recruteur le place lui-même dans l’ATS");
+  if (j !== i + 1) fail(1, `Claude ne peut avancer que d’une étape (${PL.stageLabel(x.c, st.etape)} → ${S[i + 1] ? S[i + 1].label : "aucune"}) ; sauter ou revenir en arrière se fait dans l’ATS`);
+  const dec = PS.decision(x.key, st.etape, st.derive ? 0 : st.entered_at);
+  if (dec?.decision !== "passe" || dec.par === "Claude Code (MCP)") fail(1, `décision « Passe » du recruteur requise à l’étape « ${PL.stageLabel(x.c, st.etape)} » (dans l’ATS)`);
   const r = PS.move(x, a2, { motif, par: "Claude Code (MCP)" });
   if (r.error) fail(1, r.error);
   log("mcp_move_stage", { etape: a2 });
@@ -394,9 +402,12 @@ if (action === "stats") {
   const x0 = byId(a1), x = PS.dossier(x0.key), f = stdinJson();
   const S = PL.stagesOf(x.c);
   if (!S.some(s => s.id === f.etape && s.entretien)) fail(1, `« etape » attendue : ${S.filter(s => s.entretien).map(s => s.id).join(", ")}`);
-  const ident = [x.d.prenom, x.d.nom, x.d.email, x.d.telephone].filter(v => v && String(v).trim().length >= 3).map(v => NORM(v).trim());
-  const txt = NORM([f.forts, f.vigilance, f.commentaire, f.motif].join(" "));
-  if (ident.some(v => txt.includes(v))) fail(1, "le texte contient le nom ou les coordonnées du candidat : désignez-le par « le candidat » (rien n’a été enregistré)");
+  // whole words only (a first name « Ali » must not match « qualité »), and the phone compared on its digits
+  const txt = NORM([f.forts, f.vigilance, f.commentaire, f.motif].join(" ")), words = " " + txt.replace(/[^a-z0-9@.+]+/g, " ") + " ";
+  const names = [x.d.prenom, x.d.nom].map(v => NORM(v).replace(/[^a-z0-9]+/g, " ").trim()).filter(v => v.length >= 2);
+  const mail = NORM(x.d.email || "").trim(), digits = String(x.d.tel || x.d.telephone || "").replace(/\D/g, "").slice(-8);
+  const hit = names.some(n => words.includes(" " + n + " ")) || (mail.length >= 5 && txt.includes(mail)) || (digits.length >= 8 && txt.replace(/\D/g, "").includes(digits));
+  if (hit) fail(1, "le texte contient le nom ou les coordonnées du candidat : désignez-le par « le candidat » (rien n’a été enregistré)");
   const r = PS.saveFeedback(x, f.etape, f, "Claude Code (MCP)", { source: "brouillon Claude", brouillon: 1 });
   if (r.error) fail(1, "brouillon refusé (rien n’a été enregistré) : " + r.error);
   journal("submit_stage_feedback_draft", a1, `${PL.stageLabel(x.c, f.etape)} : brouillon du feedback de ${String(f.intervieweur).slice(0, 80)} (à valider)`);

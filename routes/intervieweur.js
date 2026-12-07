@@ -9,8 +9,12 @@ export async function routeIntervieweur(ctx, req, res, url, p, who) {
   /* ---- interviewer (manager, partner): login, the dossiers assigned to them, their own feedback only */
   if (p === "/api/int/login" && req.method === "POST") {
     if (limited("intlogin:" + ipOf(req), 10, 15 * 60000)) return fail(res, 429, "rate_limited");
-    const b = await readJson(req, 4096), iv = db.prepare("SELECT * FROM interviewers WHERE login = ? AND actif = 1").get(String(b.login || "").trim().toLowerCase());
-    if (!iv || !PL.checkPw(b.password || "", iv.salt, iv.hash)) return fail(res, 401, "not_granted");
+    const b = await readJson(req, 4096), login = String(b.login || "").trim().toLowerCase().slice(0, 200);
+    if (limited("intlogin-id:" + login, 10, 15 * 60000)) return fail(res, 429, "rate_limited"); // per account too, whatever the address
+    const iv = db.prepare("SELECT * FROM interviewers WHERE login = ? AND actif = 1").get(login);
+    // the password is always checked (against a dummy hash for an unknown login): the reply time never tells which logins exist
+    const good = PL.checkPw(b.password || "", iv?.salt || "00".repeat(16), iv?.hash || "00".repeat(64)) && !!iv;
+    if (!good) return fail(res, 401, "not_granted");
     const t = crypto.randomBytes(32).toString("hex"); db.prepare("INSERT INTO interviewer_sessions(token, interviewer, expires) VALUES(?, ?, ?)").run(t, iv.id, Date.now() + 12 * 3600e3);
     return json(res, 200, { nom: iv.nom, role: iv.role }, { "set-cookie": setCookie("mc_int", t, 12 * 3600) });
   }

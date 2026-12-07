@@ -20,7 +20,8 @@ export async function routeRecruteurPipeline(ctx, req, res, url, p, who) {
       items.push({ key: x.key, etape: st.etape, depuis: new Date(st.entered_at).toISOString(), aDecider: st.a_decider || null, decision: dec?.decision || null,
         intervieweurs: who2, feedbackEnAttente: who2.length > (fbCount.get(x.key + "|" + st.etape) || 0), brouillons: db.prepare("SELECT COUNT(*) AS n FROM stage_feedback WHERE key = ? AND brouillon = 1 AND remplace_par IS NULL").get(x.key).n });
     }
-    return json(res, 200, { etapesDefaut: PL.STAGES_DEF, nonRetenu: PL.NON_RETENU, items });
+    const autres = []; for (const r of db.prepare("SELECT data FROM docs WHERE parent = 'campagnes'").all()) { try { for (const s of PL.stagesOf(JSON.parse(r.data))) if (!PL.STAGES_DEF.some(d => d.id === s.id) && !autres.some(a => a.id === s.id)) autres.push(s); } catch {} }
+    return json(res, 200, { etapesDefaut: PL.STAGES_DEF, etapesAutres: autres, nonRetenu: PL.NON_RETENU, items });
   }
   if (p === "/api/admin/pipeline/dossier" && req.method === "GET") {
     const x = plDossier(url.searchParams.get("key")); if (!x) return fail(res, 404, "not_found");
@@ -41,7 +42,10 @@ export async function routeRecruteurPipeline(ctx, req, res, url, p, who) {
   }
   if (p === "/api/admin/pipeline/decision" && req.method === "POST") {
     const x = plDossier(b.key); if (!x) return fail(res, 404, "not_found");
-    const r = plDecide(x, String(b.etape || plState(x).etape), b.decision, b.motif, by); return r.error ? bad(r.error) : json(res, 200, r);
+    const cur = plState(x).etape;
+    if (!cur) return bad("ce dossier est « à décider » : placez-le d’abord à une étape (motif)");
+    if (b.etape && String(b.etape) !== cur) return json(res, 409, { error: { code: "refused", message: "la décision porte sur l’étape actuelle du dossier (" + PL.stageLabel(x.c, cur) + ") : rechargez la fiche" } });
+    const r = plDecide(x, cur, b.decision, b.motif, by); return r.error ? bad(r.error) : json(res, 200, r);
   }
   if (p === "/api/admin/pipeline/feedback" && req.method === "POST") {
     const x = plDossier(b.key); if (!x) return fail(res, 404, "not_found");
@@ -89,6 +93,7 @@ export async function routeRecruteurPipeline(ctx, req, res, url, p, who) {
       const objet = String(b.objet ?? e.objet).slice(0, 200), corps = String(b.corps ?? e.corps).slice(0, 8000);
       db.prepare("UPDATE email_queue SET objet = ?, corps = ?, maj_at = ? WHERE id = ?").run(objet, corps, Date.now(), e.id); return json(res, 200, { ok: true });
     }
+    if (m[2] && req.method !== "POST") return fail(res, 405, "method_not_allowed");
     if (m[2] === "annuler") { db.prepare("UPDATE email_queue SET statut = 'annule', corps = NULL, maj_at = ? WHERE id = ?").run(Date.now(), e.id); journal(by, "email_annule", opaqueId(e.key, ADMIN_PASSWORD), e.modele); return json(res, 200, { ok: true }); }
     if (m[2] === "envoye-manuel") { db.prepare("UPDATE email_queue SET statut = 'envoye_manuel', corps = NULL, envoye_at = ?, par_envoi = ?, maj_at = ? WHERE id = ?").run(Date.now(), by, Date.now(), e.id); journal(by, "email_envoye_manuel", opaqueId(e.key, ADMIN_PASSWORD), e.modele); return json(res, 200, { ok: true }); }
     if (m[2] === "envoyer") return json(res, 409, { error: { code: "odoo_inactif", message: "L’envoi passe par Odoo (partie 2), pas encore activé : copiez le texte puis marquez l’e-mail comme envoyé manuellement." } });

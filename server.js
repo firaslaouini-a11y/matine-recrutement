@@ -21,7 +21,7 @@ import { routeRecruteur, routeRecruteurPipeline } from "./routes/recruteur.js";
 import { routeOdoo } from "./routes/odoo.js";
 import { routeCandidat } from "./routes/candidat.js";
 import { apiV1 } from "./routes/api-externe.js";
-import { makeLogger, dirSize, backupNow, listBackups, retentionScan, anonymiseApplication, deleteCandidate } from "./ops.js";
+import { makeLogger, dirSize, backupNow, listBackups, retentionScan, anonymiseApplication, deleteCandidate, purgePipelineOfUid } from "./ops.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 if (fs.existsSync(path.join(HERE, ".env"))) process.loadEnvFile(path.join(HERE, ".env"));
@@ -239,7 +239,7 @@ function dbOp(body, who) {
     if (!who.admin && DOSSIER_RE.test(p)) return [403, "not_granted"];
     q.del.run(p); bump();
     // the recruiter deletes a candidate's whole dossier (its index document): the candidate account goes with it (RGPD)
-    const m = /^dossiers\/([a-f0-9]{32})$/.exec(p); if (m && who.admin) q.accDel.run(m[1]);
+    const m = /^dossiers\/([a-f0-9]{32})$/.exec(p); if (m && who.admin) { q.accDel.run(m[1]); purgePipelineOfUid(db, m[1]); }
     return [200, { ok: true }];
   }
   if (op === "acquire") {
@@ -314,6 +314,11 @@ function guardInterview(p, prev, data) {
   if (prev?.etape) data.etape = prev.etape; else delete data.etape;
   // the questions of the reasoning test are drawn by the server (/api/lt/start): never chosen by the candidate
   if (prev?.ltServeur) data.ltServeur = prev.ltServeur; else delete data.ltServeur;
+  // the provenance of a dossier received from Odoo (and its stored PDF) is written by the server only: a candidate can
+  // neither forge an Odoo origin, a link « Ouvrir dans Odoo », another applicant's Odoo id, nor point cvAsset elsewhere
+  for (const k of ["source", "odooId", "odooLien", "odooPoste", "odooRecuLe", "cvSource", "cvAsset"]) {
+    if (prev && prev[k] !== undefined) data[k] = prev[k]; else if (k === "source" ? data[k] === "odoo" : true) delete data[k];
+  }
   if (!data.ivServeur && (data.entretienAt || data.iv || ivLog(data).length)) data.ivServeur = ivStamp(m[2]);
   const S = data.ivServeur;
   if (!S || nowMs() <= S.fin + IV_GRACE_MS) return;
@@ -643,7 +648,8 @@ let SITE_BASE = null;
 const siteBase = () => SITE_BASE ??= (db.prepare("SELECT v FROM settings WHERE k = 'public_base'").get()?.v || "");
 function rememberBase(req) {
   if (PUBLIC_URL) return; const b = publicBase(req);
-  if (!/^https?:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(b) || b === siteBase()) return;
+  // https only (http for a local address): this address goes into the links of the e-mails sent to candidates
+  if (!/^(https:\/\/[A-Za-z0-9.-]+(:\d+)?|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/.test(b) || b === siteBase()) return;
   SITE_BASE = b; db.prepare("INSERT INTO settings(k, v) VALUES('public_base', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").run(b);
 }
 /* =================== part 2, lot 2.1: applications collected from Odoo (ODOO_ENABLED, read only) ===================

@@ -68,7 +68,7 @@ export function checkMove(camp, from, to, { decision, motif } = {}) {
   if (to === NON_RETENU.id) return why.length >= 3 ? null : "« Non retenu » demande un motif.";
   if (from === NON_RETENU.id) return why.length >= 3 ? null : "Rouvrir un dossier « Non retenu » demande un motif.";
   if (j < 0) return "Étape inconnue pour cette campagne.";
-  if (i < 0) return null; // unknown current stage (a campaign changed its stages): any stage, the history keeps the trace
+  if (i < 0) return why.length >= 3 ? null : "Ce dossier est « à décider » : indiquez pourquoi vous le placez à cette étape."; // unknown current stage: placed by the recruiter, with a reason
   if (j === i) return "Le dossier est déjà à cette étape.";
   if (j < i) return why.length >= 3 ? null : "Revenir à une étape précédente demande un motif.";
   if (S[i].fin) return "Le dossier est à une étape finale.";

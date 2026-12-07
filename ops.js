@@ -140,6 +140,7 @@ export function anonymiseApplication(db, { uid, camp }, deleteAssetsOf) {
   const d = get.get(p); if (!d) return false;
   put.run(JSON.stringify(anonymiseDossier(JSON.parse(d.data))), Date.now(), p);
   const e = get.get(ek); if (e) put.run(JSON.stringify(anonymiseEval(JSON.parse(e.data))), Date.now(), ek);
+  purgePipeline(db, `${uid}__${camp}`, false);
   // when every application of this person is anonymised: photos and account go too
   const left = db.prepare("SELECT data FROM docs WHERE path LIKE ? ").all(`dossiers/${uid}/c/%`).filter(r => !JSON.parse(r.data).anonymiseAt).length;
   if (!left) { deleteAssetsOf(uid); db.prepare("DELETE FROM cand_accounts WHERE uid = ?").run(uid); }
@@ -153,5 +154,31 @@ export function deleteCandidate(db, uid, deleteAssetsOf) {
   deleteAssetsOf(uid);
   db.prepare("DELETE FROM cand_accounts WHERE uid = ?").run(uid);
   try { db.prepare("UPDATE oral_sessions SET released = ? WHERE uid = ? AND released IS NULL").run(Date.now(), uid); } catch {}
+  purgePipelineOfUid(db, uid);
   return a + b;
+}
+/* pipeline v2 data of one application (tables of migration 008): what can identify the candidate goes.
+   anonymisation: e-mails deleted, feedback texts and reasons emptied, notes and stages kept (statistics);
+   erasure (the candidate's request): every row of the application goes. The Odoo link keeps its opaque key only, so
+   that the Odoo applicant is not imported again. Tables absent (pipeline never installed): nothing to do. */
+// every application of one person (erasure, or the recruiter deleting the whole dossier)
+export function purgePipelineOfUid(db, uid) {
+  if (!/^[a-f0-9]{32}$/.test(String(uid))) return;
+  try { for (const r of db.prepare("SELECT DISTINCT key FROM (SELECT key FROM pipeline_state UNION SELECT key FROM email_queue UNION SELECT key FROM stage_feedback UNION SELECT key FROM stage_decision UNION SELECT key FROM pipeline_history UNION SELECT key FROM stage_assignment) WHERE key LIKE ?").all(uid + "__%")) purgePipeline(db, r.key, true); } catch {} // pipeline tables absent: nothing to purge
+}
+export function purgePipeline(db, key, all) {
+  const run = (sql, ...a) => { try { db.prepare(sql).run(...a); } catch {} };
+  run("DELETE FROM email_queue WHERE key = ?", key);
+  run("DELETE FROM stage_assignment WHERE key = ?", key);
+  if (all) {
+    for (const t of ["stage_feedback", "stage_decision", "pipeline_history", "pipeline_state"]) run(`DELETE FROM ${t} WHERE key = ?`, key);
+    return;
+  }
+  try {
+    for (const r of db.prepare("SELECT id, data FROM stage_feedback WHERE key = ?").all(key)) {
+      const d = JSON.parse(r.data); db.prepare("UPDATE stage_feedback SET data = ? WHERE id = ?").run(JSON.stringify({ date: d.date, mode: d.mode, notes: d.notes, decision: d.decision, forts: "", vigilance: "", commentaire: "", motif: "" }), r.id);
+    }
+  } catch {}
+  run("UPDATE stage_decision SET motif = NULL WHERE key = ?", key);
+  run("UPDATE pipeline_history SET motif = NULL WHERE key = ?", key);
 }

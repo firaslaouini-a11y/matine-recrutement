@@ -25,14 +25,16 @@ export function makeStore({ db, docData, putDoc, bump = () => {}, journal = () =
     }
     return { ...base, etape: PL.defaultStage(x.d), entered_at: Date.parse(x.d.termineAt || x.d.candidatureAt || x.d.createdAt || 0) || Date.now(), a_decider: null };
   };
-  const decision = (key, etape) => db.prepare("SELECT decision, motif, par, at FROM stage_decision WHERE key = ? AND etape = ? ORDER BY id DESC LIMIT 1").get(key, etape) || null;
+  const decision = (key, etape, since = 0) => db.prepare("SELECT decision, motif, par, at FROM stage_decision WHERE key = ? AND etape = ? AND at >= ? ORDER BY id DESC LIMIT 1").get(key, etape, since) || null;
   function templates() { const t = docData("config/emails")?.modeles || {}; const out = {}; for (const [k, v] of Object.entries(PL.EMAIL_TEMPLATES_DEF)) out[k] = { ...v, ...(t[k] || {}) }; return out; }
   function prepareEmail(x, modele, par, extra = {}) {
     if (!modele) return null; const t = templates()[modele]; if (!t) return null;
     // publicUrl: the site address (a string, or a function when the server learns it from the recruiter's requests)
     const lien = String((typeof publicUrl === "function" ? publicUrl() : publicUrl) || "").replace(/\/$/, "") + "/#espace";
-    const f = PL.fillTemplate(t, { prenom: x.d.prenom || "", poste: x.c.titre || x.d.campagne || "", lien, etape: extra.etape || "", date: extra.date || "" });
-    const r = db.prepare("INSERT INTO email_queue(key, modele, destinataire, objet, corps, statut, cree_par, cree_at, maj_at) VALUES(?, ?, ?, ?, ?, 'brouillon', ?, ?, ?)").run(x.key, modele, x.d.email || null, f.objet, f.corps, par, Date.now(), Date.now());
+    const prenom = String(x.d.prenom || "").replace(/(https?:\/\/|www\.)\S*/gi, "").replace(/[\r\n<>]/g, " ").trim().slice(0, 60);
+    const dest = /^[^\s@<>,;"']{1,64}@[^\s@<>,;"']{1,190}\.[A-Za-z]{2,24}$/.test(String(x.d.email || "").trim()) ? String(x.d.email).trim() : null;
+    const f = PL.fillTemplate(t, { prenom, poste: x.c.titre || x.d.campagne || "", lien, etape: extra.etape || "", date: extra.date || "" });
+    const r = db.prepare("INSERT INTO email_queue(key, modele, destinataire, objet, corps, statut, cree_par, cree_at, maj_at) VALUES(?, ?, ?, ?, ?, 'brouillon', ?, ?, ?)").run(x.key, modele, dest, f.objet, f.corps, par, Date.now(), Date.now());
     return Number(r.lastInsertRowid);
   }
   // the stage the candidate sees in « Mon espace candidat » (a mirror in the dossier; « etape » is server-owned)
@@ -46,7 +48,7 @@ export function makeStore({ db, docData, putDoc, bump = () => {}, journal = () =
     bump();
   }
   function move(x, to, { motif, par, decision: dec0 }) {
-    const st = state(x), from = st.etape, dec = dec0 || decision(x.key, from)?.decision;
+    const st = state(x), from = st.etape, dec = dec0 || decision(x.key, from, st.derive ? 0 : st.entered_at)?.decision;
     const err = PL.checkMove(x.c, from, to, { decision: dec, motif });
     if (err) return { error: err };
     const S = PL.stagesOf(x.c), i = S.findIndex(s => s.id === from), j = S.findIndex(s => s.id === to), now = Date.now();
@@ -68,8 +70,9 @@ export function makeStore({ db, docData, putDoc, bump = () => {}, journal = () =
     const S = PL.stagesOf(x.c); if (!S.some(s => s.id === etape && s.entretien)) return { error: "étape sans entretien" };
     const errs = PL.checkFeedback(f, PL.gridOfStage(x.c, etape)); if (errs.length) return { error: errs.join(" ; ") };
     const iv = String(f.intervieweur).slice(0, 80);
-    const prev = db.prepare("SELECT id, version FROM stage_feedback WHERE key = ? AND etape = ? AND intervieweur = ? AND remplace_par IS NULL AND brouillon = 0 ORDER BY version DESC LIMIT 1").get(x.key, etape, iv);
-    const top = db.prepare("SELECT MAX(version) AS v FROM stage_feedback WHERE key = ? AND etape = ? AND intervieweur = ?").get(x.key, etape, iv)?.v || 0;
+    const au = String(auteur || "");
+    const prev = db.prepare("SELECT id, version FROM stage_feedback WHERE key = ? AND etape = ? AND intervieweur = ? AND auteur = ? AND remplace_par IS NULL AND brouillon = 0 ORDER BY version DESC LIMIT 1").get(x.key, etape, iv, au);
+    const top = db.prepare("SELECT MAX(version) AS v FROM stage_feedback WHERE key = ? AND etape = ? AND intervieweur = ? AND auteur = ?").get(x.key, etape, iv, au)?.v || 0;
     const data = { date: f.date, mode: f.mode, notes: f.notes, forts: f.forts || "", vigilance: f.vigilance || "", commentaire: f.commentaire || "", decision: f.decision, motif: String(f.motif || "").trim() };
     db.exec("BEGIN IMMEDIATE");
     try {

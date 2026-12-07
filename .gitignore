@@ -36,3 +36,4 @@ restart.txt
 # batch evaluation: candidate data transits here and is deleted after sending
 evaluations/
 .claude/settings.local.json
+.mcp.local.json

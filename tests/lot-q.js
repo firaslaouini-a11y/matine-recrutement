@@ -70,12 +70,17 @@ function startMcp(env) {
     ok("après « Passe » du recruteur : move_stage fait avancer en Entretien RH", !m.err && m.data.etape === "Entretien RH" && /jamais envoyé/.test(m.data.emailPrepare), m.text);
     let E = await api("/api/admin/emails?statut=brouillon");
     ok("l’e-mail au candidat est seulement préparé (file « E-mails à envoyer »)", E.emails.length === 1 && E.emails[0].statut === "brouillon", JSON.stringify(E).slice(0, 300));
-    m = await M.call("move_stage", { id: I2, stage: "non_retenu" });
-    ok("non_retenu sans motif : refusé", m.err && /motif/i.test(m.text), m.text);
     m = await M.call("move_stage", { id: I2, stage: "non_retenu", motif: "Profil trop junior pour le poste" });
-    ok("non_retenu avec motif : accepté, motif dans l’historique", !m.err && m.data.etape === "Non retenu", m.text);
+    ok("non_retenu par Claude : toujours refusé (décision du recruteur dans l’ATS)", m.err && /recruteur/.test(m.text), m.text);
+    m = await M.call("move_stage", { id: I1, stage: "entretien_partner", motif: "manager non requis" });
+    ok("saut d’étape par Claude : refusé, même avec un motif", m.err && /une étape/.test(m.text), m.text);
+    m = await M.call("move_stage", { id: I1, stage: "evaluation", motif: "à revoir" });
+    ok("retour en arrière par Claude : refusé", m.err && /une étape/.test(m.text), m.text);
+    m = await M.call("move_stage", { id: I1, stage: "entretien_manager" });
+    ok("étape suivante sans nouveau « Passe » (l’ancien ne compte plus) : refusé", m.err && /Passe/.test(m.text), m.text);
+    await api("/api/admin/pipeline/decision", "POST", { key: K2, etape: "entretien_manager", decision: "ne_passe_pas", motif: "Profil trop junior pour le poste" });
     const D2 = await api("/api/admin/pipeline/dossier?key=" + K2);
-    ok("historique : motif et auteur « Claude Code (MCP) »", D2.historique.some(h => h.to_etape === "non_retenu" && /junior/.test(h.motif) && h.par === "Claude Code (MCP)"), JSON.stringify(D2.historique));
+    ok("non retenu par le recruteur : motif dans l’historique, au nom du recruteur", D2.historique.some(h => h.to_etape === "non_retenu" && /junior/.test(h.motif) && h.par === "recruteur"), JSON.stringify(D2.historique));
 
     // feedback drafts
     const base = { id: I1, etape: "entretien_rh", intervieweur: "RH Une", date: "2026-12-05", mode: "teams", notes: { motivation: 4, communication: 4, conditions: 3, valeurs: 4 }, forts: "Le candidat structure bien ses réponses.", decision: "passe" };

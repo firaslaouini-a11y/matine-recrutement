@@ -25,7 +25,8 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
   const putLink = (l) => db.prepare(`INSERT INTO odoo_links(odoo_id, key, statut, job_id, job_nom, cv_att, odoo_etape, odoo_write, created_at, updated_at) VALUES(@odoo_id, @key, @statut, @job_id, @job_nom, @cv_att, @odoo_etape, @odoo_write, @created_at, @updated_at)
     ON CONFLICT(odoo_id) DO UPDATE SET key = excluded.key, statut = excluded.statut, job_id = excluded.job_id, job_nom = excluded.job_nom, cv_att = excluded.cv_att, odoo_etape = excluded.odoo_etape, odoo_write = excluded.odoo_write, updated_at = excluded.updated_at`).run(l);
   const postes = () => { try { return JSON.parse(S.get("postes") || "{}"); } catch { return {}; } };
-  const configured = () => !!(cfg.url && cfg.db && cfg.user && cfg.password && cfg.since);
+  const safeUrl = () => { try { const u = new URL(cfg.url); return u.protocol === "https:" || ["localhost", "127.0.0.1"].includes(u.hostname); } catch { return false; } };
+  const configured = () => !!(cfg.url && cfg.db && cfg.user && cfg.password && cfg.since) && safeUrl();
   let C = null, fieldsOk = null, running = false;
   const cli = () => C ??= makeClient({ url: cfg.url, db: cfg.db, user: cfg.user, password: cfg.password });
   const m2o = (v) => Array.isArray(v) ? { id: v[0], nom: String(v[1] || "") } : { id: null, nom: "" };
@@ -56,7 +57,8 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
   }
   function splitName(full) {
     const parts = String(full || "").trim().split(/\s+/).filter(Boolean);
-    return parts.length <= 1 ? { prenom: parts[0] || "", nom: "" } : { prenom: parts[0], nom: parts.slice(1).join(" ") };
+    const cut = (v) => String(v || "").slice(0, 80);
+    return parts.length <= 1 ? { prenom: cut(parts[0]), nom: "" } : { prenom: cut(parts[0]), nom: cut(parts.slice(1).join(" ")) };
   }
   // a new ATS dossier (stage « Nouveau »): what Odoo knows of the applicant, and the CV when there is one
   async function importer(rec, campId) {
@@ -77,7 +79,9 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
     const [uid, campId] = String(l.key).split("__"), p = `dossiers/${uid}/c/${campId}`, d = docData(p);
     if (!d) return "dossier absent";
     const att = await pdfOf(l.odoo_id); if (!att) return null;
-    const cv = await storeCv(uid, att); if (cv.erreur) return cv.erreur;
+    if (att.id === l.cv_att) return null; // this attachment was already refused: wait for another one
+    const cv = await storeCv(uid, att);
+    if (cv.erreur) { putLink({ ...l, cv_att: att.id, updated_at: now() }); return cv.erreur; }
     putDoc(p, JSON.stringify({ ...d, cvAsset: cv.asset, cvFichier: cv.nom, cvTexte: d.cvTexte || cv.texte, cvSource: "odoo" })); bump();
     putLink({ ...l, statut: "importe", cv_att: att.id, updated_at: now() });
     event("cv", l.odoo_id, "ok", "CV ajouté au dossier");
@@ -97,7 +101,10 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
       return;
     }
     const r = await importer(rec, campId);
-    if (r.erreur) { event("candidature", rec.id, "erreur", r.erreur); stats.erreurs++; return; }
+    if (r.erreur) {
+      putLink({ odoo_id: rec.id, key: null, statut: "erreur_import", job_id: job.id, job_nom: job.nom, cv_att: null, odoo_etape: etape, odoo_write: rec.write_date, created_at: l?.created_at || t, updated_at: t });
+      event("candidature", rec.id, "erreur", r.erreur); stats.erreurs++; return;
+    }
     putLink({ odoo_id: rec.id, key: r.key, statut: r.cv?.asset ? "importe" : "attente_cv", job_id: job.id, job_nom: job.nom, cv_att: r.att?.id || null, odoo_etape: etape, odoo_write: rec.write_date, created_at: l?.created_at || t, updated_at: t });
     // the first Odoo stage seen (also when the applicant first waited for its job to be linked)
     if (!db.prepare("SELECT 1 FROM odoo_stages WHERE odoo_id = ?").get(rec.id)) db.prepare("INSERT INTO odoo_stages(odoo_id, de, vers, odoo_at, vu_at) VALUES(?, NULL, ?, ?, ?)").run(rec.id, etape || "—", String(rec.create_date || ""), t);
@@ -107,7 +114,7 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
   }
 
   async function run({ manuel = false } = {}) {
-    if (!configured()) return { ok: false, erreur: "liaison Odoo non configurée (ODOO_URL, ODOO_DB, ODOO_USER, ODOO_PASSWORD, ODOO_DEPUIS)" };
+    if (!configured()) return { ok: false, erreur: cfg.url && !safeUrl() ? "ODOO_URL doit commencer par https://" : "liaison Odoo non configurée (ODOO_URL, ODOO_DB, ODOO_USER, ODOO_PASSWORD, ODOO_DEPUIS)" };
     if (running) return { ok: false, erreur: "synchronisation déjà en cours" };
     running = true; const stats = { lus: 0, importes: 0, attentePoste: 0, etapes: 0, cvAjoutes: 0, erreurs: 0 }, t0 = now();
     try {
@@ -122,10 +129,14 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
         if (recs.length < BATCH) break;
       }
       // 2. applicants waiting for their job to be linked, now linked
-      const map = postes(), waiting = db.prepare("SELECT odoo_id FROM odoo_links WHERE statut = 'attente_poste'").all().map(l => l.odoo_id);
-      const ready = waiting.filter(id => { const l = link(id); return l.job_id != null && map[String(l.job_id)]; });
+      const map = postes();
+      const ready = db.prepare("SELECT odoo_id, job_id, statut, updated_at FROM odoo_links WHERE statut IN ('attente_poste', 'erreur_import')").all()
+        .filter(l => l.job_id != null && map[String(l.job_id)] && (l.statut === "attente_poste" || now() - l.updated_at > 3600e3)).map(l => l.odoo_id);
       for (let i = 0; i < ready.length; i += BATCH) {
-        const recs = await cli().call("hr.applicant", "read", [ready.slice(i, i + BATCH)], { fields });
+        const ids = ready.slice(i, i + BATCH);
+        const recs = await cli().call("hr.applicant", "search_read", [[["id", "in", ids]]], { fields });
+        const seen = new Set(recs.map(r => r.id));
+        for (const id of ids.filter(x => !seen.has(x))) { db.prepare("UPDATE odoo_links SET statut = 'supprime_odoo', updated_at = ? WHERE odoo_id = ?").run(now(), id); event("candidature", id, "supprime_odoo", "candidature absente d’Odoo (supprimée ou archivée)"); }
         for (const rec of recs) { try { await handle(rec, stats); } catch (e) { stats.erreurs++; event("candidature", rec.id, "erreur", e.message); } }
       }
       // 3. CVs attached after the application (up to 14 days)
