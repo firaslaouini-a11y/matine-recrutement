@@ -107,6 +107,9 @@ h3{font-weight:600;font-size:18px}
 .alert{padding:13px 16px;border-radius:12px;background:var(--soft);color:var(--ink);font-size:15px;margin-bottom:16px}
 .alert.warn{background:#FBE3EA;color:#8E1440}
 .alert.err{background:#970048;color:#fff;font-weight:600}
+.av{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.av.eligible{background:#640032;color:#fff}.av.a_verifier{background:#FFC000;color:#2E2200}.av.non_eligible{background:var(--sunk);color:var(--ink)}
+.av-ex{font-size:12px;color:var(--muted);font-style:italic;max-width:420px}
 /* recruiter notice: information first, not an alarm (a real problem still stands out by its edge) */
 #adm-warn{background:var(--surface);color:var(--muted);border:1px solid var(--line);border-left:4px solid var(--m-primary);font-size:14px;border-radius:var(--r-sm)}
 
@@ -347,6 +350,7 @@ table.t tr:last-child td{border-bottom:0}
 /* recruitment pipeline v2: only when PIPELINE_V2_ENABLED is on */
 body:not(.pipe-v2) .pipe-only{display:none !important}
 body:not(.odoo-on) .odoo-only{display:none !important}
+body:not(.int-on) .int-only{display:none !important}
 .kanban{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;overflow-x:auto;padding-bottom:8px;align-items:start}
 .kb-col{background:var(--sunk);border-radius:var(--r);padding:10px;min-height:160px;display:flex;flex-direction:column;gap:8px}
 .kb-col.over{outline:2px dashed var(--m-primary);outline-offset:-2px}
@@ -905,6 +909,7 @@ table.t.compact{min-width:0}
       <a data-tab="cands"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M17 11l2 2 4-4"/></svg>Candidats</a>
       <a data-tab="pipeline" class="pipe-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>Pipeline</a>
       <a data-tab="emails" class="pipe-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>E-mails à envoyer <span id="em-count" class="chip" style="margin-left:auto;padding:1px 8px"></span></a>
+      <a data-tab="avis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>Avis CV <span id="av-count" class="chip" style="margin-left:auto;padding:1px 8px"></span></a>
       <a data-tab="odoo" class="odoo-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="12" r="3"/><circle cx="17" cy="12" r="3"/><path d="M10 12h4"/></svg>Odoo <span id="od-count" class="chip" style="margin-left:auto;padding:1px 8px"></span></a>
       <a data-tab="camps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Campagnes</a>
       <a data-tab="audit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M5 7h14M7 7l-3 7h6zM17 7l-3 7h6z"/></svg>Audit et contrôles</a>
@@ -977,12 +982,12 @@ table.t.compact{min-width:0}
         <div class="toolbar">
           <select id="pf-camp" aria-label="Campagne"></select>
           <select id="pf-type" aria-label="Type de contrat"><option value="">Tous les contrats</option></select>
-          <select id="pf-iv" aria-label="Intervieweur"><option value="">Tous les intervieweurs</option></select>
+          <select id="pf-iv" class="int-only" aria-label="Intervieweur"><option value="">Tous les intervieweurs</option></select>
           <select id="pf-orig" aria-label="Origine"><option value="">Toutes origines</option><option value="ats">ATS</option><option value="odoo">Odoo</option></select>
           <label class="small muted" style="display:flex;gap:6px;align-items:center">Alerte après <input id="pf-seuil" type="number" min="1" max="90" value="7" style="width:64px;min-width:0;padding:6px 8px"> jours</label>
         </div>
         <div id="kanban" class="kanban"></div>
-        <div class="card" id="iv-admin" style="margin-top:18px"></div>
+        <div class="card int-only" id="iv-admin" style="margin-top:18px"></div>
       </section>
       <section id="tab-emails" class="hidden">
         <div class="main-head"><div><h2>E-mails à envoyer</h2><p class="muted small" style="margin:4px 0 0">Chaque décision prépare un e-mail. Relisez-le, modifiez-le, puis envoyez-le. La plateforme n’envoie jamais d’e-mail d’elle-même.</p></div>
@@ -1010,7 +1015,12 @@ table.t.compact{min-width:0}
         <div id="audit"></div>
       </section>
 
-      <!-- Odoo: applications collected from Odoo (part 2) -->
+      <!-- opinion on the CV (lot 2): proposed by the platform, validated by the recruiter -->
+<section id="tab-avis" class="hidden">
+<div class="main-head"><div><h2>Avis sur le CV</h2><p class="muted small" style="margin:4px 0 0">La plateforme propose un avis à partir du CV (école, expérience en conseil ou en fonds d’investissement, école étrangère), avec sa raison et l’extrait du CV. Vous confirmez ou corrigez, un par un ou par lot. Le candidat ne voit jamais cet avis.</p></div></div>
+<div id="avis-box" style="display:grid;gap:16px"></div>
+</section>
+<!-- Odoo: applications collected from Odoo (part 2) -->
       <section id="tab-odoo" class="hidden">
         <div class="main-head"><div><h2>Candidatures reçues d’Odoo</h2><p class="muted small" style="margin:4px 0 0">Les CV déposés dans Odoo arrivent ici automatiquement, à l’étape « Nouveau ». La plateforme lit Odoo, elle n’y écrit jamais.</p></div></div>
         <div id="odoo-box" style="display:grid;gap:16px"></div>
@@ -1975,8 +1985,8 @@ $("b-paste").addEventListener("click", () => { $("a-cvtext").classList.toggle("h
 // public settings of the server (largest CV, retention periods shown in the consent)
 const PUBLIC_CFG = window.__SELF_HOSTED ? fetch("/api/config/public").then(r => r.json()).catch(() => ({})) : Promise.resolve({});
 // recruitment pipeline v2 and Odoo (switches of the server, off by default)
-const PIPE = { on:false, odoo:false, data:null, ivs:[] };
-PUBLIC_CFG.then(c => { PIPE.on = !!c.pipelineV2; PIPE.odoo = !!c.odoo; document.body.classList.toggle("pipe-v2", PIPE.on); document.body.classList.toggle("odoo-on", PIPE.odoo); if (PIPE.on && typeof curView !== "undefined" && curView === "espace") renderEspace(); });
+const PIPE = { on:false, odoo:false, iv:false, data:null, ivs:[] };
+PUBLIC_CFG.then(c => { PIPE.on = !!c.pipelineV2; PIPE.odoo = !!c.odoo; PIPE.iv = !!c.intervieweurs; document.body.classList.toggle("pipe-v2", PIPE.on); document.body.classList.toggle("odoo-on", PIPE.odoo); document.body.classList.toggle("int-on", PIPE.iv); if (PIPE.on && typeof curView !== "undefined" && curView === "espace") renderEspace(); });
 // a real portrait of Lina (consenting person), when the recruiter has set one, replaces the drawn avatar everywhere
 const showPortrait = (v) => { if (v) document.querySelectorAll("img.avatar").forEach(i => { i.src = "/avatar?v=" + v; i.classList.add("photo"); }); };
 PUBLIC_CFG.then(c => showPortrait(c.avatar));
@@ -3437,7 +3447,8 @@ async function initAdmin(){
   if (selfHosted) watchSession();
   // pipeline v2: interviewers (to assign them from a sheet), stages and the count of e-mails waiting to be sent
   PUBLIC_CFG.then(() => { if (PIPE.odoo) adminApi("/api/admin/odoo/status").then(odCount).catch(() => {}); });
-  PUBLIC_CFG.then(async () => { if (!PIPE.on) return; await plRefresh(); try { PIPE.ivs = (await adminApi("/api/admin/interviewers")).intervieweurs; } catch {} emCount(); renderAdmin(); });
+  PUBLIC_CFG.then(async () => { if (!PIPE.on) return; await plRefresh(); if (PIPE.iv) { try { PIPE.ivs = (await adminApi("/api/admin/interviewers")).intervieweurs; } catch {} } emCount(); renderAdmin(); });
+  adminApi("/api/admin/avis").then(R => avCount(R.items)).catch(() => {}); // opinions on the CV still to validate (lot 2)
   if (window.__SELF_HOSTED) fetch("/api/ai-status").then(r => r.json()).then(s => { ADM.aiConfigured = !!s.configured; renderAdmin(); if (s.configured) runQueue(); else autoEvalRegles(); }).catch(() => {});
   const to = setTimeout(() => { $("ov-sub").textContent = "Chargement plus long que prévu… vérifiez votre connexion."; }, 10000);
   const fail = (what) => () => { clearTimeout(to); $("ov-sub").textContent = "Impossible de lire " + what + "."; };
@@ -3481,10 +3492,11 @@ $("show-demo").addEventListener("change", renderAdmin);
 function setTab(t){
   ADM.tab = t; if (t !== "sheet") ADM.sheet = null;
   document.querySelectorAll(".side a[data-tab]").forEach(a => a.classList.toggle("on", a.dataset.tab === (t === "sheet" ? "cands" : t)));
-  ["overview","cands","sheet","pipeline","emails","odoo","camps","audit","integ","systeme"].forEach(x => $("tab-" + x).classList.toggle("hidden", x !== t));
+  ["overview","cands","sheet","pipeline","emails","avis","odoo","camps","audit","integ","systeme"].forEach(x => $("tab-" + x).classList.toggle("hidden", x !== t));
   if (t === "pipeline") renderPipeline();
   if (t === "emails") renderEmails();
   if (t === "odoo") renderOdoo();
+  if (t === "avis") renderAvis();
   if (t === "integ") renderInteg();
   if (t === "systeme") renderSysteme();
   if (t === "overview") ovOralAt = 0; // fresh numbers each time the dashboard is opened
@@ -3709,6 +3721,7 @@ function renderSheet(id, silent){
   sel.onchange = async () => { try { await saveDecision(c, { ...(c.decision || {}), statut:sel.value, at:nowIso() }); } catch { sel.value = c.decision?.statut || "En attente"; } };
   right.append(lab, sel, el("div","small muted",c.decision?.at ? "Mise à jour le " + fmtDate(c.decision.at) : "Aucune décision enregistrée"));
   hero.append(mid, right); box.append(hero);
+  if (c.key && !c.legacy && !c.demo) box.append(avisCard(c));
   if (c.key && c.odooId && PIPE.odoo) box.append(odooCard(c));
   if (c.key && !c.legacy) box.append(PIPE.on ? pipelineCard(c, camp) : etapeCard(c, camp));
   if (c.eval && c.key) box.append(evalStatusCard(c, camp));
@@ -4002,13 +4015,13 @@ function pipelineCard(c, camp){
     const dec = P.decisions.filter(d => d.etape === cur).at(-1); if (dec) k.append(el("p","small",`Décision de l’étape : ${DEC_FR[dec.decision]}${dec.motif ? " · " + dec.motif : ""} (${fmtDate(new Date(dec.at).toISOString())})`));
     const act = el("div"); act.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin:10px 0";
     const isIv = S.find(s => s.id === cur)?.entretien;
-    if (isIv) { const fb = el("button","btn sm","Saisir un feedback"); fb.id = "pl-fb"; fb.onclick = () => feedbackDialog(c, cur); act.append(fb); }
+    if (isIv && PIPE.iv) { const fb = el("button","btn sm","Saisir un feedback"); fb.id = "pl-fb"; fb.onclick = () => feedbackDialog(c, cur); act.append(fb); }
     if (cur && cur !== "non_retenu") { const dc = el("button","btn ghost sm","Décision de l’étape"); dc.id = "pl-dec"; dc.onclick = async () => { await decisionDialog(c, cur); renderAdmin(); }; act.append(dc); }
     const next = S[ci + 1]; if (next && cur !== "non_retenu") { const nx = el("button","btn ghost sm","Avancer : " + next.label); nx.id = "pl-next"; nx.onclick = () => plMoveTo(c, next.id); act.append(nx); }
     const mv = el("select"); mv.append(new Option("Déplacer vers…","")); [...S, PL_FIN].filter(s => s.id !== cur).forEach(s => mv.append(new Option(s.label, s.id))); mv.style.width = "auto"; mv.onchange = () => { if (mv.value) plMoveTo(c, mv.value); }; act.append(mv);
     k.append(act);
-    // interviewers assigned to the current interview stage
-    if (isIv) {
+    // interviewers assigned to the current interview stage (archived while INTERVIEWERS_ENABLED=false)
+    if (isIv && PIPE.iv) {
       const as = P.assignations.filter(a => a.etape === cur), line = el("div","small"); line.append("Intervieweurs : " + (as.map(a => a.nom).join(", ") || "aucun") + " ");
       const sel = el("select"); sel.append(new Option("Assigner…","")); PIPE.ivs.filter(i => i.actif && !as.some(a => a.interviewer === i.id)).forEach(i => sel.append(new Option(i.nom + " (" + i.role + ")", i.id))); sel.style.width = "auto";
       sel.onchange = async () => { if (!sel.value) return; await adminApi("/api/admin/pipeline/assign", "POST", { key:c.key, etape:cur, interviewer:sel.value }).catch(e => alert(e.message)); renderAdmin(); };
@@ -4035,7 +4048,7 @@ function pipelineCard(c, camp){
 /* ---- the « Pipeline » tab: a kanban on a computer (drag and drop), a list per stage on a phone */
 async function renderPipeline(){
   await plRefresh();
-  try { PIPE.ivs = (await adminApi("/api/admin/interviewers")).intervieweurs; } catch {}
+  if (PIPE.iv) { try { PIPE.ivs = (await adminApi("/api/admin/interviewers")).intervieweurs; } catch {} } else PIPE.ivs = [];
   fillCampSelect($("pf-camp"), true);
   if ($("pf-type").options.length === 1) Object.entries(TYPES).filter(([, t]) => t.actif).forEach(([k, t]) => $("pf-type").append(new Option(t.label, k)));
   const ivSel = $("pf-iv"), keepIv = ivSel.value; ivSel.innerHTML = ""; ivSel.append(new Option("Tous les intervieweurs","")); PIPE.ivs.forEach(i => ivSel.append(new Option(i.nom, i.nom))); ivSel.value = keepIv;
@@ -4078,7 +4091,7 @@ async function renderPipeline(){
 $("pf-seuil").addEventListener("change", () => { try { localStorage.setItem("mc_pl_seuil", $("pf-seuil").value); } catch {} renderPipeline(); });
 /* ---- interviewer accounts (managers, partners): created here, temporary password shown once */
 function renderIvAdmin(){
-  const box = $("iv-admin"); box.innerHTML = ""; box.append(el("h3",null,"Intervieweurs"), el("p","small muted","Managers et partners : ils se connectent sur " + location.origin + "/#intervieweur et ne voient que les dossiers que vous leur assignez (depuis la fiche du candidat)."));
+  const box = $("iv-admin"); box.innerHTML = ""; if (!PIPE.iv) return; // archived (INTERVIEWERS_ENABLED=false) box.append(el("h3",null,"Intervieweurs"), el("p","small muted","Managers et partners : ils se connectent sur " + location.origin + "/#intervieweur et ne voient que les dossiers que vous leur assignez (depuis la fiche du candidat)."));
   const t = el("table","t compact"); const hr = el("tr"); ["Nom","Rôle","Identifiant","",""].forEach(h => hr.append(el("th",null,h))); t.append(hr);
   PIPE.ivs.forEach(i => { const tr = el("tr"); tr.style.cursor = "default"; tr.append(el("td",null,i.nom + (i.actif ? "" : " (désactivé)")), el("td",null,i.role), el("td",null,i.login));
     const r = el("button","link","Nouveau mot de passe"); r.onclick = async () => { const x = await adminApi(`/api/admin/interviewers/${i.id}/reset`, "POST", {}); alert("Mot de passe provisoire (affiché une seule fois) : " + x.motDePasseProvisoire); };
@@ -4672,6 +4685,88 @@ SYS_SECTIONS.push(async (box) => {
   dl.onclick = () => saveFile("lina-textes-a-filmer.json", new Blob([JSON.stringify({ version:1, generatedAt:nowIso(), loop:{ id:"ecoute", usage:"boucle muette d’écoute, 4 à 6 secondes" }, textes:script.map(t => ({ ...t, aFilmer: !have.has(t.hash) })) }, null, 2)], { type:"application/json" }));
   c.append(dl); box.append(c);
 });
+/* =================== lot 2: opinion on the CV (proposed by the platform, validated by the recruiter) =================== */
+const AV_FR = { eligible:"Éligible", a_verifier:"À vérifier", non_eligible:"Non éligible" };
+let AVF = "a_valider";
+const avFilt = (k) => (a) => k === "tous" ? true : k === "valides" ? !!a.valide : k === "a_valider" ? !a.valide : !a.valide && a.propose?.statut === k;
+function avChip(statut, suffix = ""){ const s = el("span","av " + statut, (AV_FR[statut] || "—") + suffix); return s; }
+function avCount(items){ const n = items.filter(a => !a.valide).length; const x = $("av-count"); if (x) x.textContent = n || ""; }
+async function avValider(keys, statut, motif){
+  const r = await adminApi("/api/admin/avis/valider", "POST", { keys, ...(statut ? { statut } : {}), ...(motif ? { motif } : {}) });
+  if (r.refuses?.length) alert(r.refuses.length + " dossier(s) non validé(s) : " + [...new Set(r.refuses.map(x => x.erreur))].join(" ; "));
+  return r;
+}
+async function renderAvis(){
+  const box = $("avis-box"); box.innerHTML = "";
+  let R; try { R = await adminApi("/api/admin/avis"); } catch (e) { box.append(el("p","muted","Avis indisponible : " + e.message)); return; }
+  const byKey = new Map(ADM.cands.filter(c => c.key).map(c => [c.key, c]));
+  const items = R.items.map(a => ({ ...a, c:byKey.get(a.key) })).filter(a => a.c && !a.c.demo);
+  avCount(items);
+  // filters
+  const top = card("Avis à valider"); top.id = "av-top";
+  const bar = el("div"); bar.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px";
+  [["a_valider","À valider"],["eligible","Proposés éligibles"],["a_verifier","À vérifier"],["non_eligible","Proposés non éligibles"],["valides","Validés"],["tous","Tous"]].forEach(([k, l]) => {
+    const b = el("button","btn sm" + (AVF === k ? "" : " ghost"), `${l} (${items.filter(avFilt(k)).length})`); b.dataset.f = k; b.onclick = () => { AVF = k; renderAvis(); }; bar.append(b); });
+  top.append(bar);
+  const L = items.filter(avFilt(AVF)).sort((a, b) => String(b.c.createdAt || "").localeCompare(String(a.c.createdAt || "")));
+  // batch validation of the ticked dossiers
+  const sel = new Set();
+  const acts = el("div"); acts.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px";
+  const cnt = el("span","small muted","0 sélectionné");
+  const motif = el("input"); motif.type = "text"; motif.placeholder = "Motif (facultatif, gardé au journal)"; motif.style.cssText = "width:auto;min-width:240px"; motif.id = "av-motif";
+  const mk = (label, statut, id) => { const b = el("button","btn sm" + (statut ? " ghost" : ""), label); b.id = id; b.disabled = true; b.onclick = async () => { if (!sel.size) return; b.disabled = true; try { await avValider([...sel], statut, motif.value.trim()); } catch (e) { alert(e.message); } renderAvis(); }; return b; };
+  const bConf = mk("Confirmer l’avis proposé", null, "av-confirmer"), bOui = mk("Valider : éligible", "eligible", "av-eligible"), bNon = mk("Valider : non éligible", "non_eligible", "av-non");
+  const upd = () => { cnt.textContent = sel.size + " sélectionné" + (sel.size > 1 ? "s" : ""); [bConf, bOui, bNon].forEach(b => b.disabled = !sel.size); };
+  acts.append(cnt, bConf, bOui, bNon, motif); top.append(acts);
+  if (!L.length) top.append(el("p","muted","Aucun dossier dans cette liste."));
+  else {
+    const t = el("table","t compact"); t.id = "av-table";
+    const hr = el("tr"); const all = el("input"); all.type = "checkbox"; all.setAttribute("aria-label","Tout sélectionner");
+    const th0 = el("th"); th0.append(all); hr.append(th0); ["Candidat","Campagne","Avis proposé","Raison et extrait du CV","Avis validé",""].forEach(h => hr.append(el("th",null,h))); t.append(hr);
+    const boxes = [];
+    L.forEach(a => {
+      const tr = el("tr"); tr.style.cursor = "default"; tr.dataset.key = a.key;
+      const cb = el("input"); cb.type = "checkbox"; cb.setAttribute("aria-label","Sélectionner " + ((a.c.prenom || "") + " " + (a.c.nom || "")).trim()); cb.onchange = () => { cb.checked ? sel.add(a.key) : sel.delete(a.key); upd(); }; boxes.push([cb, a.key]);
+      const td0 = el("td"); td0.append(cb);
+      const why = el("td"); why.append(el("div","small",a.propose?.raison || "—")); const ex = a.propose?.preuves?.[0]?.extrait; if (ex) why.append(el("div","av-ex","« " + ex + " »"));
+      const val = el("td"); if (a.valide) { val.append(avChip(a.valide)); val.append(el("div","small muted",(a.validePar || "") + (a.valideAt ? " · " + new Date(a.valideAt).toLocaleDateString("fr-FR") : ""))); } else val.append(el("span","small muted","à valider"));
+      const act = el("td"); act.style.whiteSpace = "nowrap"; const o = el("button","link","Ouvrir la fiche"); o.onclick = () => openSheet(a.c.id); act.append(o);
+      const pTd = el("td"); pTd.append(avChip(a.propose?.statut, " (proposé)"));
+      tr.append(td0, el("td",null,((a.c.prenom || "") + " " + (a.c.nom || "")).trim() || "—"), el("td","small",a.c.campagne || a.c.campagneId || ""), pTd, why, val, act); t.append(tr);
+    });
+    all.onchange = () => { boxes.forEach(([cb, k]) => { cb.checked = all.checked; all.checked ? sel.add(k) : sel.delete(k); }); upd(); };
+    const wrap = el("div"); wrap.style.overflowX = "auto"; wrap.append(t); top.append(wrap);
+  }
+  box.append(top);
+  // the rule and the lists in use
+  const rg = card("Règle et référentiels"); rg.id = "av-regle";
+  rg.append(el("p","small",R.referentiels.regle || ""));
+  rg.append(el("p","small muted",`Écoles : ${R.referentiels.ecoles.n} (liste ${R.referentiels.ecoles.source || "—"}, version ${R.referentiels.ecoles.version || "—"}) · cabinets et fonds : ${R.referentiels.structures.n} (version ${R.referentiels.structures.version || "—"}). Écoles reconnues : ${R.referentiels.ecoles.reconnues.join(", ")}.`));
+  box.append(rg);
+}
+// on the sheet: the opinion, its reason, the extracts of the CV, the history; confirm or correct in one click
+function avisCard(c){
+  const k = card("Avis sur le CV"); k.id = "avis-card"; k.style.marginBottom = "16px";
+  k.append(el("p","small muted","Chargement…"));
+  adminApi("/api/admin/avis?key=" + encodeURIComponent(c.key)).then(a => {
+    k.innerHTML = ""; k.append(el("h3",null,"Avis sur le CV"));
+    const head = el("div"); head.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0";
+    head.append(el("span","small","Proposé :"), avChip(a.propose?.statut)); if (a.valide) head.append(el("span","small","· validé :"), avChip(a.valide));
+    k.append(head, el("p",null,a.propose?.raison || ""));
+    (a.propose?.preuves || []).slice(0, 4).forEach(p => k.append(el("div","av-ex","« " + p.extrait + " »")));
+    if (a.propose?.indices?.length) k.append(el("p","small muted","Autres indices : " + a.propose.indices.map(p => p.libelle).join(", ")));
+    const row = el("div"); row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin:10px 0";
+    const mo = el("input"); mo.type = "text"; mo.placeholder = "Motif (facultatif)"; mo.style.cssText = "width:auto;min-width:200px";
+    const go = (statut) => async () => { try { await avValider([c.key], statut, mo.value.trim()); } catch (e) { alert(e.message); } renderAdmin(); };
+    if (!a.valide && ["eligible","non_eligible"].includes(a.propose?.statut)) { const b = el("button","btn sm","Confirmer : " + AV_FR[a.propose.statut]); b.id = "av-card-confirmer"; b.onclick = go(null); row.append(b); }
+    const be = el("button","btn ghost sm","Éligible"); be.id = "av-card-eligible"; be.onclick = go("eligible");
+    const bn = el("button","btn ghost sm","Non éligible"); bn.id = "av-card-non"; bn.onclick = go("non_eligible");
+    const br = el("button","link","Recalculer"); br.title = "Proposer de nouveau à partir du texte actuel du CV"; br.onclick = async () => { await adminApi("/api/admin/avis/recalculer", "POST", { key:c.key }).catch(e => alert(e.message)); renderAdmin(); };
+    row.append(be, bn, mo, br); k.append(row);
+    if (a.historique?.length) { const dt = el("details"); dt.append(el("summary",null,"Historique de l’avis")); const ul = el("ul","list"); a.historique.forEach(h => ul.append(el("li","small",`${new Date(h.at).toLocaleString("fr-FR")} · ${h.de ? AV_FR[h.de] + " → " : ""}${AV_FR[h.vers]} (proposé : ${AV_FR[h.propose] || "—"}) · ${h.par}${h.motif ? " · " + h.motif : ""}`))); dt.append(ul); k.append(dt); }
+  }).catch(() => { k.innerHTML = ""; k.append(el("h3",null,"Avis sur le CV"), el("p","muted","Avis indisponible pour le moment.")); });
+  return k;
+}
 /* =================== part 2, lot 2.1: applications collected from Odoo =================== */
 const ODOO_EV = { importe:"reçue", attente_poste:"en attente : poste à relier", erreur:"erreur", ok:"ok", partiel:"partielle", retire_odoo:"retirée dans Odoo", supprime_odoo:"supprimée dans Odoo" };
 async function renderOdoo(){

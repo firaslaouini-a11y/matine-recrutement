@@ -27,7 +27,7 @@ const odooMinus = (s, ms) => { const t = Date.parse(String(s).replace(" ", "T") 
 const transient = (e) => !e?.auth && (["TimeoutError", "AbortError"].includes(e?.name) || /^HTTP 5\d\d|fetch failed|ECONN|ETIMEDOUT|EAI_AGAIN|socket|network|terminated/i.test(String(e?.message || "") + " " + String(e?.cause?.code || "")));
 
 export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = () => {}, opaque = (k) => k, uploadsDir, cfg, maxCvBytes = 5 << 20, now = () => Date.now(),
-  makeClient = xmlrpcClient, log = () => {}, extractText = pdfText, retryDelays = [1000, 4000], sleep = (ms) => new Promise(r => setTimeout(r, ms)) }) {
+  makeClient = xmlrpcClient, log = () => {}, onDossier = () => {}, extractText = pdfText, retryDelays = [1000, 4000], sleep = (ms) => new Promise(r => setTimeout(r, ms)) }) {
   const S = {
     get: (k) => db.prepare("SELECT v FROM settings WHERE k = ?").get("odoo:" + k)?.v ?? null,
     set: (k, v) => db.prepare("INSERT INTO settings(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").run("odoo:" + k, String(v)),
@@ -122,7 +122,7 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
     const keep = usableText(d.cvTexte);
     putDoc(p, JSON.stringify({ ...d, cvAsset: cv.asset, cvFichier: cv.nom, cvTexte: keep ? d.cvTexte : cv.texte, cvSource: "odoo", ...(!keep && cv.texteSource ? { cvTexteSource: cv.texteSource } : {}) })); bump();
     putLink({ ...l, statut: "importe", cv_att: att.id, updated_at: now() });
-    event("cv", l.odoo_id, "ok", "CV ajouté au dossier");
+    event("cv", l.odoo_id, "ok", "CV ajouté au dossier"); onDossier(l.key, { force: true });
     return "ok";
   }
   async function handle(rec, stats) {
@@ -163,6 +163,7 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
     const sansTexte = r.cv?.asset && !usableText(r.cv.texte);
     event("candidature", rec.id, "importe", r.cv?.asset ? (sansTexte ? "dossier créé avec le CV, texte illisible" : "dossier créé avec le CV et son texte") : r.cv?.erreur ? "dossier créé, CV : " + r.cv.erreur : "dossier créé, CV pas encore déposé");
     journal("Odoo (recueil)", "odoo_candidature", opaque(r.key), `candidature Odoo n° ${rec.id} reçue (campagne ${campId})`);
+    onDossier(r.key, { force: true }); // the opinion on the CV is proposed at once
     stats.importes++; stats.recues?.push({ odooId: rec.id, key: r.key });
   }
   const cursorKey = (w, id) => `${w}|${String(id).padStart(12, "0")}`;

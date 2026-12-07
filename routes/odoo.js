@@ -33,6 +33,7 @@ export async function routeOdoo(ctx, req, res, url, p, who) {
         if (!d || d.source !== "odoo" || !d.cvAsset) return fail(res, 404, "not_found");
         if (usableText(d.cvTexte)) return json(res, 200, { ok: true, deja: true });
         q.put.run(dp, dp.split("/").slice(0, -1).join("/"), JSON.stringify({ ...d, cvTexte: String(b.texte || "").slice(0, 60000), cvTexteSource: "navigateur" }), Date.now()); bump();
+        try { ctx.AVIS.proposer(m[1] + "__" + m[2], { force: true }); } catch {}
         return json(res, 200, { ok: true });
       }
       if (p === "/api/admin/odoo/etapes" && req.method === "GET") {

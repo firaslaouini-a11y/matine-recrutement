@@ -1,5 +1,25 @@
 # Journal des modifications
 
+## 4.3.0 (7 décembre 2026) : avis sur le CV et archivage des entretiens humains
+
+- **Avis sur le CV, proposé par la plateforme et validé par le recruteur.** Il est calculé sans IA, à partir du texte du CV, et suit la règle décidée le 7 décembre (`avis-cv.js`) :
+  1. école d'ingénieurs publique tunisienne, IHEC Carthage (dite IHEC Tunis), TBS ou ENIT ;
+  2. sinon, expérience en conseil ou en fonds d'investissement (liste de cabinets et de fonds, expressions, champ Odoo « expérience en consulting ») ;
+  3. sinon, école étrangère.
+  Le candidat est **non éligible** si aucune condition n'est remplie, **à vérifier** en cas d'ambiguïté (CV illisible, IHEC sans ville, simple mention « consultant »).
+  - L'avis est proposé **dès la réception** d'une candidature Odoo. Il est recalculé quand le texte du CV change.
+  - Chaque avis indique sa raison et l'extrait du CV qui la justifie.
+  - Onglet **Avis CV** :
+    - filtres (à valider, proposés éligibles, à vérifier, non éligibles, validés) ;
+    - **validation par lot** des dossiers cochés : « Confirmer l'avis proposé », « Valider : éligible », « Valider : non éligible », avec un motif facultatif.
+  - Carte « Avis sur le CV » sur la fiche, avec son historique.
+  - Un avis « à vérifier » ne peut pas être confirmé à l'aveugle : il faut choisir.
+  - Chaque validation est historisée (qui, quand, ancien et nouveau avis, motif) et inscrite au journal, sans nom.
+- **Confidentialité :** l'avis est rangé **hors du dossier** (migration 010, tables `avis_cv` et `avis_historique`). Le candidat ne peut jamais le lire. Il est effacé avec le dossier, et réduit au seul statut lors de l'anonymisation.
+- **Référentiels versionnés :** `referentiels/ecoles.json` (écoles reconnues, autres écoles tunisiennes, écoles étrangères, villes et pays étrangers) et `referentiels/structures.json` (cabinets, fonds, expressions). Ils peuvent être remplacés par une version personnalisée dans `data/referentiels/`.
+- **Archivage :** `INTERVIEWERS_ENABLED=false` masque et ferme les comptes intervieweur, l'assignation et la saisie des feedbacks RH, manager et partner. Les données sont gardées ; la valeur `true` les rétablit.
+- Tests : `lot-u` (38 vérifications).
+
 ## 4.2.0 (7 décembre 2026, branche feature/odoo) : synchronisation Odoo → plateforme prête pour la production
 
 Le flux va dans un seul sens, d'Odoo vers la plateforme. Rien n'est écrit dans Odoo, et aucun module Odoo n'est nécessaire.

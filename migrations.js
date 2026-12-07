@@ -180,6 +180,20 @@ export const MIGRATIONS = [
       `);
     },
   },
+  {
+    id: "010-avis-cv",
+    // lot 2: the opinion on the CV (eligibility), PROPOSED by the platform and VALIDATED by the recruiter. Kept apart from
+    // the dossier (which the candidate can read): the candidate never sees the internal reasons. avis_historique: every
+    // validation or correction (who, when, former and new value, reason). New tables only.
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS avis_cv (key TEXT PRIMARY KEY, propose TEXT, propose_at INTEGER, valide TEXT, valide_par TEXT, valide_at INTEGER, motif TEXT);
+        CREATE INDEX IF NOT EXISTS avis_cv_valide ON avis_cv(valide);
+        CREATE TABLE IF NOT EXISTS avis_historique (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, de TEXT, vers TEXT NOT NULL, propose TEXT, par TEXT NOT NULL, at INTEGER NOT NULL, motif TEXT);
+        CREATE INDEX IF NOT EXISTS avis_historique_key ON avis_historique(key);
+      `);
+    },
+  },
 ];
 
 export function migrate(db, { log = () => {}, list = MIGRATIONS } = {}) {
