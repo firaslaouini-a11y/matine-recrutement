@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 4.5.1 (7 décembre 2026) : stages PFE sur mymatine.com, plus de choix de sujet
+
+- « Stages PFE » dans le menu, « Postuler à un stage PFE » sur l'accueil et le lien de la page des offres mènent **directement à l'offre de stage sur mymatine.com** (`STAGE_URL`, par défaut https://mymatine.com/jobs/detail/intern-41). Le candidat ne choisit plus de sujet.
+- Le catalogue des sujets (PFE Book) n'est plus affiché sur le site. Les anciennes adresses `#postuler` et `#stages-pfe` redirigent vers l'offre. Les données des cartes PFE restent dans le code, sans être affichées.
+- `/candidat` mène à l'accueil.
+
 ## 4.5.0 (7 décembre 2026) : site public et parcours candidat repris de l'application proposée, espace recruteur séparé
 
 - **Site public refait à l'identique de l'application proposée** (matine-recrutement.pages.dev) :

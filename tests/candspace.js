@@ -27,7 +27,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     // candidate tab in the same browser, while the recruiter tab stays open
     const C = await ctx.newPage(); C.on("pageerror", e => errors.push(e.message)); C.on("dialog", d => d.accept());
     await C.goto(BASE + "/candidat");
-    ok("/candidat lands on the offers page", await waitFor(C, () => location.hash === "#postuler"), C.url());
+    ok("/candidat lands on the home page", await waitFor(C, () => location.hash === "#accueil"), C.url());
     const id1 = await C.evaluate(() => fetch("/api/me").then(r => r.json()));
     await C.goto(BASE + "/candidat?c=" + campId);
     await waitFor(C, () => !document.getElementById("s-welcome").classList.contains("hidden"));

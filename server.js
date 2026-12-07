@@ -789,7 +789,8 @@ const server = http.createServer(async (req, res) => {
       let dbOk = false; try { dbOk = db.prepare("SELECT 1 AS x").get().x === 1; } catch {}
       return json(res, dbOk ? 200 : 503, { ok: dbOk, version: VERSION, uptimeSec: Math.round((Date.now() - STARTED) / 1000), db: dbOk ? "ok" : "erreur" });
     }
-    if (req.method === "GET" && p === "/api/config/public") return json(res, 200, { cv_max_mb: setting("cv_max_mb"), retention_months: setting("retention_months"), retention_months_vivier: setting("retention_months_vivier"), avatar: avatarFile()?.v || null, pipelineV2: PIPELINE_V2, odoo: ODOO, intervieweurs: PIPELINE_V2 && INTERVIEWERS_ON, postulerUrl: /^https:\/\/[^\s"<>]+$/.test(process.env.POSTULER_URL || "") ? process.env.POSTULER_URL : "" });
+    if (req.method === "GET" && p === "/api/config/public") return json(res, 200, { cv_max_mb: setting("cv_max_mb"), retention_months: setting("retention_months"), retention_months_vivier: setting("retention_months_vivier"), avatar: avatarFile()?.v || null, pipelineV2: PIPELINE_V2, odoo: ODOO, intervieweurs: PIPELINE_V2 && INTERVIEWERS_ON, postulerUrl: /^https:\/\/[^\s"<>]+$/.test(process.env.POSTULER_URL || "") ? process.env.POSTULER_URL : "",
+      stageUrl: /^https:\/\/[^\s"<>]+$/.test(process.env.STAGE_URL || "") ? process.env.STAGE_URL : "https://mymatine.com/jobs/detail/intern-41" });
     /* portrait of Lina (a real, consenting person) shown instead of the drawn avatar until the videos are filmed */
     if (req.method === "GET" && p === "/avatar") {
       const a = avatarFile(); if (!a) { res.writeHead(404, SEC_HEADERS); return res.end("Not found"); }
@@ -819,7 +820,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && p === "/candidat") {
       const camp = /^[A-Za-z0-9_-]{1,64}$/.test(url.searchParams.get("c") || "") ? url.searchParams.get("c") : "";
       // "/?candidat": an address no browser has cached (some kept the host's placeholder page cached for "/")
-      res.writeHead(302, { location: "/?candidat" + (camp ? "#c-" + camp : "#postuler"), "cache-control": "no-store", ...SEC_HEADERS,
+      res.writeHead(302, { location: "/?candidat" + (camp ? "#c-" + camp : "#accueil"), "cache-control": "no-store", ...SEC_HEADERS,
         "set-cookie": setCookie("mc_id", "", 0) });
       return res.end();
     }

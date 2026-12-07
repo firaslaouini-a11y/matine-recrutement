@@ -641,7 +641,7 @@ table.t.compact{min-width:0}
     <a class="logo-chip" href="#accueil"><img id="logo" alt="Matine Consulting"><span>Recrutement IA</span></a>
     <nav aria-label="Navigation">
       <a class="opt" href="#accueil" data-nav="accueil">Accueil</a>
-      <a href="#stages-pfe" data-nav="postuler">Stages PFE</a>
+      <a href="https://mymatine.com/jobs/detail/intern-41" data-stage>Stages PFE</a>
       <a href="#offres" data-nav="offres">Toutes les offres</a>
     </nav>
   </div>
@@ -655,7 +655,7 @@ table.t.compact{min-width:0}
         <h1>Une seule plateforme pour recruter <em>tous vos talents</em>.</h1>
         <p class="lede">Stages, Junior Analysts, Analysts, consultants expérimentés. Choisissez votre offre, envoyez votre CV sur le site de Matine Consulting, puis passez votre entretien virtuel avec Lina et un test de raisonnement adapté au poste.</p>
         <div class="cta">
-          <a class="btn yellow lg" href="#stages-pfe">Postuler à un stage PFE</a>
+          <a class="btn yellow lg" href="https://mymatine.com/jobs/detail/intern-41" data-stage>Postuler à un stage PFE</a>
           <a class="btn light lg" href="#offres">Découvrir toutes les offres</a>
         </div>
       </div>
@@ -679,7 +679,7 @@ table.t.compact{min-width:0}
           <div class="prog" aria-hidden="true"><i id="p-prog"></i></div>
         </div>
         <div class="subs" id="p-subs-box" aria-live="polite"></div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><a class="btn yellow" href="#stages-pfe">Postuler à un stage PFE</a><a class="btn ghost" href="#offres">Découvrir toutes les offres</a></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><a class="btn yellow" href="https://mymatine.com/jobs/detail/intern-41" data-stage>Postuler à un stage PFE</a><a class="btn ghost" href="#offres">Découvrir toutes les offres</a></div>
       </div>
     </div>
   </section>
@@ -771,7 +771,7 @@ table.t.compact{min-width:0}
   </div></div>
   <div class="wrap cj-body">
     <div id="jobs"></div>
-    <p class="small muted" style="margin:18px 0 0">Vous êtes étudiant en dernière année ? Consultez plutôt le <a href="#postuler">PFE Book</a>.</p>
+    <p class="small muted" style="margin:18px 0 0">Vous êtes étudiant en dernière année ? Postulez plutôt à un <a href="https://mymatine.com/jobs/detail/intern-41" data-stage>stage PFE sur mymatine.com</a>.</p>
   </div>
 </main>
 
@@ -914,7 +914,7 @@ table.t.compact{min-width:0}
         </div>
         <div class="field" data-champ="sujets"><span class="lbl">Sujets de PFE souhaités, par ordre de priorité</span>
           <div class="grid3" id="a-sujets"></div>
-          <p class="small muted" style="margin:6px 0 0">Le 1er choix est obligatoire, les 2e et 3e sont facultatifs. <a href="#postuler" target="_blank" rel="noopener">Consulter le PFE Book</a></p></div>
+          <p class="small muted" style="margin:6px 0 0">Le 1er choix est obligatoire, les 2e et 3e sont facultatifs.</p></div>
         <div class="field" data-champ="specialite"><label class="lbl" for="a-spec" id="a-spec-lbl">Spécialité</label><select id="a-spec"></select></div>
         <div class="field">
           <label class="lbl">CV en PDF</label>
@@ -1605,7 +1605,7 @@ function route(){
   document.body.classList.toggle("rec-page", REC_PAGE);
   let v = "accueil";
   if (h === "admin") v = "admin";
-  else if (h === "postuler" || h === "stages-pfe") v = "postuler";
+  else if (h === "postuler" || h === "stages-pfe") { location.replace(STAGE.url); return; } // PFE internships: apply on mymatine.com (no subject to choose here)
   else if (h === "espace") v = "espace";
   else if (h === "offres") v = "offres";
   else if (h === "intervieweur") v = "intervieweur";
@@ -1727,7 +1727,7 @@ async function renderEspace(){
     $("esp-login").classList.remove("hidden");
     $("esp-login").querySelector("h3").textContent = "Se connecter";
     empty.textContent = "";
-    const a = el("a",null,"Voir les sujets de PFE et postuler"); a.href = "#postuler";
+    const a = el("a",null,"Postuler à un stage PFE sur mymatine.com"); a.href = STAGE.url;
     empty.append("Pas encore candidat ? ", a, ". Vous pourrez créer votre compte après l’envoi de votre candidature.");
   }
 }
@@ -2291,6 +2291,9 @@ const PUBLIC_CFG = window.__SELF_HOSTED ? fetch("/api/config/public").then(r => 
 // recruitment pipeline v2 and Odoo (switches of the server, off by default)
 const PIPE = { on:false, odoo:false, iv:false, data:null, ivs:[] };
 const APPLY = { url:"" }; // lot 4: apply on mymatine.com (server setting POSTULER_URL)
+// PFE internships: one offer on mymatine.com (server setting STAGE_URL); the PFE Book subjects are no longer shown
+const STAGE = { url:"https://mymatine.com/jobs/detail/intern-41" };
+PUBLIC_CFG.then(c => { if (/^https:\/\//.test(c.stageUrl || "")) { STAGE.url = c.stageUrl; document.querySelectorAll("a[data-stage]").forEach(a => a.href = STAGE.url); } });
 PUBLIC_CFG.then(() => renderHomeOffers()).catch(() => {});
 PUBLIC_CFG.then(c => { APPLY.url = c.postulerUrl || ""; if (APPLY.url && typeof curView !== "undefined" && ["postuler","offres"].includes(curView)) route(); });
 PUBLIC_CFG.then(c => { PIPE.on = !!c.pipelineV2; PIPE.odoo = !!c.odoo; PIPE.iv = !!c.intervieweurs; document.body.classList.toggle("pipe-v2", PIPE.on); document.body.classList.toggle("odoo-on", PIPE.odoo); document.body.classList.toggle("int-on", PIPE.iv); if (PIPE.on && typeof curView !== "undefined" && curView === "espace") renderEspace(); });

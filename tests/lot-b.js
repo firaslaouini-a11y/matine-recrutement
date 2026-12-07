@@ -71,13 +71,11 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     /* ---------- candidate side: two entries, job page */
     const C = await newPage(await browser.createBrowserContext());
     await C.goto(BASE + "?candidat#accueil"); await sleep(400);
-    ok("home: PFE internships and job offers entries", await C.evaluate(() => !!document.querySelector('.cta a[href="#stages-pfe"]') && !!document.querySelector('.cta a[href="#offres"]')));
+    ok("home: PFE internship (offer on mymatine.com) and job offers entries", await C.evaluate(() => !!document.querySelector('.cta a[href="https://mymatine.com/jobs/detail/intern-41"]') && !!document.querySelector('.cta a[href="#offres"]')));
     await C.goto(BASE + "#offres");
     ok("job offers list the CDI with its sheet", await waitFor(C, () => /Consultant\(e\) senior stratégie/.test(document.getElementById("jobs").textContent) && /Tunis \(hybride\)/.test(document.getElementById("jobs").textContent) && /Animer des ateliers clients/.test(document.getElementById("jobs").textContent), 6000));
     ok("the internship is not listed among jobs", !(await C.$eval("#jobs", e => /Stage PFE 2027/.test(e.textContent))));
-    await C.goto(BASE + "#postuler");
-    await waitFor(C, () => document.getElementById("pfe-apply").textContent.length > 10, 6000);
-    ok("the CDI is not listed in the PFE Book", !(await C.evaluate(() => /Consultant\(e\) senior/.test(document.getElementById("offers").textContent + document.getElementById("pfe-apply").textContent))));
+    ok("the PFE subjects are no longer shown anywhere on the site", await C.evaluate(() => !document.querySelector('a[href="#postuler"],a[href="#stages-pfe"]') && getComputedStyle(document.getElementById("v-postuler")).display === "none"));
 
     /* apply to the CDI */
     await C.goto(BASE + "#c-" + cdi.id); await waitFor(C, () => !document.getElementById("s-welcome").classList.contains("hidden"));

@@ -1,6 +1,6 @@
 {
   "name": "matine-recrutement-ia",
-  "version": "4.5.0",
+  "version": "4.5.1",
   "private": true,
   "description": "Plateforme de recrutement IA de Matine Consulting, hébergée hors de claude.ai",
   "type": "module",

@@ -38,17 +38,13 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
     /* ---------------- candidate: full journey in a separate browser profile */
     const candCtx = await browser.createBrowserContext(); const C = await newPage(candCtx);
-    await C.goto(BASE + "#postuler");
-    ok("pfe: 8 subject cards", await waitFor(C, () => document.querySelectorAll("#pfe-grid .pfe-card").length === 8));
-    ok("pfe: open campaign proposed", await waitFor(C, () => document.getElementById("pfe-apply").textContent.includes("Stage Conseil 2027")));
-    await C.setViewport({ width: 1280, height: 900 }); await sleep(500);
-    await C.screenshot({ path: path.join(HERE, "pfe-page.png"), fullPage: true });
-    await C.$$eval("#pfe-filters button", bs => bs.find(b => b.textContent.startsWith("Finance & impact")).click());
-    ok("pfe: domain filter (2 finance subjects)", await waitFor(C, () => document.querySelectorAll("#pfe-grid .pfe-card").length === 2));
-    await C.$$eval("#pfe-grid .pfe-card", cs => cs.find(c => c.textContent.includes("#FIN 02")).querySelector("button").click());
-    ok("pfe: detail window with the full description", await waitFor(C, () => { const d = document.getElementById("pfe-dlg"); return d.open && /Les défis que vous apprendrez à relever/.test(d.textContent) && /Revue documentaire et diagnostic/.test(d.textContent) && /GRI/.test(d.textContent); }));
-    await sleep(300); await C.screenshot({ path: path.join(HERE, "pfe-dialog.png") });
-    await C.$$eval("#pfe-dlg .dlg-foot button", bs => bs[0].click());
+    await C.goto(BASE + "#accueil");
+    // PFE internships: no subject catalogue any more, « Stages PFE » and « Postuler à un stage PFE » go to the offer on mymatine.com
+    ok("pfe: menu and home buttons go straight to the internship offer on mymatine.com", await waitFor(C, () => { const a = [...document.querySelectorAll("a[data-stage]")]; return a.length >= 3 && a.every(x => x.href === "https://mymatine.com/jobs/detail/intern-41") && !document.querySelector('a[href="#postuler"],a[href="#stages-pfe"]'); }));
+    await C.setViewport({ width: 1280, height: 900 });
+    // the platform form is still reachable by a campaign's direct link (legacy); a subject pre-chosen earlier is kept
+    await C.evaluate(() => sessionStorage.setItem("mc_sujet", "FIN02"));
+    await C.goto(BASE + "#c-" + campId);
     ok("cand: welcome screen", await waitFor(C, () => !document.getElementById("s-welcome").classList.contains("hidden")));
     ok("cand: greeted by Lina with the new avatar", await C.evaluate(() => document.getElementById("s-welcome").textContent.includes("Bonjour, je suis Lina") && document.querySelector("#av-w img").src.startsWith("data:image/svg+xml") && document.querySelector("#av-w img").naturalWidth > 0));
     await C.screenshot({ path: require("path").join(__dirname, "welcome.png") });
