@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 4.5.2 (7 décembre 2026) : entretien sur le champ ou sur rendez-vous, signature, synchronisation activée
+
+- **Réservation, Option 1 · Sur le champ** : « Passer mon entretien maintenant », sans jour à choisir, avec Lina tout de suite (dans la limite des 20 entretiens par jour). Option 2 · Sur rendez-vous : inchangée (créneau). La transcription est ensuite sur la fiche du recruteur, comme avant.
+- **E-mails préparés** : signature « L'équipe recrutement de Matine ». L'invitation propose de « passer ton entretien tout de suite avec Lina, ou choisir un créneau ».
+- Textes de l'accueil, de la présentation de Lina et de l'accueil du parcours alignés sur ce fonctionnement.
+- **Production** : `ODOO_SYNC_ENABLED=true`. Les nouvelles candidatures d'Odoo arrivent toutes les 5 minutes, avec l'avis proposé. Aucun e-mail n'est envoyé.
+
 ## 4.5.1 (7 décembre 2026) : stages PFE sur mymatine.com, plus de choix de sujet
 
 - « Stages PFE » dans le menu, « Postuler à un stage PFE » sur l'accueil et le lien de la page des offres mènent **directement à l'offre de stage sur mymatine.com** (`STAGE_URL`, par défaut https://mymatine.com/jobs/detail/intern-41). Le candidat ne choisit plus de sujet.

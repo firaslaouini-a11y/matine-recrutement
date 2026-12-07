@@ -690,7 +690,7 @@ table.t.compact{min-width:0}
       <p class="muted" style="max-width:44em;margin:10px 0 0">Vous avancez depuis votre lien personnel, reçu par e-mail, sans créer de compte. L’entretien et le test de raisonnement s’adaptent au poste choisi.</p>
       <div class="journey j3">
         <div class="card"><span class="n">1</span><span class="dur">5 min</span><h3>Candidature</h3><p>Sur le site de Matine Consulting : vos coordonnées et votre CV en PDF. Si votre profil correspond, vous recevez votre lien personnel.</p></div>
-        <div class="card"><span class="n">2</span><span class="dur">20 min</span><h3>Entretien virtuel</h3><p>Le jour de votre choix, à l’heure qui vous convient, ou sur rendez-vous. Avec Lina, en français puis en anglais.</p></div>
+        <div class="card"><span class="n">2</span><span class="dur">20 min</span><h3>Entretien virtuel</h3><p>Tout de suite avec Lina, ou sur rendez-vous au créneau de votre choix. En français puis en anglais.</p></div>
         <div class="card"><span class="n">3</span><span class="dur">8 min</span><h3>Test de raisonnement</h3><p>Logique, calcul, analyse, résolution de problèmes : six questions, niveau adapté au poste.</p></div>
       </div>
     </div>
@@ -870,13 +870,12 @@ table.t.compact{min-width:0}
         <div id="bk-msg" class="alert warn hidden" style="margin-top:14px"></div>
         <div id="book-mine"></div>
         <div class="formules">
-          <button type="button" class="formule" id="f-libre" aria-pressed="false"><span class="tg">Option 1 · Entretien libre</span><b>Passer mon entretien aujourd’hui</b><p>Sans rendez-vous : vous commencez quand vous êtes prêt(e), à n’importe quelle heure du jour choisi.</p></button>
+          <button type="button" class="formule" id="f-libre" aria-pressed="false"><span class="tg">Option 1 · Sur le champ</span><b>Passer mon entretien maintenant</b><p>Sans rendez-vous : vous commencez tout de suite avec Lina, si vous êtes prêt(e) (environ 20 minutes).</p></button>
           <button type="button" class="formule" id="f-creneau" aria-pressed="false"><span class="tg">Option 2 · Sur rendez-vous</span><b>Choisir une date et une heure</b><p>Vous réservez un créneau ; il reste affiché sur votre lien personnel et vous pouvez l’ajouter à votre agenda.</p></button>
         </div>
         <div class="fpanel hidden" id="p-libre">
-          <b>Quel jour souhaitez-vous passer votre entretien ?</b>
-          <div class="cal-slots" id="libre-days" style="margin-top:10px"></div>
-          <p class="small muted" id="libre-note" style="margin:6px 0 12px"></p>
+          <b>Prêt(e) à commencer ?</b>
+          <p class="small muted" id="libre-note" style="margin:6px 0 12px">Installez-vous au calme, avec un micro, sur ordinateur (Chrome ou Edge). L’entretien dure environ 20 minutes ; Lina pose ses questions en français puis en anglais.</p>
           <div id="libre-err" class="alert warn hidden"></div>
           <button class="btn lg" id="b-libre">Commencer mon entretien</button>
         </div>
@@ -1801,7 +1800,7 @@ async function renderHomeOffers(){
    and subtitles, as in the proposed application */
 const LINA_PRES = [
   { lang:"fr", t:"Bonjour, je suis Lina, l’intervieweuse virtuelle de Matine Consulting. Je vous accompagne pendant votre candidature, en français et en anglais." },
-  { lang:"fr", t:"Après votre candidature sur le site de Matine Consulting, vous recevez un lien personnel. Vous choisissez alors de passer votre entretien le jour qui vous convient, ou sur rendez-vous." },
+  { lang:"fr", t:"Après votre candidature sur le site de Matine Consulting, vous recevez un lien personnel. Vous pouvez alors passer votre entretien tout de suite, ou choisir un créneau sur rendez-vous." },
   { lang:"fr", t:"L’entretien dure environ vingt minutes : votre parcours, votre motivation, puis une question liée au poste. Il est suivi d’un court test de raisonnement." },
   { lang:"en", t:"Part of the interview takes place in English. Take your time: there are no trick questions." },
   { lang:"fr", t:"Vos réponses sont transcrites sur votre ordinateur ; aucune image ni aucun son n’est enregistré. Un recruteur de Matine Consulting étudie ensuite votre dossier et prend seul la décision." },
@@ -2107,7 +2106,7 @@ async function openJourney(h){
   if (J.odoo) {
     $("cj-title").textContent = "Bienvenue " + (J.C.prenom || "");
     $("offer-desc").textContent = (J.C.odooPoste ? "Poste : " + J.C.odooPoste + ". " : "") + "Votre CV a bien été reçu. Il vous reste trois étapes : réserver votre entretien, passer l’entretien virtuel avec Lina (environ 20 minutes), puis un court test de raisonnement.";
-    $("w-intro").textContent = "L’intervieweuse virtuelle de Matine Consulting. Votre candidature est reçue : il vous reste l’entretien virtuel d’environ 20 minutes, le jour de votre choix ou sur rendez-vous, puis le test de raisonnement. Vous pouvez reprendre à tout moment avec votre lien personnel.";
+    $("w-intro").textContent = "L’intervieweuse virtuelle de Matine Consulting. Votre candidature est reçue : entretien’entretien virtuel d’environ 20 minutes, le jour de votre choix ou sur rendez-vous, puis le test de raisonnement. Vous pouvez reprendre à tout moment avec votre lien personnel.";
     if (["invite","ouvert","candidature"].includes(st || "invite")) {
       if (!J.C.consentement) { stepper("book"); show("s-welcome"); return; }
       linaBook(); return;
@@ -2148,23 +2147,15 @@ function bookScreen(msg){
   ["p-libre","p-creneau"].forEach(id => $(id).classList.add("hidden"));
   ["libre-err","book-err"].forEach(id => flash(id, ""));
 }
-// Option 1: the day
+// Option 1: on the spot, now, with Lina (within the daily cap)
 $("f-libre").addEventListener("click", () => {
   const L = LB.L; if (!L) return;
   $("f-libre").setAttribute("aria-pressed","true"); $("f-creneau").setAttribute("aria-pressed","false"); $("p-creneau").classList.add("hidden"); $("p-libre").classList.remove("hidden");
-  const box = $("libre-days"); box.innerHTML = ""; LB.libreJour = null;
-  L.joursLibres.slice(0, 8).forEach((j, i) => {
-    const b = el("button", null, (i === 0 ? "Aujourd’hui" : i === 1 ? "Demain" : fmtJour(j.jour)) + (j.complet ? " · complet" : "")); b.type = "button"; b.disabled = j.complet; b.dataset.jour = j.jour; b.setAttribute("aria-pressed","false");
-    b.onclick = () => { box.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed","false")); b.setAttribute("aria-pressed","true"); LB.libreJour = j.jour; libreNote(i === 0); };
-    box.append(b);
-  });
-  const first = box.querySelector("button:not(:disabled)"); if (first) first.click(); else libreNote(true);
+  const today = L.joursLibres?.[0];
+  LB.libreJour = today && !today.complet ? today.jour : null;
+  $("b-libre").textContent = "Commencer mon entretien maintenant"; $("b-libre").disabled = !LB.libreJour;
+  flash("libre-err", LB.libreJour ? "" : "Les entretiens du jour sont complets : choisissez un créneau (option 2).");
 });
-function libreNote(today){
-  $("libre-note").textContent = today ? "Vous pouvez commencer tout de suite, au calme, avec un micro." : "Ce jour-là, revenez sur votre lien personnel quand vous voulez, à n’importe quelle heure.";
-  $("b-libre").textContent = today ? "Commencer mon entretien" : "Réserver ce jour";
-  $("b-libre").disabled = !LB.libreJour;
-}
 $("b-libre").addEventListener("click", async () => {
   if (!LB.libreJour) return; const b = $("b-libre"); b.disabled = true; flash("libre-err", "");
   try { await candApi("/api/lina/reserver", { camp:J.campId, mode:"libre", jour:LB.libreJour }); await linaLoad();
@@ -5026,9 +5017,9 @@ function pourquoiEligible(av){
 }
 function mailFor(c, av){
   const st = av?.valide || av?.propose?.statut || null, p = (c.prenom || "").trim(), poste = c.odooPoste || c.campagne || "";
-  const sign = "\n\nBien cordialement,\nL’équipe recrutement de Matine Consulting";
+  const sign = "\n\nBien cordialement,\nL’équipe recrutement de Matine";
   if (st === "eligible") { const why = pourquoiEligible(av);
-    return { objet:"Ta candidature chez Matine Consulting : la suite", corps:`Bonjour ${p},\n\nMerci pour ta candidature${poste ? " au poste « " + poste + " »" : ""}. Nous avons étudié ton dossier avec attention.\n\n${why ? "Ton profil répond à nos critères grâce à " + why + "." : "Ton profil répond à nos critères."} Nous souhaitons donc poursuivre le processus de recrutement avec toi.\n\n${av?.lien?.url ? "La prochaine étape est un entretien virtuel d’environ 20 minutes avec Lina, notre intervieweuse virtuelle. Avec ton lien personnel ci-dessous, tu peux le passer aujourd’hui ou réserver le jour et l’heure qui te conviennent :\n\n" + av.lien.url + "\n\nCe lien est personnel et valable jusqu’au " + new Date(av.lien.expiresAt).toLocaleDateString("fr-FR") + ". Prévois un ordinateur avec Chrome ou Edge, un micro et un endroit calme." : "La prochaine étape est un premier entretien. Nous t’enverrons très prochainement le lien pour réserver ton créneau ; merci de le faire dès réception."}\n\nN’hésite pas à répondre à ce message si tu as une question.` + sign }; }
+    return { objet:"Ta candidature chez Matine Consulting : la suite", corps:`Bonjour ${p},\n\nMerci pour ta candidature${poste ? " au poste « " + poste + " »" : ""}. Nous avons étudié ton dossier avec attention.\n\n${why ? "Ton profil répond à nos critères grâce à " + why + "." : "Ton profil répond à nos critères."} Nous souhaitons donc poursuivre le processus de recrutement avec toi.\n\n${av?.lien?.url ? "La prochaine étape est un entretien virtuel d’environ 20 minutes avec Lina, notre intervieweuse virtuelle. Avec ton lien personnel ci-dessous, tu peux soit passer ton entretien tout de suite avec Lina, soit choisir un créneau qui te convient :\n\n" + av.lien.url + "\n\nCe lien est personnel et valable jusqu’au " + new Date(av.lien.expiresAt).toLocaleDateString("fr-FR") + ". Prévois un ordinateur avec Chrome ou Edge, un micro et un endroit calme." : "La prochaine étape est un premier entretien. Nous t’enverrons très prochainement le lien pour réserver ton créneau ; merci de le faire dès réception."}\n\nN’hésite pas à répondre à ce message si tu as une question.` + sign }; }
   if (st === "non_eligible") return { objet:"Ta candidature chez Matine Consulting", corps:`Bonjour ${p},\n\nMerci pour l’intérêt que tu portes à Matine Consulting et pour ta candidature${poste ? " au poste « " + poste + " »" : ""}.\n\nAprès une étude attentive de ton dossier, nous ne sommes pas en mesure d’y donner une suite favorable pour le moment. Nous te souhaitons une belle réussite dans tes projets.` + sign };
   return { objet:"Ta candidature chez Matine Consulting", corps:`Bonjour ${p},\n\n` + sign };
 }
