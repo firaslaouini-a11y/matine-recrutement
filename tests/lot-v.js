@@ -79,7 +79,7 @@ function pdfWith(lines) {
     }).listen(0);
     fs.rmSync(DATA, { recursive: true, force: true }); fs.mkdirSync(DATA);
     const ENV = { ...process.env, DATA_DIR: DATA, ADMIN_PASSWORD: PW, ADMIN_USER: "recruteur", ANTHROPIC_API_KEY: "", COOKIE_SECURE: "false", PORT: String(PORT), PIPELINE_V2_ENABLED: "true", INTERVIEWERS_ENABLED: "false",
-      ODOO_ENABLED: "", ODOO_DEPUIS: "", ODOO_URL: `http://localhost:${srv.address().port}`, ODOO_DB: "matine", ODOO_USER: "tech", ODOO_PASSWORD: "x", ODOO_SYNC_SINCE: "2026-12-01", ODOO_SYNC_ENABLED: "false", POSTULER_URL: "https://mymatine.com/jobs" };
+      ODOO_ENABLED: "", ODOO_DEPUIS: "", ODOO_URL: `http://localhost:${srv.address().port}`, ODOO_DB: "matine", ODOO_USER: "tech", ODOO_PASSWORD: "x", ODOO_SYNC_SINCE: "2026-12-01", ODOO_SYNC_ENABLED: "false", POSTULER_URL: "https://mymatine.com/jobs", KANBAN_ENABLED: "false" };
     s = spawn(process.execPath, [path.join(APP, "server.js")], { cwd: APP, env: ENV }); for (let i = 0; i < 60; i++) { await sleep(250); if (await fetch(BASE + "/health").then(r => r.ok).catch(() => false)) break; } s.kill(); await sleep(500);
     { const w = new DatabaseSync(path.join(DATA, "recrutement.sqlite"));
       w.prepare("INSERT OR REPLACE INTO docs(path, parent, data, updated) VALUES(?, 'campagnes', ?, ?)").run("campagnes/campPub", JSON.stringify({ titre: "Analyste junior (publique)", typeContrat: "cdi", active: true, urlPostuler: "https://mymatine.com/jobs/detail/analyste-1-35" }), Date.now()); w.close(); }
@@ -117,6 +117,20 @@ function pdfWith(lines) {
     ok("avant l'heure du rendez-vous : l'entretien ne s'ouvre pas", early.status === 409 && early.j.error.code === "trop_tot", JSON.stringify(early.j));
     A = (await api("/api/admin/avis")).j.items.find(x => x.key === key);
     ok("recruteur : lien ouvert et entretien réservé visibles", !!A.lien.ouvertAt && A.rdv?.mode === "rdv" && A.rdv.debut === sl.debut, JSON.stringify({ l: A.lien, r: A.rdv }));
+    // the confirmation e-mail of the slot: opened by the recruiter (noted), forgotten when the candidate changes his slot
+    ok("confirmation du créneau : pas encore envoyée", A.rdv.confirmationAt === null);
+    ok("confirmation : notée quand le recruteur ouvre l'e-mail", (await api("/api/admin/avis/confirmation", "POST", { key })).status === 200 && !!(await api("/api/admin/avis")).j.items.find(x => x.key === key).rdv.confirmationAt);
+    const sl2 = (await api("/api/lina?camp=" + camp, "GET", null, HC)).j.jours.flatMap(j => j.creneaux).find(x => x.disponible && x.debut !== sl.debut);
+    await api("/api/lina/reserver", "POST", { camp, mode: "rdv", debut: sl2.debut }, HC);
+    ok("le candidat change de créneau : confirmation à renvoyer", (await api("/api/admin/avis")).j.items.find(x => x.key === key).rdv.confirmationAt === null);
+    // the e-mail templates the recruiter edits
+    let M = (await api("/api/admin/avis/modeles")).j;
+    ok("modèles d'e-mails : invitation, refus, confirmation, signature « L'équipe recrutement de Matine », variables", ["invitation", "refus", "confirmation"].every(t => M.modeles[t].objet && M.modeles[t].corps) && /équipe recrutement de Matine/.test(M.modeles.signature) && "date_entretien" in M.variables && /\{lien\}/.test(M.modeles.confirmation.corps));
+    ok("modèles : variable inconnue refusée", (await api("/api/admin/avis/modeles", "PUT", { modeles: { refus: { objet: "x", corps: "Bonjour {prenon}" } } })).status === 400);
+    M = (await api("/api/admin/avis/modeles", "PUT", { modeles: { signature: "Recrutement Matine (test)", refus: { objet: "Réponse à ta candidature", corps: "Bonjour {prenom},\n\nMerci.\n\n{signature}" } } })).j;
+    ok("modèles : enregistrés, les autres gardent le modèle par défaut", M.modeles.refus.objet === "Réponse à ta candidature" && M.modeles.refus.modifie && !M.modeles.invitation.modifie && M.modeles.signature === "Recrutement Matine (test)");
+    await api("/api/admin/avis/modeles", "PUT", { modeles: {} });
+    ok("modèles : retour aux modèles par défaut", !(await api("/api/admin/avis/modeles")).j.modeles.refus.modifie);
 
     // the pages
     browser = await puppeteer.launch({ executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", headless: "new", args: ["--no-sandbox"] });
@@ -169,6 +183,10 @@ function pdfWith(lines) {
     ok("e-mail d'invitation : le lien personnel et sa date de fin", await waitFor(pg, () => { const b = document.querySelector("#tbody button[data-mail='eligible']"); return b && decodeURIComponent(b.dataset.href).includes("/l/") && /valable jusqu’au/.test(decodeURIComponent(b.dataset.href)); }), await pg.evaluate(() => decodeURIComponent(document.querySelector("#tbody button[data-mail]")?.dataset.href || "").slice(0, 500)));
     await pg.evaluate((k) => { const c = __mc.ADM.cands.find(x => x.key === k); __mc.openSheet(c.id); }, key);
     ok("fiche : lien personnel (ouvert, entretien réservé) avec « Copier le lien »", await waitFor(pg, () => { const x = document.getElementById("av-lien"); return x && /Lien ouvert le/.test(x.textContent) && /Entretien réservé/.test(x.textContent) && /Copier le lien/.test(x.textContent); }), await pg.evaluate(() => document.getElementById("av-lien")?.textContent || "absent"));
+    ok("liste des candidats : bouton « ✉ Confirmer le créneau » (e-mail avec la date et le lien personnel)", await waitFor(pg, () => { const b = document.querySelector("#tbody button[data-mail='confirmation']"); return b && /Ton entretien avec Lina/.test(decodeURIComponent(b.dataset.href)) && decodeURIComponent(b.dataset.href).includes("/l/"); }), await pg.evaluate(() => decodeURIComponent(document.querySelector("#tbody button[data-mail='confirmation']")?.dataset.href || "absent").slice(0, 300)));
+    ok("tableau Pipeline (kanban) désactivé : onglet masqué", await pg.evaluate(() => document.body.classList.contains("kanban-off") && getComputedStyle(document.querySelector('.side a[data-tab="pipeline"]')).display === "none"));
+    await pg.click('.side a[data-tab="avis"]');
+    ok("onglet Avis CV : éditeur des modèles d'e-mails (3 modèles, signature)", await waitFor(pg, () => document.getElementById("av-modeles") && document.getElementById("mo-invitation-corps") && document.getElementById("mo-confirmation-objet") && document.getElementById("mo-signature") && /Créneaux à confirmer/.test(document.getElementById("av-top").textContent)));
     ok("pas d'erreur JavaScript", errors.length === 0, errors.join(" | "));
 
     // erasure: link and booking go with the person

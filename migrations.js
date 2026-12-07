@@ -207,6 +207,14 @@ export const MIGRATIONS = [
       `);
     },
   },
+  {
+    id: "012-rdv-confirmation",
+    // the recruiter opened the confirmation e-mail of the booked slot (reset when the candidate changes his slot). New column.
+    up(db) {
+      const cols = db.prepare("PRAGMA table_info(rdv_lina)").all().map(c => c.name);
+      if (!cols.includes("confirmation_at")) db.exec("ALTER TABLE rdv_lina ADD COLUMN confirmation_at INTEGER");
+    },
+  },
 ];
 
 export function migrate(db, { log = () => {}, list = MIGRATIONS } = {}) {

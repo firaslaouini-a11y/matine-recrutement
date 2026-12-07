@@ -1,74 +1,940 @@
 {
-  "version": "2026-12-07",
-  "regle": "Éligible si : école d'ingénieurs publique tunisienne, IHEC Carthage (dite IHEC Tunis), TBS ou ENIT ; sinon expérience en conseil ou en fonds d'investissement ; sinon école étrangère. Décision de l'administrateur du 7 décembre 2026.",
-  "note": "sigles : reconnus tels quels, en mot entier et en respectant la casse (ENIT, pas « enit » dans un mot) ; noms : en mots entiers, sans accents ni casse. « generique » : écarté si une école plus précise du même groupe est trouvée.",
-  "ecoles": [
-    { "id": "enit", "nom": "ENIT (École nationale d'ingénieurs de Tunis)", "reconnue": true, "sigles": ["ENIT"], "noms": ["ecole nationale d ingenieurs de tunis", "ecole nationale des ingenieurs de tunis", "national engineering school of tunis", "national school of engineers of tunis"] },
-    { "id": "tbs", "nom": "TBS (Tunis Business School)", "reconnue": true, "sigles": ["TBS"], "noms": ["tunis business school"] },
-    { "id": "ihec-carthage", "groupe": "ihec", "nom": "IHEC Carthage (IHEC Tunis)", "reconnue": true, "sigles": [], "noms": ["ihec carthage", "ihec de carthage", "ihec tunis", "ihec de tunis", "institut des hautes etudes commerciales de carthage", "institut des hautes etudes commerciales de tunis", "ihec carthage tunis"] },
-    { "id": "enis", "nom": "ENIS (École nationale d'ingénieurs de Sfax)", "reconnue": true, "sigles": ["ENIS"], "noms": ["ecole nationale d ingenieurs de sfax", "national engineering school of sfax"] },
-    { "id": "enim", "nom": "ENIM (École nationale d'ingénieurs de Monastir)", "reconnue": true, "sigles": ["ENIM"], "noms": ["ecole nationale d ingenieurs de monastir", "national engineering school of monastir"] },
-    { "id": "eniso", "nom": "ENISo (École nationale d'ingénieurs de Sousse)", "reconnue": true, "sigles": ["ENISo", "ENISO"], "noms": ["ecole nationale d ingenieurs de sousse", "national engineering school of sousse"] },
-    { "id": "enig", "nom": "ENIG (École nationale d'ingénieurs de Gabès)", "reconnue": true, "sigles": ["ENIG"], "noms": ["ecole nationale d ingenieurs de gabes", "national engineering school of gabes"] },
-    { "id": "enib", "nom": "ENIB (École nationale d'ingénieurs de Bizerte)", "reconnue": true, "sigles": ["ENIB"], "noms": ["ecole nationale d ingenieurs de bizerte", "national engineering school of bizerte"] },
-    { "id": "enicarthage", "nom": "ENICarthage (École nationale d'ingénieurs de Carthage)", "reconnue": true, "sigles": ["ENICarthage", "ENICARTHAGE", "ENICAR"], "noms": ["ecole nationale d ingenieurs de carthage", "national engineering school of carthage"] },
-    { "id": "ensit", "nom": "ENSIT (École nationale supérieure d'ingénieurs de Tunis, ex-ESSTT)", "reconnue": true, "sigles": ["ENSIT", "ESSTT"], "noms": ["ecole nationale superieure d ingenieurs de tunis", "ecole superieure des sciences et techniques de tunis", "higher national engineering school of tunis"] },
-    { "id": "insat", "nom": "INSAT (Institut national des sciences appliquées et de technologie)", "reconnue": true, "sigles": ["INSAT"], "noms": ["institut national des sciences appliquees et de technologie", "national institute of applied sciences and technology"] },
-    { "id": "supcom", "nom": "SUP'COM (École supérieure des communications de Tunis)", "reconnue": true, "sigles": ["SUP'COM", "SUP’COM", "SUPCOM", "Sup'Com", "Sup’Com", "SupCom"], "noms": ["ecole superieure des communications de tunis", "sup com", "supcom", "higher school of communication of tunis"] },
-    { "id": "ensi", "nom": "ENSI (École nationale des sciences de l'informatique)", "reconnue": true, "sigles": ["ENSI"], "noms": ["ecole nationale des sciences de l informatique", "national school of computer science"] },
-    { "id": "ept", "nom": "EPT (École polytechnique de Tunisie)", "reconnue": true, "sigles": ["EPT"], "noms": ["ecole polytechnique de tunisie", "tunisia polytechnic school", "polytechnique de tunisie"] },
-    { "id": "eniga", "nom": "ENIGa (École nationale d'ingénieurs de Gafsa)", "reconnue": true, "sigles": ["ENIGa", "ENIGA"], "noms": ["ecole nationale d ingenieurs de gafsa", "national engineering school of gafsa"] },
-    { "id": "enikr", "nom": "ENIKr (École nationale d'ingénieurs de Kairouan)", "reconnue": true, "sigles": ["ENIKr", "ENIKR", "ENIK"], "noms": ["ecole nationale d ingenieurs de kairouan", "national engineering school of kairouan"] },
-    { "id": "inat", "nom": "INAT (Institut national agronomique de Tunisie)", "reconnue": true, "sigles": ["INAT"], "noms": ["institut national agronomique de tunisie", "national agronomic institute of tunisia"] },
-    { "id": "essai", "nom": "ESSAI (École supérieure de la statistique et de l'analyse de l'information)", "reconnue": true, "sigles": ["ESSAI"], "noms": ["ecole superieure de la statistique et de l analyse de l information"] },
-    { "id": "enstab", "nom": "ENSTAB (École nationale des sciences et technologies avancées de Borj Cédria)", "reconnue": true, "sigles": ["ENSTAB"], "noms": ["ecole nationale des sciences et technologies avancees de borj cedria", "ecole nationale des sciences et technologies avancees a borj cedria"] },
-    { "id": "esim", "nom": "ESIM (École supérieure des ingénieurs de Medjez el Bab)", "reconnue": true, "sigles": ["ESIM"], "noms": ["ecole superieure des ingenieurs de medjez el bab", "ecole superieure d ingenieurs de medjez el bab"] },
+    "version":  "2026-12-07b",
+    "regle":  "Éligible si : école reconnue, d\u0027abord celles du cœur de cible (EPT, SUP\u0027COM, ENIT, ESSAI, INSAT, ENSI, TBS, IHEC Carthage, ENSIT, ENIS, ENIM), puis la liste complémentaire (autres écoles d\u0027ingénieurs publiques tunisiennes) ; sinon expérience en conseil ou en fonds d\u0027investissement ; sinon école étrangère. INAT hors critères. Décisions de l\u0027administrateur du 7 décembre 2026.",
+    "note":  "sigles : reconnus tels quels, en mot entier et en respectant la casse (ENIT, pas « enit » dans un mot) ; noms : en mots entiers, sans accents ni casse. « generique » : écarté si une école plus précise du même groupe est trouvée.",
+    "ecoles":  [
+                   {
+                       "id":  "enit",
+                       "nom":  "ENIT (École nationale d\u0027ingénieurs de Tunis)",
+                       "reconnue":  true,
+                       "sigles":  [
+                                      "ENIT"
+                                  ],
+                       "noms":  [
+                                    "ecole nationale d ingenieurs de tunis",
+                                    "ecole nationale des ingenieurs de tunis",
+                                    "national engineering school of tunis",
+                                    "national school of engineers of tunis"
+                                ],
+                       "niveau":  "coeur"
+                   },
+                   {
+                       "id":  "tbs",
+                       "nom":  "TBS (Tunis Business School)",
+                       "reconnue":  true,
+                       "sigles":  [
+                                      "TBS"
+                                  ],
+                       "noms":  [
+                                    "tunis business school"
+                                ],
+                       "niveau":  "coeur"
+                   },
+                   {
+                       "id":  "ihec-carthage",
+                       "groupe":  "ihec",
+                       "nom":  "IHEC Carthage (IHEC Tunis)",
+                       "reconnue":  true,
+                       "sigles":  [
 
-    { "id": "ihec", "groupe": "ihec", "generique": true, "ambigue": true, "nom": "IHEC (ville non précisée)", "sigles": ["IHEC"], "noms": ["institut des hautes etudes commerciales"] },
-    { "id": "ihec-sousse", "groupe": "ihec", "nom": "IHEC Sousse", "sigles": [], "noms": ["ihec sousse", "ihec de sousse", "institut des hautes etudes commerciales de sousse"] },
-    { "id": "ihec-sfax", "groupe": "ihec", "nom": "IHEC Sfax", "sigles": [], "noms": ["ihec sfax", "ihec de sfax", "institut des hautes etudes commerciales de sfax"] },
-    { "id": "dauphine-tunis", "groupe": "dauphine", "ambigue": true, "nom": "Paris Dauphine Tunis (campus de Tunis : à confirmer)", "sigles": [], "noms": ["dauphine tunis", "paris dauphine tunis", "universite paris dauphine tunis", "dauphine psl tunis"] },
-    { "id": "essec-tunis", "groupe": "essec", "nom": "ESSEC Tunis", "sigles": ["ESSECT"], "noms": ["essec tunis", "essec de tunis", "ecole superieure des sciences economiques et commerciales de tunis"] },
-    { "id": "esc-tunis", "nom": "ESC Tunis", "sigles": [], "noms": ["esc tunis", "ecole superieure de commerce de tunis"] },
-    { "id": "isg-tunis", "nom": "ISG Tunis", "sigles": [], "noms": ["isg tunis", "institut superieur de gestion de tunis", "isg de tunis"] },
-    { "id": "fseg", "nom": "FSEG", "sigles": ["FSEGT", "FSEGN", "FSEGS"], "noms": ["faculte des sciences economiques et de gestion"] },
-    { "id": "iscae", "nom": "ISCAE", "sigles": ["ISCAE"], "noms": ["institut superieur de comptabilite et d administration des entreprises"] },
-    { "id": "esprit", "nom": "ESPRIT (privée)", "sigles": ["ESPRIT"], "noms": ["ecole superieure privee d ingenierie et de technologies"] },
-    { "id": "msb", "nom": "MSB (privée)", "sigles": ["MSB"], "noms": ["mediterranean school of business"] },
-    { "id": "smu", "nom": "SMU (privée)", "sigles": [], "noms": ["south mediterranean university"] },
+                                  ],
+                       "noms":  [
+                                    "ihec carthage",
+                                    "ihec de carthage",
+                                    "ihec tunis",
+                                    "ihec de tunis",
+                                    "institut des hautes etudes commerciales de carthage",
+                                    "institut des hautes etudes commerciales de tunis",
+                                    "ihec carthage tunis"
+                                ],
+                       "niveau":  "coeur"
+                   },
+                   {
+                       "id":  "enis",
+                       "nom":  "ENIS (École nationale d\u0027ingénieurs de Sfax)",
+                       "reconnue":  true,
+                       "sigles":  [
+                                      "ENIS"
+                                  ],
+                       "noms":  [
+                                    "ecole nationale d ingenieurs de sfax",
+                                    "national engineering school of sfax"
+                                ],
+                       "niveau":  "coeur"
+                   },
+                   {
+                       "id":  "enim",
+                       "nom":  "ENIM (École nationale d\u0027ingénieurs de Monastir)",
+                       "reconnue":  true,
+                       "sigles":  [
+                                      "ENIM"
+                                  ],
+                       "noms":  [
+                                    "ecole nationale d ingenieurs de monastir",
+                                    "national engineering school of monastir"
+                                ],
+                       "niveau":  "coeur"
+                   },
+                   {
+                       "id":  "eniso",
+                       "nom":  "ENISo (École nationale d\u0027ingénieurs de Sousse)",
+                       "reconnue":  true,
+                       "sigles":  [
+                                      "ENISo",
+                                      "ENISO"
+                                  ],
+                       "noms":  [
+                                    "ecole nationale d ingenieurs de sousse",
+                                    "national engineering school of sousse"
+                                ],
+                       "niveau":  "complementaire"
+                   },
+                   {
+                       "id":  "enig",
+                       "nom":  "ENIG (École nationale d\u0027ingénieurs de Gabès)",
+                       "reconnue":  true,
+                       "sigles":  [
+                                      "ENIG"
+                                  ],
+                       "noms":  [
+                                    "ecole nationale d ingenieurs de gabes",
+                                    "national engineering school of gabes"
+                                ],
+                       "niveau":  "complementaire"
+                   },
+                   {
+                       "id":  "enib",
+                       "nom":  "ENIB (École nationale d\u0027ingénieurs de Bizerte)",
+                       "reconnue":  true,
+                       "sigles":  [
+                                      "ENIB"
+                                  ],
+                       "noms":  [
+                                    "ecole nationale d ingenieurs de bizerte",
+                                    "national engineering school of bizerte"
+                                ],
+                       "niveau":  "complementaire"
+                   },
+                   {
+                       "id":  "enicarthage",
+                       "nom":  "ENICarthage (École nationale d\u0027ingénieurs de Carthage)",
+                       "reconnue":  true,
+                       "sigles":  [
+                                      "ENICarthage",
+                                      "ENICARTHAGE",
+                                      "ENICAR"
+                                  ],
+                       "noms":  [
+                                    "ecole nationale d ingenieurs de carthage",
+                                    "national engineering school of carthage"
+                                ],
+                       "niveau":  "complementaire"
+                   },
+                   {
+                       "id":  "ensit",
+                       "nom":  "ENSIT (École nationale supérieure d\u0027ingénieurs de Tunis, ex-ESSTT)",
+                       "reconnue":  true,
+                       "sigles":  [
+                                      "ENSIT",
+                                      "ESSTT"
+                                  ],
+                       "noms":  [
+                                    "ecole nationale superieure d ingenieurs de tunis",
+                                    "ecole superieure des sciences et techniques de tunis",
+                                    "higher national engineering school of tunis"
+                                ],
+                       "niveau":  "coeur"
+                   },
+                   {
+                       "id":  "insat",
+                       "nom":  "INSAT (Institut national des sciences appliquées et de technologie)",
+                       "reconnue":  true,
+                       "sigles":  [
+                                      "INSAT"
+                                  ],
+                       "noms":  [
+                                    "institut national des sciences appliquees et de technologie",
+                                    "national institute of applied sciences and technology"
+                                ],
+                       "niveau":  "coeur"
+                   },
+                   {
+                       "id":  "supcom",
+                       "nom":  "SUP\u0027COM (École supérieure des communications de Tunis)",
+                       "reconnue":  true,
+                       "sigles":  [
+                                      "SUP\u0027COM",
+                                      "SUP’COM",
+                                      "SUPCOM",
+                                      "Sup\u0027Com",
+                                      "Sup’Com",
+                                      "SupCom"
+                                  ],
+                       "noms":  [
+                                    "ecole superieure des communications de tunis",
+                                    "sup com",
+                                    "supcom",
+                                    "higher school of communication of tunis"
+                                ],
+                       "niveau":  "coeur"
+                   },
+                   {
+                       "id":  "ensi",
+                       "nom":  "ENSI (École nationale des sciences de l\u0027informatique)",
+                       "reconnue":  true,
+                       "sigles":  [
+                                      "ENSI"
+                                  ],
+                       "noms":  [
+                                    "ecole nationale des sciences de l informatique",
+                                    "national school of computer science"
+                                ],
+                       "niveau":  "coeur"
+                   },
+                   {
+                       "id":  "ept",
+                       "nom":  "EPT (École polytechnique de Tunisie)",
+                       "reconnue":  true,
+                       "sigles":  [
+                                      "EPT"
+                                  ],
+                       "noms":  [
+                                    "ecole polytechnique de tunisie",
+                                    "tunisia polytechnic school",
+                                    "polytechnique de tunisie"
+                                ],
+                       "niveau":  "coeur"
+                   },
+                   {
+                       "id":  "eniga",
+                       "nom":  "ENIGa (École nationale d\u0027ingénieurs de Gafsa)",
+                       "reconnue":  true,
+                       "sigles":  [
+                                      "ENIGa",
+                                      "ENIGA"
+                                  ],
+                       "noms":  [
+                                    "ecole nationale d ingenieurs de gafsa",
+                                    "national engineering school of gafsa"
+                                ],
+                       "niveau":  "complementaire"
+                   },
+                   {
+                       "id":  "enikr",
+                       "nom":  "ENIKr (École nationale d\u0027ingénieurs de Kairouan)",
+                       "reconnue":  true,
+                       "sigles":  [
+                                      "ENIKr",
+                                      "ENIKR",
+                                      "ENIK"
+                                  ],
+                       "noms":  [
+                                    "ecole nationale d ingenieurs de kairouan",
+                                    "national engineering school of kairouan"
+                                ],
+                       "niveau":  "complementaire"
+                   },
+                   {
+                       "id":  "inat",
+                       "nom":  "INAT (Institut national agronomique de Tunisie) : hors critères",
+                       "reconnue":  false,
+                       "sigles":  [
+                                      "INAT"
+                                  ],
+                       "noms":  [
+                                    "institut national agronomique de tunisie",
+                                    "national agronomic institute of tunisia"
+                                ]
+                   },
+                   {
+                       "id":  "essai",
+                       "nom":  "ESSAI (École supérieure de la statistique et de l\u0027analyse de l\u0027information)",
+                       "reconnue":  true,
+                       "sigles":  [
+                                      "ESSAI"
+                                  ],
+                       "noms":  [
+                                    "ecole superieure de la statistique et de l analyse de l information"
+                                ],
+                       "niveau":  "coeur"
+                   },
+                   {
+                       "id":  "enstab",
+                       "nom":  "ENSTAB (École nationale des sciences et technologies avancées de Borj Cédria)",
+                       "reconnue":  true,
+                       "sigles":  [
+                                      "ENSTAB"
+                                  ],
+                       "noms":  [
+                                    "ecole nationale des sciences et technologies avancees de borj cedria",
+                                    "ecole nationale des sciences et technologies avancees a borj cedria"
+                                ],
+                       "niveau":  "complementaire"
+                   },
+                   {
+                       "id":  "esim",
+                       "nom":  "ESIM (École supérieure des ingénieurs de Medjez el Bab)",
+                       "reconnue":  true,
+                       "sigles":  [
+                                      "ESIM"
+                                  ],
+                       "noms":  [
+                                    "ecole superieure des ingenieurs de medjez el bab",
+                                    "ecole superieure d ingenieurs de medjez el bab"
+                                ],
+                       "niveau":  "complementaire"
+                   },
+                   {
+                       "id":  "ihec",
+                       "groupe":  "ihec",
+                       "generique":  true,
+                       "ambigue":  true,
+                       "nom":  "IHEC (ville non précisée)",
+                       "sigles":  [
+                                      "IHEC"
+                                  ],
+                       "noms":  [
+                                    "institut des hautes etudes commerciales"
+                                ]
+                   },
+                   {
+                       "id":  "ihec-sousse",
+                       "groupe":  "ihec",
+                       "nom":  "IHEC Sousse",
+                       "sigles":  [
 
-    { "id": "hec-paris", "nom": "HEC Paris", "etrangere": true, "sigles": [], "noms": ["hec paris", "ecole des hautes etudes commerciales de paris"] },
-    { "id": "hec-montreal", "nom": "HEC Montréal", "etrangere": true, "sigles": [], "noms": ["hec montreal"] },
-    { "id": "essec", "groupe": "essec", "generique": true, "nom": "ESSEC Business School", "etrangere": true, "sigles": ["ESSEC"], "noms": ["essec business school"] },
-    { "id": "escp", "nom": "ESCP Business School", "etrangere": true, "sigles": ["ESCP"], "noms": ["escp europe", "escp business school"] },
-    { "id": "edhec", "nom": "EDHEC", "etrangere": true, "sigles": ["EDHEC"], "noms": [] },
-    { "id": "emlyon", "nom": "emlyon business school", "etrangere": true, "sigles": [], "noms": ["emlyon", "em lyon"] },
-    { "id": "neoma", "nom": "NEOMA", "etrangere": true, "sigles": ["NEOMA"], "noms": [] },
-    { "id": "skema", "nom": "SKEMA", "etrangere": true, "sigles": ["SKEMA"], "noms": [] },
-    { "id": "kedge", "nom": "KEDGE", "etrangere": true, "sigles": ["KEDGE"], "noms": [] },
-    { "id": "audencia", "nom": "Audencia", "etrangere": true, "sigles": [], "noms": ["audencia"] },
-    { "id": "gem", "nom": "Grenoble École de management", "etrangere": true, "sigles": [], "noms": ["grenoble ecole de management", "grenoble em"] },
-    { "id": "tbs-education", "nom": "TBS Education (Toulouse)", "etrangere": true, "sigles": [], "noms": ["toulouse business school", "tbs education"] },
-    { "id": "dauphine", "groupe": "dauphine", "generique": true, "nom": "Université Paris Dauphine", "etrangere": true, "sigles": [], "noms": ["paris dauphine", "universite paris dauphine", "dauphine psl"] },
-    { "id": "sciences-po", "nom": "Sciences Po", "etrangere": true, "sigles": [], "noms": ["sciences po", "institut d etudes politiques de paris"] },
-    { "id": "sorbonne", "nom": "Sorbonne", "etrangere": true, "sigles": [], "noms": ["sorbonne"] },
-    { "id": "polytechnique-fr", "nom": "École polytechnique (France)", "etrangere": true, "sigles": [], "noms": ["ecole polytechnique palaiseau", "polytechnique paris", "ecole polytechnique ip paris", "institut polytechnique de paris"] },
-    { "id": "centrale", "nom": "Centrale (France)", "etrangere": true, "sigles": [], "noms": ["centralesupelec", "ecole centrale", "centrale paris", "centrale lyon", "centrale nantes", "centrale lille", "centrale marseille"] },
-    { "id": "mines", "nom": "Mines (France)", "etrangere": true, "sigles": [], "noms": ["mines paristech", "mines paris", "ecole des mines", "imt mines"] },
-    { "id": "ponts", "nom": "École des ponts", "etrangere": true, "sigles": [], "noms": ["ponts paristech", "ecole des ponts", "ecole nationale des ponts et chaussees"] },
-    { "id": "telecom-paris", "nom": "Télécom Paris", "etrangere": true, "sigles": [], "noms": ["telecom paris", "telecom paristech", "telecom sudparis"] },
-    { "id": "insa", "nom": "INSA (France)", "etrangere": true, "sigles": ["INSA"], "noms": ["insa lyon", "insa toulouse", "insa rennes", "insa strasbourg", "insa rouen"] },
-    { "id": "ensae", "nom": "ENSAE", "etrangere": true, "sigles": ["ENSAE"], "noms": [] },
-    { "id": "ensta", "nom": "ENSTA", "etrangere": true, "sigles": ["ENSTA"], "noms": [] },
-    { "id": "arts-metiers", "nom": "Arts et Métiers", "etrangere": true, "sigles": [], "noms": ["arts et metiers", "ensam"] },
-    { "id": "utc", "nom": "UTC Compiègne", "etrangere": true, "sigles": [], "noms": ["universite de technologie de compiegne", "utc compiegne"] },
-    { "id": "mcgill", "nom": "McGill", "etrangere": true, "sigles": [], "noms": ["mcgill"] },
-    { "id": "polymtl", "nom": "Polytechnique Montréal", "etrangere": true, "sigles": [], "noms": ["polytechnique montreal"] },
-    { "id": "ie", "nom": "IE Business School", "etrangere": true, "sigles": [], "noms": ["ie business school", "ie university"] },
-    { "id": "esade", "nom": "ESADE", "etrangere": true, "sigles": ["ESADE"], "noms": [] },
-    { "id": "lse", "nom": "London School of Economics", "etrangere": true, "sigles": ["LSE"], "noms": ["london school of economics"] },
-    { "id": "imperial", "nom": "Imperial College London", "etrangere": true, "sigles": [], "noms": ["imperial college"] },
-    { "id": "oxbridge", "nom": "Oxford / Cambridge", "etrangere": true, "sigles": [], "noms": ["university of oxford", "oxford university", "university of cambridge", "cambridge university"] }
-  ],
-  "lieuxEtrangers": ["france", "paris", "lyon", "marseille", "lille", "toulouse", "bordeaux", "nantes", "grenoble", "montpellier", "strasbourg", "nice", "rennes", "rouen", "reims", "compiegne", "canada", "montreal", "quebec", "toronto", "ottawa", "belgique", "belgium", "bruxelles", "brussels", "louvain", "suisse", "switzerland", "geneve", "geneva", "lausanne", "zurich", "allemagne", "germany", "berlin", "munich", "italie", "italy", "milan", "rome", "turin", "espagne", "spain", "madrid", "barcelone", "barcelona", "royaume uni", "united kingdom", "uk", "england", "londres", "london", "irlande", "ireland", "dublin", "usa", "etats unis", "united states", "new york", "boston", "pays bas", "netherlands", "amsterdam", "rotterdam", "maroc", "morocco", "casablanca", "rabat", "algerie", "algeria", "alger", "egypte", "egypt", "le caire", "cairo", "liban", "lebanon", "beyrouth", "beirut", "qatar", "doha", "emirats", "uae", "dubai", "turquie", "turkey", "istanbul", "chine", "china", "japon", "japan", "russie", "russia", "moscou", "ukraine", "kiev", "roumanie", "romania", "bucarest", "hongrie", "hungary", "budapest", "pologne", "poland", "portugal", "lisbonne", "lisbon", "senegal", "dakar", "cote d ivoire", "abidjan", "malaisie", "malaysia", "kuala lumpur", "singapour", "singapore", "australie", "australia"]
+                                  ],
+                       "noms":  [
+                                    "ihec sousse",
+                                    "ihec de sousse",
+                                    "institut des hautes etudes commerciales de sousse"
+                                ]
+                   },
+                   {
+                       "id":  "ihec-sfax",
+                       "groupe":  "ihec",
+                       "nom":  "IHEC Sfax",
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "ihec sfax",
+                                    "ihec de sfax",
+                                    "institut des hautes etudes commerciales de sfax"
+                                ]
+                   },
+                   {
+                       "id":  "dauphine-tunis",
+                       "groupe":  "dauphine",
+                       "ambigue":  true,
+                       "nom":  "Paris Dauphine Tunis (campus de Tunis : à confirmer)",
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "dauphine tunis",
+                                    "paris dauphine tunis",
+                                    "universite paris dauphine tunis",
+                                    "dauphine psl tunis"
+                                ]
+                   },
+                   {
+                       "id":  "essec-tunis",
+                       "groupe":  "essec",
+                       "nom":  "ESSEC Tunis",
+                       "sigles":  [
+                                      "ESSECT"
+                                  ],
+                       "noms":  [
+                                    "essec tunis",
+                                    "essec de tunis",
+                                    "ecole superieure des sciences economiques et commerciales de tunis"
+                                ]
+                   },
+                   {
+                       "id":  "esc-tunis",
+                       "nom":  "ESC Tunis",
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "esc tunis",
+                                    "ecole superieure de commerce de tunis"
+                                ]
+                   },
+                   {
+                       "id":  "isg-tunis",
+                       "nom":  "ISG Tunis",
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "isg tunis",
+                                    "institut superieur de gestion de tunis",
+                                    "isg de tunis"
+                                ]
+                   },
+                   {
+                       "id":  "fseg",
+                       "nom":  "FSEG",
+                       "sigles":  [
+                                      "FSEGT",
+                                      "FSEGN",
+                                      "FSEGS"
+                                  ],
+                       "noms":  [
+                                    "faculte des sciences economiques et de gestion"
+                                ]
+                   },
+                   {
+                       "id":  "iscae",
+                       "nom":  "ISCAE",
+                       "sigles":  [
+                                      "ISCAE"
+                                  ],
+                       "noms":  [
+                                    "institut superieur de comptabilite et d administration des entreprises"
+                                ]
+                   },
+                   {
+                       "id":  "esprit",
+                       "nom":  "ESPRIT (privée)",
+                       "sigles":  [
+                                      "ESPRIT"
+                                  ],
+                       "noms":  [
+                                    "ecole superieure privee d ingenierie et de technologies"
+                                ]
+                   },
+                   {
+                       "id":  "msb",
+                       "nom":  "MSB (privée)",
+                       "sigles":  [
+                                      "MSB"
+                                  ],
+                       "noms":  [
+                                    "mediterranean school of business"
+                                ]
+                   },
+                   {
+                       "id":  "smu",
+                       "nom":  "SMU (privée)",
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "south mediterranean university"
+                                ]
+                   },
+                   {
+                       "id":  "hec-paris",
+                       "nom":  "HEC Paris",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "hec paris",
+                                    "ecole des hautes etudes commerciales de paris"
+                                ]
+                   },
+                   {
+                       "id":  "hec-montreal",
+                       "nom":  "HEC Montréal",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "hec montreal"
+                                ]
+                   },
+                   {
+                       "id":  "essec",
+                       "groupe":  "essec",
+                       "generique":  true,
+                       "nom":  "ESSEC Business School",
+                       "etrangere":  true,
+                       "sigles":  [
+                                      "ESSEC"
+                                  ],
+                       "noms":  [
+                                    "essec business school"
+                                ]
+                   },
+                   {
+                       "id":  "escp",
+                       "nom":  "ESCP Business School",
+                       "etrangere":  true,
+                       "sigles":  [
+                                      "ESCP"
+                                  ],
+                       "noms":  [
+                                    "escp europe",
+                                    "escp business school"
+                                ]
+                   },
+                   {
+                       "id":  "edhec",
+                       "nom":  "EDHEC",
+                       "etrangere":  true,
+                       "sigles":  [
+                                      "EDHEC"
+                                  ],
+                       "noms":  [
+
+                                ]
+                   },
+                   {
+                       "id":  "emlyon",
+                       "nom":  "emlyon business school",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "emlyon",
+                                    "em lyon"
+                                ]
+                   },
+                   {
+                       "id":  "neoma",
+                       "nom":  "NEOMA",
+                       "etrangere":  true,
+                       "sigles":  [
+                                      "NEOMA"
+                                  ],
+                       "noms":  [
+
+                                ]
+                   },
+                   {
+                       "id":  "skema",
+                       "nom":  "SKEMA",
+                       "etrangere":  true,
+                       "sigles":  [
+                                      "SKEMA"
+                                  ],
+                       "noms":  [
+
+                                ]
+                   },
+                   {
+                       "id":  "kedge",
+                       "nom":  "KEDGE",
+                       "etrangere":  true,
+                       "sigles":  [
+                                      "KEDGE"
+                                  ],
+                       "noms":  [
+
+                                ]
+                   },
+                   {
+                       "id":  "audencia",
+                       "nom":  "Audencia",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "audencia"
+                                ]
+                   },
+                   {
+                       "id":  "gem",
+                       "nom":  "Grenoble École de management",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "grenoble ecole de management",
+                                    "grenoble em"
+                                ]
+                   },
+                   {
+                       "id":  "tbs-education",
+                       "nom":  "TBS Education (Toulouse)",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "toulouse business school",
+                                    "tbs education"
+                                ]
+                   },
+                   {
+                       "id":  "dauphine",
+                       "groupe":  "dauphine",
+                       "generique":  true,
+                       "nom":  "Université Paris Dauphine",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "paris dauphine",
+                                    "universite paris dauphine",
+                                    "dauphine psl"
+                                ]
+                   },
+                   {
+                       "id":  "sciences-po",
+                       "nom":  "Sciences Po",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "sciences po",
+                                    "institut d etudes politiques de paris"
+                                ]
+                   },
+                   {
+                       "id":  "sorbonne",
+                       "nom":  "Sorbonne",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "sorbonne"
+                                ]
+                   },
+                   {
+                       "id":  "polytechnique-fr",
+                       "nom":  "École polytechnique (France)",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "ecole polytechnique palaiseau",
+                                    "polytechnique paris",
+                                    "ecole polytechnique ip paris",
+                                    "institut polytechnique de paris"
+                                ]
+                   },
+                   {
+                       "id":  "centrale",
+                       "nom":  "Centrale (France)",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "centralesupelec",
+                                    "ecole centrale",
+                                    "centrale paris",
+                                    "centrale lyon",
+                                    "centrale nantes",
+                                    "centrale lille",
+                                    "centrale marseille"
+                                ]
+                   },
+                   {
+                       "id":  "mines",
+                       "nom":  "Mines (France)",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "mines paristech",
+                                    "mines paris",
+                                    "ecole des mines",
+                                    "imt mines"
+                                ]
+                   },
+                   {
+                       "id":  "ponts",
+                       "nom":  "École des ponts",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "ponts paristech",
+                                    "ecole des ponts",
+                                    "ecole nationale des ponts et chaussees"
+                                ]
+                   },
+                   {
+                       "id":  "telecom-paris",
+                       "nom":  "Télécom Paris",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "telecom paris",
+                                    "telecom paristech",
+                                    "telecom sudparis"
+                                ]
+                   },
+                   {
+                       "id":  "insa",
+                       "nom":  "INSA (France)",
+                       "etrangere":  true,
+                       "sigles":  [
+                                      "INSA"
+                                  ],
+                       "noms":  [
+                                    "insa lyon",
+                                    "insa toulouse",
+                                    "insa rennes",
+                                    "insa strasbourg",
+                                    "insa rouen"
+                                ]
+                   },
+                   {
+                       "id":  "ensae",
+                       "nom":  "ENSAE",
+                       "etrangere":  true,
+                       "sigles":  [
+                                      "ENSAE"
+                                  ],
+                       "noms":  [
+
+                                ]
+                   },
+                   {
+                       "id":  "ensta",
+                       "nom":  "ENSTA",
+                       "etrangere":  true,
+                       "sigles":  [
+                                      "ENSTA"
+                                  ],
+                       "noms":  [
+
+                                ]
+                   },
+                   {
+                       "id":  "arts-metiers",
+                       "nom":  "Arts et Métiers",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "arts et metiers",
+                                    "ensam"
+                                ]
+                   },
+                   {
+                       "id":  "utc",
+                       "nom":  "UTC Compiègne",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "universite de technologie de compiegne",
+                                    "utc compiegne"
+                                ]
+                   },
+                   {
+                       "id":  "mcgill",
+                       "nom":  "McGill",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "mcgill"
+                                ]
+                   },
+                   {
+                       "id":  "polymtl",
+                       "nom":  "Polytechnique Montréal",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "polytechnique montreal"
+                                ]
+                   },
+                   {
+                       "id":  "ie",
+                       "nom":  "IE Business School",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "ie business school",
+                                    "ie university"
+                                ]
+                   },
+                   {
+                       "id":  "esade",
+                       "nom":  "ESADE",
+                       "etrangere":  true,
+                       "sigles":  [
+                                      "ESADE"
+                                  ],
+                       "noms":  [
+
+                                ]
+                   },
+                   {
+                       "id":  "lse",
+                       "nom":  "London School of Economics",
+                       "etrangere":  true,
+                       "sigles":  [
+                                      "LSE"
+                                  ],
+                       "noms":  [
+                                    "london school of economics"
+                                ]
+                   },
+                   {
+                       "id":  "imperial",
+                       "nom":  "Imperial College London",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "imperial college"
+                                ]
+                   },
+                   {
+                       "id":  "oxbridge",
+                       "nom":  "Oxford / Cambridge",
+                       "etrangere":  true,
+                       "sigles":  [
+
+                                  ],
+                       "noms":  [
+                                    "university of oxford",
+                                    "oxford university",
+                                    "university of cambridge",
+                                    "cambridge university"
+                                ]
+                   }
+               ],
+    "lieuxEtrangers":  [
+                           "france",
+                           "paris",
+                           "lyon",
+                           "marseille",
+                           "lille",
+                           "toulouse",
+                           "bordeaux",
+                           "nantes",
+                           "grenoble",
+                           "montpellier",
+                           "strasbourg",
+                           "nice",
+                           "rennes",
+                           "rouen",
+                           "reims",
+                           "compiegne",
+                           "canada",
+                           "montreal",
+                           "quebec",
+                           "toronto",
+                           "ottawa",
+                           "belgique",
+                           "belgium",
+                           "bruxelles",
+                           "brussels",
+                           "louvain",
+                           "suisse",
+                           "switzerland",
+                           "geneve",
+                           "geneva",
+                           "lausanne",
+                           "zurich",
+                           "allemagne",
+                           "germany",
+                           "berlin",
+                           "munich",
+                           "italie",
+                           "italy",
+                           "milan",
+                           "rome",
+                           "turin",
+                           "espagne",
+                           "spain",
+                           "madrid",
+                           "barcelone",
+                           "barcelona",
+                           "royaume uni",
+                           "united kingdom",
+                           "uk",
+                           "england",
+                           "londres",
+                           "london",
+                           "irlande",
+                           "ireland",
+                           "dublin",
+                           "usa",
+                           "etats unis",
+                           "united states",
+                           "new york",
+                           "boston",
+                           "pays bas",
+                           "netherlands",
+                           "amsterdam",
+                           "rotterdam",
+                           "maroc",
+                           "morocco",
+                           "casablanca",
+                           "rabat",
+                           "algerie",
+                           "algeria",
+                           "alger",
+                           "egypte",
+                           "egypt",
+                           "le caire",
+                           "cairo",
+                           "liban",
+                           "lebanon",
+                           "beyrouth",
+                           "beirut",
+                           "qatar",
+                           "doha",
+                           "emirats",
+                           "uae",
+                           "dubai",
+                           "turquie",
+                           "turkey",
+                           "istanbul",
+                           "chine",
+                           "china",
+                           "japon",
+                           "japan",
+                           "russie",
+                           "russia",
+                           "moscou",
+                           "ukraine",
+                           "kiev",
+                           "roumanie",
+                           "romania",
+                           "bucarest",
+                           "hongrie",
+                           "hungary",
+                           "budapest",
+                           "pologne",
+                           "poland",
+                           "portugal",
+                           "lisbonne",
+                           "lisbon",
+                           "senegal",
+                           "dakar",
+                           "cote d ivoire",
+                           "abidjan",
+                           "malaisie",
+                           "malaysia",
+                           "kuala lumpur",
+                           "singapour",
+                           "singapore",
+                           "australie",
+                           "australia"
+                       ]
 }

@@ -63,7 +63,7 @@ export function makeParcours({ db, docData, now = () => Date.now(), journal = ()
     for (let d = 0; d <= c.joursAvance; d++) { const d0 = dayStartUtc(t) + d * 864e5; joursLibres.push({ jour: new Date(d0 + TZ_OFFSET_MIN * 60e3 + 12 * 3600e3).toISOString().slice(0, 10), complet: perDay(d0) >= cap }); }
     return { dureeMin: c.dureeMin, jours: out, joursLibres };
   }
-  const rdvOf = (key) => { const r = db.prepare("SELECT * FROM rdv_lina WHERE key = ?").get(key); return r && !r.annule_at ? { mode: r.mode, debut: r.debut, fin: r.fin, reserveAt: r.created_at } : null; };
+  const rdvOf = (key) => { const r = db.prepare("SELECT * FROM rdv_lina WHERE key = ?").get(key); return r && !r.annule_at ? { mode: r.mode, debut: r.debut, fin: r.fin, reserveAt: r.updated_at || r.created_at, confirmationAt: r.confirmation_at || null } : null; };
   // « libre »: a day (default today), the interview at any time of that day (within the daily cap); « rdv »: one of the
   // slots offered, still available
   function reserver(key, { mode, debut, jour } = {}) {
@@ -86,7 +86,8 @@ export function makeParcours({ db, docData, now = () => Date.now(), journal = ()
     return { ok: true, rdv: rdvOf(key) };
   }
   const save = (key, mode, debut, fin) => db.prepare(`INSERT INTO rdv_lina(key, mode, debut, fin, created_at, updated_at) VALUES(?, ?, ?, ?, ?, ?)
-    ON CONFLICT(key) DO UPDATE SET mode = excluded.mode, debut = excluded.debut, fin = excluded.fin, updated_at = excluded.updated_at, annule_at = NULL`).run(key, mode, debut, fin, now(), now());
+    ON CONFLICT(key) DO UPDATE SET mode = excluded.mode, debut = excluded.debut, fin = excluded.fin, updated_at = excluded.updated_at, annule_at = NULL,
+      confirmation_at = CASE WHEN rdv_lina.debut = excluded.debut AND rdv_lina.mode = excluded.mode THEN rdv_lina.confirmation_at ELSE NULL END`).run(key, mode, debut, fin, now(), now());
   // may the interview start now? (no booking: not yet; an appointment: from 10 minutes before to the end of the slot)
   function peutCommencer(key) {
     const r = rdvOf(key); if (!r) return { ok: false, raison: "pas_de_rdv" };

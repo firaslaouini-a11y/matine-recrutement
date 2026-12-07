@@ -2,6 +2,7 @@
    in a batch he ticked). The opinion is never shown to the candidate. */
 import { STATUTS } from "../avis-cv.js";
 import { FINAUX } from "../avis-store.js";
+import { MODELES_DEFAUT, VARIABLES, modelesDe, nettoyer } from "../modeles-email.js";
 
 export async function routeAvis(ctx, req, res, url, p, who) {
   const { ADMIN_USER, APP_KEY_RE, AVIS, fail, json, limited, readJson } = ctx;
@@ -43,5 +44,25 @@ export async function routeAvis(ctx, req, res, url, p, who) {
     return json(res, 200, { ok: true, valides: resultats.filter(r => r.ok).length, refuses: resultats.filter(r => r.erreur), resultats });
   }
   if (p === "/api/admin/avis/referentiels/recharger" && req.method === "POST") return json(res, 200, AVIS.recharger());
+  // the e-mail templates the recruiter edits (invitation, refusal, confirmation of the slot), with their variables
+  if (p === "/api/admin/avis/modeles") {
+    const get = () => ctx.db.prepare("SELECT v FROM settings WHERE k = 'modeles_email'").get()?.v || null;
+    if (req.method === "GET") return json(res, 200, { modeles: modelesDe(get()), defaut: MODELES_DEFAUT, variables: VARIABLES });
+    if (req.method === "PUT") {
+      const b = await readJson(req, 64 * 1024), { modeles, erreurs } = nettoyer(b.modeles || {});
+      if (erreurs.length) return bad(erreurs.join(" ; "));
+      ctx.db.prepare("INSERT INTO settings(k, v) VALUES('modeles_email', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").run(JSON.stringify(modeles));
+      ctx.journal(ADMIN_USER || "recruteur", "modeles_email", "-", "modèles d’e-mails modifiés : " + (Object.keys(modeles).join(", ") || "retour aux modèles par défaut"));
+      return json(res, 200, { modeles: modelesDe(JSON.stringify(modeles)) });
+    }
+  }
+  // the recruiter opened the confirmation e-mail of a booked slot (lot 4): kept until the candidate changes his slot
+  if (p === "/api/admin/avis/confirmation" && req.method === "POST") {
+    const b = await readJson(req, 2048), key = String(b.key || ""); if (!APP_KEY_RE.test(key)) return bad("dossier invalide");
+    const r = ctx.db.prepare("UPDATE rdv_lina SET confirmation_at = ? WHERE key = ? AND annule_at IS NULL").run(Date.now(), key);
+    if (!r.changes) return fail(res, 404, "not_found");
+    ctx.journal(ADMIN_USER || "recruteur", "rdv_confirmation", ctx.opaqueId(key, ctx.ADMIN_PASSWORD), "e-mail de confirmation du créneau ouvert dans la messagerie du recruteur");
+    return json(res, 200, { ok: true });
+  }
   return fail(res, 404, "not_found");
 }

@@ -36,6 +36,10 @@ function pdfWith(lines) {
     ok("ENIT en toutes lettres : éligible (règle 1), raison et extrait", a.statut === "eligible" && a.regle === 1 && /ENIT/.test(a.raison) && /Ingénieurs de Tunis/.test(a.preuves[0].extrait), JSON.stringify(a));
     ok("sigle seul (ENIT, Tunis) : éligible", A("2020-2023 : Cycle ingenieur, ENIT, Tunis").statut === "eligible");
     ok("autres écoles d'ingénieurs publiques (INSAT, SUP'COM, ENSI, EPT, ENISo) : éligibles", ["Ingenieur INSAT 2024", "Diplome SUP'COM", "Ingenieur ENSI en informatique", "Ecole Polytechnique de Tunisie, ingenieur", "Cycle ingenieur ENISo"].every(t => A(t).regle === 1));
+    ok("cœur de cible (EPT, SUP'COM, ENIT, ESSAI, INSAT, ENSI, TBS, IHEC Carthage, ENSIT, ENIS, ENIM) : priorité 1", ["Ecole Polytechnique de Tunisie", "Diplome SUP'COM", "Ingenieur ENIT", "Diplome ESSAI", "Ingenieur INSAT", "Ingenieur ENSI", "Bachelor, Tunis Business School", "Master IHEC Carthage", "Ingenieur ENSIT", "Ingenieur ENIS", "Ingenieur ENIM"].every(t => { const a = A(t); return a.priorite === 1 && a.niveauEcole === "coeur" && /cœur de cible/.test(a.raison); }));
+    ok("liste complémentaire (ENISo, ENIG, ENIB…) : priorité 2", ["Cycle ingenieur ENISo", "Ingenieur ENIG", "Ingenieur ENIB"].every(t => { const a = A(t); return a.priorite === 2 && a.niveauEcole === "complementaire"; }));
+    ok("INAT : hors critères (plus reconnue)", A("Ingenieur agronome INAT").statut === "non_eligible");
+    ok("classement : cœur (1) < complémentaire (2) < conseil (3) < étranger (4) < à vérifier (5) < non éligible (6)", A("Ingenieur ENIT").priorite < A("Ingenieur ENIG").priorite && A("Ingenieur ENIG").priorite < A("Licence ISG Tunis\nStage chez KPMG").priorite && A("Licence ISG Tunis\nStage chez KPMG").priorite < A("Master ESCP Business School, Paris").priorite && A("Master ESCP Business School, Paris").priorite < A("Licence IHEC").priorite && A("Licence IHEC").priorite < A("Licence ISG Tunis").priorite);
     ok("TBS et IHEC Carthage (dite IHEC Tunis) : éligibles", A("Bachelor, Tunis Business School").regle === 1 && A("Master, IHEC Carthage").regle === 1 && A("Licence IHEC Tunis").regle === 1);
     ok("IHEC sans ville : à vérifier", A("Licence en finance, IHEC (2019-2022)").statut === "a_verifier");
     ok("IHEC Sousse : hors des critères (non éligible)", A("Licence en finance, IHEC Sousse").statut === "non_eligible");
@@ -100,7 +104,7 @@ function pdfWith(lines) {
     let L = (await api("/api/admin/avis")).j;
     const iL = L.items.find(x => x.key === kL), iO = L.items.find(x => x.key === kO);
     ok("liste des avis : 2 dossiers, Lina éligible, Omar non éligible, à valider", iL?.propose.statut === "eligible" && iO?.propose.statut === "non_eligible" && !iL.valide && !iO.valide, JSON.stringify(L.items.map(x => [x.propose?.statut, x.valide])));
-    ok("référentiels annoncés (écoles reconnues, cabinets et fonds)", L.referentiels.ecoles.reconnues.length >= 20 && L.referentiels.structures.n >= 40 && /fonds/.test(L.referentiels.regle), JSON.stringify(L.referentiels).slice(0, 200));
+    ok("référentiels annoncés (écoles reconnues, cabinets et fonds)", L.referentiels.ecoles.reconnues.length === 19 && !L.referentiels.ecoles.reconnues.some(n => /INAT/.test(n)) && L.referentiels.structures.n >= 40 && /fonds/.test(L.referentiels.regle) && /cœur de cible/.test(L.referentiels.regle), JSON.stringify(L.referentiels).slice(0, 200));
     ok("validation : statut inconnu refusé", (await api("/api/admin/avis/valider", "POST", { keys: [kL], statut: "peut-etre" })).status === 400);
     let v = (await api("/api/admin/avis/valider", "POST", { keys: [kL, kO] })).j;
     ok("validation par lot : avis proposés confirmés tous les deux", v.ok && v.valides === 2, JSON.stringify(v));

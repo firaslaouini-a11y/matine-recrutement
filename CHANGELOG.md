@@ -1,5 +1,27 @@
 # Journal des modifications
 
+## 4.6.0 (7 décembre 2026) : écoles cœur de cible, modèles d'e-mails modifiables, confirmation du créneau, bouton Retour
+
+- **Écoles en deux niveaux** :
+  - **cœur de cible**, classé en premier : EPT, SUP'COM, ENIT, ESSAI, INSAT, ENSI, TBS, IHEC Carthage, ENSIT, ENIS, ENIM ;
+  - **liste complémentaire** : ENISo, ENIG, ENIB, ENICarthage, ENIGa, ENIKr, ENSTAB, ESIM ;
+  - **INAT** est retirée des écoles reconnues.
+  
+  L'onglet Avis CV classe les dossiers par priorité : cœur de cible, complémentaire, conseil ou fonds, école étrangère, à vérifier, non éligible. La raison de l'avis indique le niveau. Les avis sont recalculés et les validations conservées.
+- **Modèles d'e-mails modifiables** (onglet Avis CV, « Modèles d'e-mails ») :
+  - invitation, envoyée après la validation « éligible » ;
+  - refus ;
+  - **confirmation du créneau**.
+  
+  Variables : {prenom}, {poste}, {lien}, {date_fin_lien}, {pourquoi}, {date_entretien}, {signature}. La signature par défaut est « L'équipe recrutement de Matine ». On peut revenir aux modèles par défaut. Une variable inconnue est refusée.
+- **Confirmation du créneau** : dès qu'un candidat réserve, un bouton « ✉ Confirmer le créneau » apparaît sur sa ligne, dans l'onglet Avis CV (filtre « Créneaux à confirmer ») et sur sa fiche. Il prépare l'e-mail avec la date, l'heure et le lien personnel, que le recruteur envoie d'un clic. Si le candidat change de créneau, la confirmation est à refaire. La plateforme n'envoie toujours rien elle-même.
+- **Bouton « Retour » du navigateur** : pendant l'entretien ou le test, il demande confirmation et garde le candidat sur son entretien par défaut. En revenant, l'entretien en cours se réaffiche, au lieu de l'écran vide qui bloquait. Fermer la page pendant l'entretien demande aussi confirmation.
+- **Tableau Pipeline (kanban) désactivable** : avec `KANBAN_ENABLED=false` (le réglage de la production), l'onglet est masqué et n'est pas chargé. Les étapes restent visibles sur la fiche du candidat.
+- Migration 012 (colonne `confirmation_at`, additive). Tests : `lot-u` (47), `lot-v` (59).
+- **Données de production, le 7 décembre** :
+  - dans Odoo, 44 candidatures « Analyste A1 » dont le CV ou la motivation vise un stage ou un PFE sont passées au poste 41 (Intern), et leur **profil** (`x_profil`) est passé à « Intern » (41 étaient en « Analyst »). Seuls ces deux champs ont été modifiés, et une sauvegarde des anciennes valeurs permet d'annuler ;
+  - dans la plateforme, les dossiers de test (« firas aouini », dossier fictif) et 5 candidatures vides ont été supprimés, après une sauvegarde.
+
 ## 4.5.2 (7 décembre 2026) : entretien sur le champ ou sur rendez-vous, signature, synchronisation activée
 
 - **Réservation, Option 1 · Sur le champ** : « Passer mon entretien maintenant », sans jour à choisir, avec Lina tout de suite (dans la limite des 20 entretiens par jour). Option 2 · Sur rendez-vous : inchangée (créneau). La transcription est ensuite sur la fiche du recruteur, comme avant.

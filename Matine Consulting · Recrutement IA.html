@@ -357,6 +357,7 @@ table.t tr:last-child td{border-bottom:0}
 body:not(.pipe-v2) .pipe-only{display:none !important}
 body:not(.odoo-on) .odoo-only{display:none !important}
 body:not(.int-on) .int-only{display:none !important}
+body.kanban-off .side a[data-tab="pipeline"]{display:none !important}
 body.rec-page header.topbar nav{display:none}
 .kanban{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;overflow-x:auto;padding-bottom:8px;align-items:start}
 .kb-col{background:var(--sunk);border-radius:var(--r);padding:10px;min-height:160px;display:flex;flex-direction:column;gap:8px}
@@ -1609,7 +1610,10 @@ function route(){
   else if (h === "offres") v = "offres";
   else if (h === "intervieweur") v = "intervieweur";
   else if (h.startsWith("c-") || h.startsWith("e-") || h.startsWith("lien-")) v = "parcours";
-  if (IV.running && v !== "parcours") { /* keep interview alive */ }
+  // the browser « Back » during the interview or the test: the candidate is asked first, and stays by default
+  if ((IV.running || LT.running) && v !== "parcours" && J.hash) {
+    if (!confirm("Votre " + (IV.running ? "entretien" : "test") + " est en cours. Quitter cette page l’interrompt. Voulez-vous vraiment quitter ?")) { window.history.pushState(null, "", location.pathname + location.search + "#" + J.hash); return; }
+  }
   document.querySelectorAll(".view").forEach(e => e.classList.toggle("on", e.id === "v-" + v));
   document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === v));
   if (curView !== v || v === "parcours") window.scrollTo(0, 0);
@@ -1622,6 +1626,8 @@ function route(){
   if (v === "intervieweur") renderIntervieweur();
 }
 window.addEventListener("hashchange", route);
+// closing or leaving the site during the interview or the test: the browser asks first
+window.addEventListener("beforeunload", (e) => { if (IV.running || LT.running) { e.preventDefault(); e.returnValue = ""; } });
 
 /* =================== mon espace candidat =================== */
 /* Shows the candidate's own applications (they may only read their own dossiers) and the account:
@@ -2077,7 +2083,9 @@ const localGet = (k) => { try { return JSON.parse(localStorage.getItem(localKey(
 const localDel = (k) => { try { localStorage.removeItem(localKey(k)); } catch {} };
 
 async function openJourney(h){
-  if (IV.running || LT.running) return;
+  // back on the journey while the interview or the test is running: show it again (it was only hidden)
+  if (IV.running || LT.running) { show(IV.running ? "s-iv" : "s-lt"); return; }
+  J.hash = h;
   await ready;
   if (h === "lien-expire") { bad("Ce lien personnel a expiré. Répondez à l’e-mail de Matine Consulting pour en recevoir un nouveau."); return; }
   if (h.startsWith("lien-")) { bad("Ce lien n’est pas valide. Vérifiez que vous avez copié l’adresse complète reçue par e-mail, ou répondez à cet e-mail."); return; }
@@ -2280,14 +2288,14 @@ $("b-paste").addEventListener("click", () => { $("a-cvtext").classList.toggle("h
 // public settings of the server (largest CV, retention periods shown in the consent)
 const PUBLIC_CFG = window.__SELF_HOSTED ? fetch("/api/config/public").then(r => r.json()).catch(() => ({})) : Promise.resolve({});
 // recruitment pipeline v2 and Odoo (switches of the server, off by default)
-const PIPE = { on:false, odoo:false, iv:false, data:null, ivs:[] };
+const PIPE = { on:false, odoo:false, iv:false, kanban:true, data:null, ivs:[] };
 const APPLY = { url:"" }; // lot 4: apply on mymatine.com (server setting POSTULER_URL)
 // PFE internships: one offer on mymatine.com (server setting STAGE_URL); the PFE Book subjects are no longer shown
 const STAGE = { url:"https://mymatine.com/jobs/detail/intern-41" };
 PUBLIC_CFG.then(c => { if (/^https:\/\//.test(c.stageUrl || "")) { STAGE.url = c.stageUrl; document.querySelectorAll("a[data-stage]").forEach(a => a.href = STAGE.url); } });
 PUBLIC_CFG.then(() => renderHomeOffers()).catch(() => {});
 PUBLIC_CFG.then(c => { APPLY.url = c.postulerUrl || ""; if (APPLY.url && typeof curView !== "undefined" && ["postuler","offres"].includes(curView)) route(); });
-PUBLIC_CFG.then(c => { PIPE.on = !!c.pipelineV2; PIPE.odoo = !!c.odoo; PIPE.iv = !!c.intervieweurs; document.body.classList.toggle("pipe-v2", PIPE.on); document.body.classList.toggle("odoo-on", PIPE.odoo); document.body.classList.toggle("int-on", PIPE.iv); if (PIPE.on && typeof curView !== "undefined" && curView === "espace") renderEspace(); });
+PUBLIC_CFG.then(c => { PIPE.on = !!c.pipelineV2; PIPE.odoo = !!c.odoo; PIPE.iv = !!c.intervieweurs; PIPE.kanban = c.kanban !== false; document.body.classList.toggle("kanban-off", !PIPE.kanban); document.body.classList.toggle("pipe-v2", PIPE.on); document.body.classList.toggle("odoo-on", PIPE.odoo); document.body.classList.toggle("int-on", PIPE.iv); if (PIPE.on && typeof curView !== "undefined" && curView === "espace") renderEspace(); });
 // a real portrait of Lina (consenting person), when the recruiter has set one, replaces the drawn avatar everywhere
 const showPortrait = (v) => { if (v) document.querySelectorAll("img.avatar").forEach(i => { i.src = "/avatar?v=" + v; i.classList.add("photo"); }); };
 PUBLIC_CFG.then(c => showPortrait(c.avatar));
@@ -3752,7 +3760,7 @@ async function initAdmin(){
   // pipeline v2: interviewers (to assign them from a sheet), stages and the count of e-mails waiting to be sent
   PUBLIC_CFG.then(() => { if (PIPE.odoo) adminApi("/api/admin/odoo/status").then(odCount).catch(() => {}); });
   PUBLIC_CFG.then(async () => { if (!PIPE.on) return; await plRefresh(); if (PIPE.iv) { try { PIPE.ivs = (await adminApi("/api/admin/interviewers")).intervieweurs; } catch {} } emCount(); renderAdmin(); });
-  adminApi("/api/admin/avis").then(R => avCount(R.items)).catch(() => {}); // opinions on the CV still to validate (lot 2)
+  loadModeles().then(() => adminApi("/api/admin/avis")).then(R => { avCount(R.items); renderAdmin(); }).catch(() => {}); // e-mail templates, opinions on the CV still to validate
   if (window.__SELF_HOSTED) fetch("/api/ai-status").then(r => r.json()).then(s => { ADM.aiConfigured = !!s.configured; renderAdmin(); if (s.configured) runQueue(); else autoEvalRegles(); }).catch(() => {});
   const to = setTimeout(() => { $("ov-sub").textContent = "Chargement plus long que prévu… vérifiez votre connexion."; }, 10000);
   const fail = (what) => () => { clearTimeout(to); $("ov-sub").textContent = "Impossible de lire " + what + "."; };
@@ -3794,6 +3802,7 @@ $("show-demo").addEventListener("change", renderAdmin);
   const t = $("adm-tech"); t.checked = on; document.body.classList.toggle("adm-tech", on);
   t.addEventListener("change", () => { document.body.classList.toggle("adm-tech", t.checked); try { localStorage.setItem("mc_adm_tech", t.checked ? "1" : "0"); } catch {} if (!t.checked && ADM.tab === "integ") setTab("overview"); }); }
 function setTab(t){
+  if (t === "pipeline" && !PIPE.kanban) t = "cands"; // the kanban board is switched off (KANBAN_ENABLED=false)
   ADM.tab = t; if (t !== "sheet") ADM.sheet = null;
   document.querySelectorAll(".side a[data-tab]").forEach(a => a.classList.toggle("on", a.dataset.tab === (t === "sheet" ? "cands" : t)));
   ["overview","cands","sheet","pipeline","emails","avis","odoo","camps","audit","integ","systeme"].forEach(x => $("tab-" + x).classList.toggle("hidden", x !== t));
@@ -3936,6 +3945,7 @@ function renderTable(){
     const av = c.key && ADM.avis?.get(c.key); if (av) nm.append(" ", avChip(av.valide || av.propose?.statut, av.valide ? "" : " (proposé)"));
     const pdf = pdfLink(c); if (pdf) nm.append(" ", pdf);
     if (c.email && !c.demo) nm.append(" ", mailLink(c, av));
+    const cf = !c.demo && confirmLink(c, av); if (cf) nm.append(" ", cf);
     who.append(nm, el("div","small muted",(c.ecole || c.odooDiplome || "") + (c.niveau ? " · " + NIVEAUX[c.niveau] : "") + (c.odooPoste ? " · " + c.odooPoste : "")));
     const g = el("td"); const gb = el("div","gbar"); const t = el("span","t"); const i = el("i"); i.style.width = (x.g.score ?? 0) + "%"; i.style.background = x.g.score == null ? "transparent" : zoneColor(x.g.score, x.camp); t.append(i); gb.append(t, el("b",null,x.g.score == null ? "—" : String(x.g.score))); g.append(gb);
     if (!x.g.complete && x.g.score != null) g.append(el("div","small muted","partiel"));
@@ -4996,7 +5006,7 @@ SYS_SECTIONS.push(async (box) => {
 /* =================== lot 2: opinion on the CV (proposed by the platform, validated by the recruiter) =================== */
 const AV_FR = { eligible:"Éligible", a_verifier:"À vérifier", non_eligible:"Non éligible" };
 let AVF = "a_valider";
-const avFilt = (k) => (a) => k === "tous" ? true : k === "valides" ? !!a.valide : k === "a_valider" ? !a.valide : !a.valide && a.propose?.statut === k;
+const avFilt = (k) => (a) => k === "tous" ? true : k === "valides" ? !!a.valide : k === "a_valider" ? !a.valide : k === "a_confirmer" ? !!(a.rdv && !a.rdv.confirmationAt) : !a.valide && a.propose?.statut === k;
 function avChip(statut, suffix = ""){ const s = el("span","avis-chip " + statut, (AV_FR[statut] || "—") + suffix); return s; }
 function avCount(items){ ADM.avis = new Map(items.map(a => [a.key, a])); const n = items.filter(a => !a.valide).length; const x = $("av-count"); if (x) x.textContent = n || ""; }
 // « ✉ » on the candidate's row: opens the recruiter's own mail software with the e-mail that fits the opinion
@@ -5015,13 +5025,31 @@ function pourquoiEligible(av){
   C.forEach(k => { if (k.id === "ecole") out.push("ta formation (" + k.detail.replace(/ \(.*\)$/, "") + ")"); if (k.id === "conseil") out.push("ton expérience en conseil ou en fonds d’investissement"); if (k.id === "etranger") out.push("ta formation à l’étranger (" + k.detail.replace(/ \(.*\)$/, "") + ")"); });
   return out.length ? out.join(", ").replace(/, ([^,]*)$/, " et $1") : "";
 }
-function mailFor(c, av){
-  const st = av?.valide || av?.propose?.statut || null, p = (c.prenom || "").trim(), poste = c.odooPoste || c.campagne || "";
-  const sign = "\n\nBien cordialement,\nL’équipe recrutement de Matine";
-  if (st === "eligible") { const why = pourquoiEligible(av);
-    return { objet:"Ta candidature chez Matine Consulting : la suite", corps:`Bonjour ${p},\n\nMerci pour ta candidature${poste ? " au poste « " + poste + " »" : ""}. Nous avons étudié ton dossier avec attention.\n\n${why ? "Ton profil répond à nos critères grâce à " + why + "." : "Ton profil répond à nos critères."} Nous souhaitons donc poursuivre le processus de recrutement avec toi.\n\n${av?.lien?.url ? "La prochaine étape est un entretien virtuel d’environ 20 minutes avec Lina, notre intervieweuse virtuelle. Avec ton lien personnel ci-dessous, tu peux soit passer ton entretien tout de suite avec Lina, soit choisir un créneau qui te convient :\n\n" + av.lien.url + "\n\nCe lien est personnel et valable jusqu’au " + new Date(av.lien.expiresAt).toLocaleDateString("fr-FR") + ". Prévois un ordinateur avec Chrome ou Edge, un micro et un endroit calme." : "La prochaine étape est un premier entretien. Nous t’enverrons très prochainement le lien pour réserver ton créneau ; merci de le faire dès réception."}\n\nN’hésite pas à répondre à ce message si tu as une question.` + sign }; }
-  if (st === "non_eligible") return { objet:"Ta candidature chez Matine Consulting", corps:`Bonjour ${p},\n\nMerci pour l’intérêt que tu portes à Matine Consulting et pour ta candidature${poste ? " au poste « " + poste + " »" : ""}.\n\nAprès une étude attentive de ton dossier, nous ne sommes pas en mesure d’y donner une suite favorable pour le moment. Nous te souhaitons une belle réussite dans tes projets.` + sign };
-  return { objet:"Ta candidature chez Matine Consulting", corps:`Bonjour ${p},\n\n` + sign };
+// the e-mail templates the recruiter edits (onglet Avis CV, « Modèles d'e-mails »), loaded from the server
+let MODELES = null;
+async function loadModeles(){ try { MODELES = (await adminApi("/api/admin/avis/modeles")).modeles; } catch {} return MODELES; }
+const fmtRdvMail = (ms) => new Date(ms).toLocaleString("fr-FR", { weekday:"long", day:"numeric", month:"long", hour:"2-digit", minute:"2-digit", timeZone:"Africa/Tunis" });
+function remplir(t, v){ return String(t || "").replace(/\{([a-z_]+)\}/g, (m, k) => v[k] != null && v[k] !== "" ? v[k] : m); }
+function varsOf(c, av){
+  return { prenom:(c.prenom || "").trim(), poste:c.odooPoste || c.campagne || "", lien:av?.lien?.url || "[le lien personnel apparaîtra après la validation « éligible »]",
+    date_fin_lien:av?.lien?.expiresAt ? new Date(av.lien.expiresAt).toLocaleDateString("fr-FR") : "", pourquoi:pourquoiEligible(av) || "ton parcours",
+    date_entretien:av?.rdv?.mode === "rdv" ? fmtRdvMail(av.rdv.debut) : av?.rdv ? "aujourd’hui, sans rendez-vous" : "", signature:MODELES?.signature || "L’équipe recrutement de Matine" };
+}
+function mailFor(c, av, type){
+  const st = av?.valide || av?.propose?.statut || null, t = type || (st === "eligible" ? "invitation" : st === "non_eligible" ? "refus" : null);
+  const v = varsOf(c, av);
+  if (!t || !MODELES?.[t]) return { objet:"Ta candidature chez Matine Consulting", corps:`Bonjour ${v.prenom},\n\n\n\nBien cordialement,\n${v.signature}` };
+  return { objet:remplir(MODELES[t].objet, v), corps:remplir(MODELES[t].corps, v) };
+}
+// lot 4: the candidate booked a slot → the confirmation e-mail (date, time, personal link), opened in one click
+function confirmLink(c, av){
+  if (!av?.rdv || !c.email) return null;
+  const m = mailFor(c, av, "confirmation"), b = el("button","btn sm" + (av.rdv.confirmationAt ? " ghost" : ""), av.rdv.confirmationAt ? "✉ Créneau confirmé" : "✉ Confirmer le créneau");
+  b.type = "button"; b.dataset.mail = "confirmation"; b.dataset.href = "mailto:" + encodeURIComponent(c.email) + "?subject=" + encodeURIComponent(m.objet) + "&body=" + encodeURIComponent(m.corps);
+  b.title = av.rdv.confirmationAt ? "Confirmation déjà ouverte le " + new Date(av.rdv.confirmationAt).toLocaleString("fr-FR") + " : la rouvrir" : "Ouvrir l’e-mail de confirmation du créneau dans votre messagerie";
+  b.style.cssText = "padding:3px 10px;font-size:13px";
+  b.onclick = async (e) => { e.stopPropagation(); try { await adminApi("/api/admin/avis/confirmation", "POST", { key:c.key }); av.rdv.confirmationAt = Date.now(); } catch {} location.href = b.dataset.href; };
+  return b;
 }
 function mailLink(c, av){
   const st = av?.valide || av?.propose?.statut || "libre", m = mailFor(c, av), b = el("button","btn ghost sm","✉ E-mail");
@@ -5052,6 +5080,33 @@ async function avValider(keys, statut, motif){
   try { avCount((await adminApi("/api/admin/avis")).items); } catch {}
   return r;
 }
+// « Modèles d'e-mails »: the recruiter edits the e-mails prepared after the human validation (invitation, refusal) and after
+// the booking of a slot (confirmation). Variables between braces are filled in when the e-mail is prepared.
+async function modelesCard(){
+  const k = card("Modèles d’e-mails"); k.id = "av-modeles";
+  let R; try { R = await adminApi("/api/admin/avis/modeles"); MODELES = R.modeles; } catch (e) { k.append(el("p","muted","Modèles indisponibles : " + e.message)); return k; }
+  k.append(el("p","small muted","Ces e-mails s’ouvrent dans votre messagerie quand vous cliquez « ✉ E-mail » (après votre validation de l’avis) ou « ✉ Confirmer le créneau » (après la réservation du candidat). Vous les relisez avant d’envoyer. Variables disponibles : " + Object.entries(R.variables).map(([v, d]) => "{" + v + "} " + d).join(" · ") + "."));
+  const sig = el("input"); sig.type = "text"; sig.id = "mo-signature"; sig.value = R.modeles.signature; sig.style.maxWidth = "420px";
+  const ls = el("label","small","Signature {signature}"); ls.htmlFor = "mo-signature"; k.append(ls, sig);
+  const champs = {};
+  ["invitation","refus","confirmation"].forEach(t => {
+    const m = R.modeles[t], sec = el("details"); sec.open = t === "invitation"; sec.style.marginTop = "12px";
+    sec.append(el("summary",null, m.titre + (m.modifie ? " · modifié" : "")));
+    const o = el("input"); o.type = "text"; o.id = "mo-" + t + "-objet"; o.value = m.objet;
+    const b = el("textarea"); b.id = "mo-" + t + "-corps"; b.rows = 12; b.value = m.corps; b.style.width = "100%";
+    const lo = el("label","small","Objet"); lo.htmlFor = o.id; const lb = el("label","small","Texte"); lb.htmlFor = b.id;
+    const rs = el("button","link","Revenir au modèle par défaut"); rs.type = "button"; rs.onclick = () => { o.value = R.defaut[t].objet; b.value = R.defaut[t].corps; };
+    sec.append(lo, o, lb, b, rs); k.append(sec); champs[t] = { o, b };
+  });
+  const msg = el("p","small muted"); const save = el("button","btn sm","Enregistrer les modèles"); save.id = "mo-save";
+  save.onclick = async () => { save.disabled = true; msg.textContent = "";
+    const body = { signature:sig.value }; Object.entries(champs).forEach(([t, f]) => { body[t] = { objet:f.o.value, corps:f.b.value }; });
+    try { const r = await adminApi("/api/admin/avis/modeles", "PUT", { modeles:body }); MODELES = r.modeles; msg.textContent = "Modèles enregistrés : les prochains e-mails les utiliseront."; renderAdmin(); }
+    catch (e) { msg.textContent = "Non enregistré : " + e.message; }
+    save.disabled = false; };
+  const row = el("div"); row.style.cssText = "display:flex;gap:10px;align-items:center;margin-top:12px"; row.append(save, msg); k.append(row);
+  return k;
+}
 async function renderAvis(){
   const box = $("avis-box"); box.innerHTML = "";
   let R; try { R = await adminApi("/api/admin/avis"); } catch (e) { box.append(el("p","muted","Avis indisponible : " + e.message)); return; }
@@ -5061,10 +5116,11 @@ async function renderAvis(){
   // filters
   const top = card("Avis à valider"); top.id = "av-top";
   const bar = el("div"); bar.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px";
-  [["a_valider","À valider"],["eligible","Proposés éligibles"],["a_verifier","À vérifier"],["non_eligible","Proposés non éligibles"],["valides","Validés"],["tous","Tous"]].forEach(([k, l]) => {
+  [["a_valider","À valider"],["a_confirmer","Créneaux à confirmer"],["eligible","Proposés éligibles"],["a_verifier","À vérifier"],["non_eligible","Proposés non éligibles"],["valides","Validés"],["tous","Tous"]].forEach(([k, l]) => {
     const b = el("button","btn sm" + (AVF === k ? "" : " ghost"), `${l} (${items.filter(avFilt(k)).length})`); b.dataset.f = k; b.onclick = () => { AVF = k; renderAvis(); }; bar.append(b); });
   top.append(bar);
-  const L = items.filter(avFilt(AVF)).sort((a, b) => String(b.c.createdAt || "").localeCompare(String(a.c.createdAt || "")));
+  // core-target schools first, then the complementary list, consulting, foreign school, to check, not eligible
+  const L = items.filter(avFilt(AVF)).sort((a, b) => (a.propose?.priorite ?? 9) - (b.propose?.priorite ?? 9) || String(b.c.createdAt || "").localeCompare(String(a.c.createdAt || "")));
   // batch validation of the ticked dossiers
   const sel = new Set();
   const acts = el("div"); acts.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px";
@@ -5086,9 +5142,9 @@ async function renderAvis(){
       const td0 = el("td"); td0.append(cb);
       const why = el("td"); why.append(el("div","small",a.propose?.raison || "—")); if (a.propose?.criteres) why.append(critList(a.propose.criteres, true)); const ex = a.propose?.preuves?.[0]?.extrait; if (ex) why.append(el("div","av-ex","« " + ex + " »"));
       const val = el("td"); if (a.valide) { val.append(avChip(a.valide)); val.append(el("div","small muted",(a.validePar || "") + (a.valideAt ? " · " + new Date(a.valideAt).toLocaleDateString("fr-FR") : ""))); } else val.append(el("span","small muted","à valider"));
-      if (a.valide === "eligible") val.append(suiviLien(a));
+      if (a.valide === "eligible") { val.append(suiviLien(a)); const cf = confirmLink(a.c, a); if (cf) { const w = el("div"); w.style.marginTop = "4px"; w.append(cf); val.append(w); } }
       const act = el("td"); act.style.whiteSpace = "nowrap"; const o = el("button","link","Ouvrir la fiche"); o.onclick = () => openSheet(a.c.id); act.append(o);
-      const pTd = el("td"); pTd.append(avChip(a.propose?.statut, " (proposé)"));
+      const pTd = el("td"); pTd.append(avChip(a.propose?.statut, " (proposé)")); if (a.propose?.niveauEcole) pTd.append(el("div","small " + (a.propose.niveauEcole === "coeur" ? "" : "muted"), a.propose.niveauEcole === "coeur" ? "★ Cœur de cible" : "Liste complémentaire"));
       tr.append(td0, el("td",null,((a.c.prenom || "") + " " + (a.c.nom || "")).trim() || "—"), el("td","small",a.c.campagne || a.c.campagneId || ""), pTd, why, val, act); t.append(tr);
     });
     all.onchange = () => { boxes.forEach(([cb, k]) => { cb.checked = all.checked; all.checked ? sel.add(k) : sel.delete(k); }); upd(); };
@@ -5100,6 +5156,7 @@ async function renderAvis(){
   rg.append(el("p","small",R.referentiels.regle || ""));
   rg.append(el("p","small muted",`Écoles : ${R.referentiels.ecoles.n} (liste ${R.referentiels.ecoles.source || "—"}, version ${R.referentiels.ecoles.version || "—"}) · cabinets et fonds : ${R.referentiels.structures.n} (version ${R.referentiels.structures.version || "—"}). Écoles reconnues : ${R.referentiels.ecoles.reconnues.join(", ")}.`));
   box.append(rg);
+  box.append(await modelesCard());
 }
 // on the sheet: the opinion, its reason, the extracts of the CV, the history; confirm or correct in one click
 function avisCard(c){
@@ -5125,6 +5182,7 @@ function avisCard(c){
     if (a.valide === "eligible") {
       const lk = el("div"); lk.id = "av-lien"; lk.style.cssText = "border-top:1px solid var(--line);padding-top:10px;margin-top:6px";
       lk.append(el("b",null,"Lien personnel du candidat"), suiviLien(a));
+      const cf = confirmLink(c, a); if (cf) { const w = el("div"); w.style.margin = "6px 0"; w.append(cf); lk.append(w); }
       const lr = el("div"); lr.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:6px";
       if (a.lien?.url) { const cp = el("button","btn ghost sm","Copier le lien"); cp.onclick = async () => { try { await navigator.clipboard.writeText(a.lien.url); cp.textContent = "Lien copié"; } catch { prompt("Lien personnel :", a.lien.url); } }; lr.append(cp); }
       const nl = el("button","link", a.lien?.url ? "Nouveau lien (l’ancien est désactivé)" : "Créer le lien"); nl.onclick = async () => { await adminApi("/api/admin/lien", "POST", { key:c.key, renouveler:!!a.lien?.url }).catch(e => alert(e.message)); try { avCount((await adminApi("/api/admin/avis")).items); } catch {} renderAdmin(); };

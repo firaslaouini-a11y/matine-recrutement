@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const AVIS_VERSION = 2; // 2: the three conditions are always examined (criteres)
+export const AVIS_VERSION = 3; // 2: the three conditions are always examined (criteres); 3: school level (cœur de cible / complémentaire) and ranking priority
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const STATUTS = { eligible: "Éligible", a_verifier: "À vérifier", non_eligible: "Non éligible" };
 
@@ -57,7 +57,8 @@ export const CRITERES = [
 export function avisCv({ texte, odoo = {} }, ref) {
   const text = String(texte || "");
   const crit = (id, etat, detail = "", extraitTxt = "") => ({ id, libelle: CRITERES.find(c => c.id === id).libelle, etat, detail, extrait: extraitTxt });
-  const out = (statut, regle, raison, criteres, preuves = [], indices = []) => ({ statut, regle, raison, criteres, preuves, indices, version: AVIS_VERSION });
+  const out = (statut, regle, raison, criteres, preuves = [], indices = []) => ({ statut, regle, raison, criteres, preuves, indices, version: AVIS_VERSION,
+    priorite: statut === "eligible" ? (regle === 2 ? 3 : 4) : statut === "a_verifier" ? 5 : 6 });
   if (text.replace(/\s+/g, " ").trim().length < 200) {
     const c2 = odoo.anneesConseil > 0 ? crit("conseil", "oui", `${odoo.anneesConseil} an(s) selon la fiche Odoo`) : crit("conseil", "inconnu", "CV illisible");
     if (odoo.anneesConseil > 0) return out("eligible", 2, "Expérience en conseil : fiche Odoo (CV illisible, à lire dans le PDF)", [crit("ecole", "inconnu", "CV illisible"), c2, crit("etranger", "inconnu", "CV illisible")],
@@ -74,8 +75,8 @@ export function avisCv({ texte, odoo = {} }, ref) {
   const hit = (list) => { for (const { k, re } of list) for (const l of lines) if (re.test(l.n)) return { k, extrait: extrait(text, l.at) }; return null; };
   const kw = (list) => (list || []).map(k => ({ k, re: new RegExp(`(^| )${esc(norm(k))}( |$)`) }));
 
-  // condition 1: a recognised school
-  const reconnues = ecoles.filter(x => x.e.reconnue), ambigues = ecoles.filter(x => x.e.ambigue), autres = ecoles.filter(x => !x.e.reconnue && !x.e.etrangere && !x.e.ambigue);
+  // condition 1: a recognised school, core-target ones first (« cœur de cible »), then the complementary list
+  const reconnues = ecoles.filter(x => x.e.reconnue).sort((a, b) => (a.e.niveau === "coeur" ? 0 : 1) - (b.e.niveau === "coeur" ? 0 : 1)), ambigues = ecoles.filter(x => x.e.ambigue), autres = ecoles.filter(x => !x.e.reconnue && !x.e.etrangere && !x.e.ambigue);
   const c1 = reconnues.length ? crit("ecole", "oui", reconnues.map(x => x.e.nom).join(", "), pr(reconnues[0], "ecole").extrait)
     : ambigues.length ? crit("ecole", "a_verifier", "à confirmer : " + ambigues.map(x => x.e.nom).join(", "), pr(ambigues[0], "ecole").extrait)
     : crit("ecole", "non", autres.length ? "école trouvée, hors des critères : " + autres.map(x => x.e.nom).join(", ") : "aucune école reconnue trouvée", autres[0] ? pr(autres[0], "ecole").extrait : "");
@@ -97,8 +98,9 @@ export function avisCv({ texte, odoo = {} }, ref) {
     : etr ? crit("etranger", "oui", "établissement hors de Tunisie", extrait(text, etr.at)) : crit("etranger", "non", "aucune école étrangère trouvée");
   const criteres = [c1, c2, c3];
 
-  // the decision, in the order of the rule
-  if (c1.etat === "oui") return out("eligible", 1, "École reconnue : " + c1.detail, criteres, reconnues.map(x => pr(x, "ecole")));
+  // the decision, in the order of the rule; « priorite » ranks the dossiers (1 = core-target school … 6 = not eligible)
+  if (c1.etat === "oui") { const coeur = reconnues[0].e.niveau === "coeur";
+    return { ...out("eligible", 1, "École reconnue" + (coeur ? " (cœur de cible)" : " (liste complémentaire)") + " : " + c1.detail, criteres, reconnues.map(x => pr(x, "ecole"))), niveauEcole: coeur ? "coeur" : "complementaire", priorite: coeur ? 1 : 2 }; }
   if (c2.etat === "oui") return out("eligible", 2, "Expérience en conseil ou en fonds d’investissement : " + c2.detail, criteres, preuves2, ambigues.map(x => pr(x, "ecole_ambigue")));
   if (c3.etat === "oui") return out("eligible", 3, "École étrangère : " + c3.detail, criteres, etrangeres.length ? etrangeres.map(x => pr(x, "ecole_etrangere")) : [{ type: "ecole_etrangere", libelle: "établissement hors de Tunisie", extrait: c3.extrait }]);
   if (c1.etat === "a_verifier" || c2.etat === "a_verifier") return out("a_verifier", null, [c1.etat === "a_verifier" && "École " + c1.detail, c2.etat === "a_verifier" && "Expérience en conseil : " + c2.detail].filter(Boolean).join(" · "), criteres,
