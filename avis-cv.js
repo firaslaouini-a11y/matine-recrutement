@@ -55,7 +55,7 @@ function find(text, lines, e) {
    The three conditions are ALWAYS examined (not only the first met), so that the recruiter sees, condition by condition,
    what was found in the CV: etat « oui », « a_verifier » (a hint to confirm), « non », or « inconnu » (CV unreadable). */
 export const CRITERES = [
-  { id: "ecole", libelle: "École reconnue (école d’ingénieurs publique tunisienne, IHEC Carthage, TBS, ENIT)" },
+  { id: "ecole", libelle: "École reconnue (cœur de cible : EPT, SUP’COM, ENIT, ESSAI, INSAT, ENSI, TBS, IHEC Carthage, ENSIT, ENIS, ENIM ; sinon une autre école d’ingénieurs publique tunisienne, hors INAT)" },
   { id: "conseil", libelle: "Expérience en conseil ou en fonds d’investissement (stage compris)" },
   { id: "etranger", libelle: "École étrangère" },
 ];

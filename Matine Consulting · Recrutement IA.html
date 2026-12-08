@@ -642,7 +642,7 @@ table.t.compact{min-width:0}
     <a class="logo-chip" href="#accueil"><img id="logo" alt="Matine Consulting"><span>Recrutement</span></a>
     <nav aria-label="Navigation">
       <a class="opt" href="#accueil" data-nav="accueil">Accueil</a>
-      <a href="https://mymatine.com/jobs/detail/intern-41" data-stage>Stages PFE</a>
+      <a href="https://mymatine.com/jobs/detail/intern-41" data-stage="nav">Stages PFE</a>
       <a href="#offres" data-nav="offres">Toutes les offres</a>
     </nav>
   </div>
@@ -754,8 +754,8 @@ table.t.compact{min-width:0}
 
     <div class="pfe-section-head"><div><h2>Comment postuler ?</h2></div></div>
     <div class="pfe-steps">
-      <div class="card"><span class="n">1</span><h3>Choisissez vos sujets</h3><p>Sélectionnez jusqu’à 3 sujets et classez-les par ordre de priorité.</p></div>
-      <div class="card"><span class="n">2</span><h3>Postulez en ligne</h3><p>Candidature, présélection, entretien avec Lina et court test de raisonnement : environ 40 minutes.</p></div>
+      <div class="card"><span class="n">1</span><h3>Découvrez les sujets</h3><p>Ils montrent la diversité de nos missions. Vous n’avez pas à en choisir : l’équipe attribue le sujet selon votre profil et les besoins des projets.</p></div>
+      <div class="card"><span class="n">2</span><h3>Postulez au programme</h3><p>Déposez votre CV sur mymatine.com. Si votre candidature est retenue, vous recevez un lien personnel pour l’entretien avec Lina et un court test de raisonnement.</p></div>
       <div class="card pfe-note"><h3>À ne pas oublier</h3><p><b>Une seule candidature par étudiant.</b> Les demandes multiples ne seront pas prises en compte.</p></div>
     </div>
     <div id="pfe-apply" style="margin-top:18px"></div>
@@ -772,7 +772,7 @@ table.t.compact{min-width:0}
   </div></div>
   <div class="wrap cj-body">
     <div id="jobs"></div>
-    <p class="small muted" style="margin:18px 0 0">Vous êtes étudiant en dernière année ? Postulez plutôt à un <a href="https://mymatine.com/jobs/detail/intern-41" data-stage>stage PFE sur mymatine.com</a>.</p>
+    <p class="small muted" style="margin:18px 0 0">Vous êtes étudiant en dernière année ? Postulez plutôt à un <a href="https://mymatine.com/jobs/detail/intern-41" data-stage="txt">stage PFE sur mymatine.com</a>.</p>
   </div>
 </main>
 
@@ -1609,7 +1609,11 @@ function route(){
   document.body.classList.toggle("rec-page", REC_PAGE);
   let v = "accueil";
   if (h === "admin") v = "admin";
-  else if (h === "postuler" || h === "stages-pfe") { location.replace(STAGE.url); return; } // PFE internships: apply on mymatine.com (no subject to choose here)
+  else if (h === "postuler" || h === "stages-pfe") {
+    // PFE_BOOK_ENABLED: the PFE Book is shown (one « Postuler au programme PFE » button); otherwise straight to mymatine.com
+    if (!STAGE.book) { if (STAGE.cfgLoaded) { location.replace(STAGE.url); return; } PUBLIC_CFG.then(() => route()); return; }
+    v = "postuler";
+  }
   else if (h === "espace") v = "espace";
   else if (h === "offres") v = "offres";
   else if (h === "intervieweur") v = "intervieweur";
@@ -1649,6 +1653,16 @@ const ESP_TEXT = {
   entretien: "Entretien terminé. Il vous reste le test de raisonnement.",
   termine: "Parcours terminé : votre dossier complet est en cours d’examen par l’équipe Matine Consulting, qui reviendra vers vous."
 };
+const ESP_STEPS_ODOO = ["Candidature reçue", "Réservation de l’entretien", "Entretien", "Test de raisonnement"];
+const ESP_RANK_ODOO = { invite:0, ouvert:0, candidature:0, presel:1, entretien:2, termine:3 };
+const ESP_TEXT_ODOO = {
+  invite: "Votre CV a bien été reçu. Il vous reste à réserver votre entretien, à le passer, puis le test de raisonnement.",
+  ouvert: "Votre CV a bien été reçu. Il vous reste à réserver votre entretien, à le passer, puis le test de raisonnement.",
+  candidature: "Votre CV a bien été reçu. Il vous reste à réserver votre entretien, à le passer, puis le test de raisonnement.",
+  presel: "Entretien réservé ou commencé. Il vous reste l’entretien avec Lina et le test de raisonnement.",
+  entretien: ESP_TEXT.entretien,
+  termine: ESP_TEXT.termine
+};
 async function candApi(p, body){
   const r = await fetch(p, body ? { method:"POST", headers:{ "content-type":"application/json", "x-mc":"1" }, body:JSON.stringify(body) } : { cache:"no-store" });
   const j = await r.json().catch(() => ({}));
@@ -1680,10 +1694,11 @@ async function renderEspace(){
     const card = el("section","card"); card.style.marginBottom = "16px";
     card.append(el("h3",null,d.campagne || "Candidature"));
     if (d.sujets?.length) card.append(el("p","small muted","Sujets choisis : " + d.sujets.map(id => pfeById(id)?.ref || id).join(" › ")));
-    const rank = ESP_RANK[d.statut] ?? -1;
+    // received from Odoo (personal link): the application is already made on mymatine.com; next the booking, the interview, the test
+    const odoo = d.source === "odoo", STEPS = odoo ? ESP_STEPS_ODOO : ESP_STEPS, rank = (odoo ? ESP_RANK_ODOO : ESP_RANK)[d.statut] ?? (odoo ? 0 : -1);
     const st = el("div","stepper"); st.style.margin = "14px 0";
-    ESP_STEPS.forEach((l, i) => { const s = el("div", i <= rank ? "done" : i === rank + 1 ? "now" : ""); s.append(el("i"), el("span",null,(i + 1) + ". " + l)); st.append(s); });
-    card.append(st, el("p",null,ESP_TEXT[d.statut] || "Candidature en cours."));
+    STEPS.forEach((l, i) => { const s = el("div", i <= rank ? "done" : i === rank + 1 ? "now" : ""); s.append(el("i"), el("span",null,(i + 1) + ". " + l)); st.append(s); });
+    card.append(st, el("p",null,(odoo ? ESP_TEXT_ODOO : ESP_TEXT)[d.statut] || (odoo ? ESP_TEXT_ODOO.invite : "Candidature en cours.")));
     // after the online journey: the recruitment stages, moved by the recruiter
     if (d.statut === "termine") {
       const L = etapesOf(d.camp), cur = etapeIdx(d.etape, d.camp, 0);
@@ -1955,38 +1970,18 @@ async function renderJobs(){
 }
 
 /* =================== PFE Book page (subjects as cards) + other offers =================== */
+// the one way to apply from the PFE Book: the PFE programme offer on mymatine.com (no subject chosen by the candidate)
+function pfeApplyBtn(cls){
+  const a = el("a", cls, "Postuler au programme PFE ↗"); a.href = STAGE.url; a.target = "_blank"; a.rel = "noopener"; a.dataset.pfeApply = "";
+  a.title = "Votre CV est déposé sur le site de Matine Consulting ; si votre candidature est retenue, vous recevez un lien personnel pour la suite.";
+  return a;
+}
 async function renderOffers(){
   renderPfeFilters(); renderPfeGrid();
-  await ready;
   const box = $("offers"), cta = $("pfe-apply"); box.innerHTML = ""; cta.innerHTML = "";
-  let list = [];
-  if (db) { try { const s = await db.collection("campagnes").get(); list = s.docs.map(d => ({ id:d.id, ...d.data() })).filter(c => c.visibilite !== "privee" && c.active !== false && !TYPE(c).embauche && TYPE(c).actif); } catch {} }
-  list.sort((a, b) => (a.demo ? 1 : 0) - (b.demo ? 1 : 0) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
-  PFEV.camp = list.find(c => c.pfe) || list.at(0) || null; // the campaign the subjects apply to
-  renderPfeGrid();
-  const c = el("div","card pfe-cta");
-  const t = el("div");
-  if (PFEV.camp) {
-    t.append(el("h3",null,"Prêt à faire de votre PFE votre premier impact ?"), el("p",null,"Candidature ouverte : « " + PFEV.camp.titre + " »" + (PFEV.camp.demo ? " (démo)" : "") + "."));
-    const go = applyBtn(PFEV.camp, "btn yellow lg", "Postuler maintenant"); if (!go.target) go.onclick = () => { try { sessionStorage.removeItem("mc_sujet"); } catch {} };
-    c.append(t, go);
-  } else {
-    t.append(el("h3",null,"Les candidatures ouvriront prochainement"), el("p",null, db ? "Revenez bientôt : aucune campagne n’est ouverte pour le moment." : "Les candidatures ne sont pas accessibles dans cette vue."));
-    c.append(t);
-  }
-  cta.append(c);
-  const others = list.filter(x => x !== PFEV.camp);
-  if (others.length) {
-    box.append(Object.assign(el("h2",null,"Autres offres"), { style:"margin-bottom:14px" }));
-    others.forEach(o => {
-      const card = el("div","card"); card.style.marginBottom = "14px";
-      const h = el("div"); h.style.cssText = "display:flex;justify-content:space-between;gap:12px;align-items:flex-start";
-      const tt = el("div"); tt.append(el("h3",null,o.titre)); if (o.demo) tt.append(el("span","pill demo","DÉMO"));
-      const go = applyBtn(o, "btn", "Postuler"); h.append(tt, go); card.append(h);
-      if (o.description) { const p = el("p","muted",o.description); p.style.margin = "10px 0 0"; card.append(p); }
-      box.append(card);
-    });
-  }
+  const c = el("div","card pfe-cta"), t = el("div");
+  t.append(el("h3",null,"Prêt à faire de votre PFE votre premier impact ?"), el("p",null,"Une seule candidature au programme PFE 2027 : le sujet vous est attribué ensuite par l’équipe, selon votre profil et les besoins des missions."));
+  c.append(t, pfeApplyBtn("btn yellow lg")); cta.append(c);
 }
 function renderPfeFilters(){
   const f = $("pfe-filters"); f.innerHTML = "";
@@ -2022,8 +2017,7 @@ function renderPfeGrid(){
     const tags = el("div","pfe-tags"); s.outils.slice(0, 4).forEach(o => tags.append(el("span",null,o)));
     const act = el("div","pfe-actions");
     const more = el("button","btn ghost sm","Voir le sujet"); more.type = "button"; more.onclick = () => openPfe(s.id);
-    const ap = el("button","btn sm","Postuler à ce sujet"); ap.type = "button"; ap.disabled = !PFEV.camp; ap.onclick = () => applyToSubject(s.id);
-    act.append(more, ap);
+    act.append(more); // no « apply to this subject »: one application to the programme, the subject is assigned internally
     a.append(ref, el("h3",null,s.fr), el("div","en",s.en), el("p",null,s.pitch), el("div","small muted", PFE_NIVEAU + " · " + PFE_DUREE.toLowerCase()), tags, act);
     g.append(a);
   });
@@ -2046,9 +2040,8 @@ function openPfe(id){
   right.append(blk("Profil du candidat", prof), blk("Formation", el("p",null,s.formation)), blk("Domaines d’expertise mobilisés", el("p",null,s.expertise)), blk("Compétences développées", el("p",null,s.competences)), blk("Méthodes & outils", tools));
   const bodyGrid = el("div","dlg-body"); bodyGrid.append(left, right);
   const foot = el("div","dlg-foot");
-  foot.append(el("span","small muted","Sujet proposé à titre indicatif : les stagiaires peuvent contribuer à différentes missions du cabinet."));
-  const ap = el("button","btn","Postuler à ce sujet"); ap.type = "button"; ap.disabled = !PFEV.camp; ap.onclick = () => applyToSubject(s.id);
-  foot.append(ap);
+  foot.append(el("span","small muted","Sujet proposé à titre indicatif : le sujet est attribué par l’équipe, et les stagiaires peuvent contribuer à différentes missions du cabinet."));
+  foot.append(pfeApplyBtn("btn"));
   body.append(head, bodyGrid, foot);
   if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
   x.focus();
@@ -2324,9 +2317,15 @@ const PUBLIC_CFG = window.__SELF_HOSTED ? fetch("/api/config/public").then(r => 
 // recruitment pipeline v2 and Odoo (switches of the server, off by default)
 const PIPE = { on:false, odoo:false, iv:false, kanban:true, data:null, ivs:[] };
 const APPLY = { url:"" }; // lot 4: apply on mymatine.com (server setting POSTULER_URL)
-// PFE internships: one offer on mymatine.com (server setting STAGE_URL); the PFE Book subjects are no longer shown
-const STAGE = { url:"https://mymatine.com/jobs/detail/intern-41" };
-PUBLIC_CFG.then(c => { if (/^https:\/\//.test(c.stageUrl || "")) { STAGE.url = c.stageUrl; document.querySelectorAll("a[data-stage]").forEach(a => a.href = STAGE.url); } });
+// PFE internships: one offer on mymatine.com (server setting STAGE_URL). With PFE_BOOK_ENABLED the PFE Book is shown to
+// everyone (subjects to read, no subject to choose) with one « Postuler au programme PFE » button; the subject is assigned internally.
+const STAGE = { url:"https://mymatine.com/jobs/detail/intern-41", book:false, cfgLoaded:false };
+PUBLIC_CFG.then(c => {
+  if (/^https:\/\//.test(c.stageUrl || "")) STAGE.url = c.stageUrl;
+  STAGE.book = !!c.pfeBook; STAGE.cfgLoaded = true; document.body.classList.toggle("pfe-book", STAGE.book);
+  document.querySelectorAll("a[data-stage]").forEach(a => { a.href = STAGE.url; if (STAGE.book && a.dataset.stage !== "txt") a.textContent = a.dataset.stage === "nav" ? "PFE Book 2027" : "Postuler au programme PFE"; });
+  if (STAGE.book) { const nav = document.querySelector('a[data-stage="nav"]'); if (nav) { nav.href = "#postuler"; nav.dataset.nav = "postuler"; } }
+});
 PUBLIC_CFG.then(() => renderHomeOffers()).catch(() => {});
 // personal link only (CANDIDAT_LIEN_SEUL_ENABLED): no account, erasure on request; the texts that promised them change
 PUBLIC_CFG.then(c => {
@@ -3612,6 +3611,31 @@ function doublonCard(c){
   }
   return k;
 }
+/* PFE programme (PFE_BOOK_ENABLED): the candidate applies to the programme, the recruiter assigns the subject here.
+   Saved in the evaluation (recruiters only), never in the dossier the candidate can read. */
+const isPfeCamp = (camp) => !!camp && (typeOf(camp) === "stage_pfe" || /intern|stage|pfe/i.test(String(camp.urlPostuler || "")));
+function sujetCard(c, camp){
+  if (!STAGE.book || !c.key || c.legacy || c.demo || !isPfeCamp(camp)) return null;
+  const k = card("Sujet PFE attribué"); k.id = "sujet-card"; k.style.marginBottom = "16px";
+  const cur = ADM.evals[c.key]?.sujetAttribue || null;
+  k.append(el("p","small muted","Information interne, non visible par le candidat. Le candidat postule au programme ; le sujet est attribué par l’équipe."));
+  if (c.sujets?.length) k.append(el("p","small","Sujets souhaités par le candidat (ancienne candidature) : " + c.sujets.map(pfeLabel).join(" › ")));
+  const sel = el("select"); sel.id = "sujet-sel"; sel.setAttribute("aria-label","Sujet PFE attribué");
+  sel.append(Object.assign(el("option",null,"Non attribué"), { value:"" }));
+  PFE_DOMAINS.forEach(d => { const g = el("optgroup"); g.label = d.label; PFE.filter(s => s.dom === d.id).forEach(s => g.append(Object.assign(el("option",null,s.ref + " · " + s.fr), { value:s.id }))); sel.append(g); });
+  sel.value = cur?.id || "";
+  const msg = el("span","small muted", cur ? "Attribué le " + fmtDate(cur.at) + (cur.par ? " par " + cur.par : "") + "." : "");
+  const b = el("button","btn sm","Enregistrer"); b.id = "sujet-save";
+  b.onclick = async () => {
+    b.disabled = true;
+    const v = sel.value ? { id:sel.value, at:nowIso(), par:ADM.user || "" } : null;
+    try { await writeEval(c.key, { sujetAttribue:v }); ADM.evals[c.key] = { ...(ADM.evals[c.key] || {}), sujetAttribue:v }; msg.textContent = v ? "Enregistré : " + pfeLabel(v.id) + "." : "Sujet retiré."; }
+    catch (e) { msg.textContent = "Échec de l’enregistrement : " + (e.message || "réessayez."); }
+    b.disabled = false;
+  };
+  const row = el("div"); row.style.cssText = "display:flex;gap:10px;align-items:center;flex-wrap:wrap"; row.append(sel, b, msg); k.append(row);
+  return k;
+}
 function rebuild(){
   const out = Object.entries(ADM.dossiers).map(([key, d]) => mergeC(key, d, ADM.evals[key] || {}));
   ADM.legacy.forEach(c => out.push({ ...c, id:"L:" + c.id, legacyId:c.id, legacy:true }));
@@ -4189,7 +4213,7 @@ function renderSheet(id, silent){
   sel.onchange = async () => { try { await saveDecision(c, { ...(c.decision || {}), statut:sel.value, at:nowIso() }); } catch { sel.value = c.decision?.statut || "En attente"; } };
   right.append(lab, sel, el("div","small muted",c.decision?.at ? "Mise à jour le " + fmtDate(c.decision.at) : "Aucune décision enregistrée"));
   hero.append(mid, right); box.append(hero);
-  { const sc = suppCard(c); if (sc) box.append(sc); const dc = doublonCard(c); if (dc) box.append(dc); }
+  { const sc = suppCard(c); if (sc) box.append(sc); const dc = doublonCard(c); if (dc) box.append(dc); const sj = sujetCard(c, camp); if (sj) box.append(sj); }
   if (c.key && c.source === "odoo" && (c.transcript?.length || ["entretien","termine"].includes(c.statut))) box.append(etape2Card(c, camp, g, reco, s));
   if (c.key && !c.legacy && !c.demo) box.append(avisCard(c));
   if (c.key && c.odooId && PIPE.odoo) box.append(odooCard(c));
@@ -5227,9 +5251,11 @@ function avCount(items){ ADM.avis = new Map(items.map(a => [a.key, a])); const n
 // (invitation when eligible, refusal when not). The platform sends nothing itself; the recruiter reads and sends.
 // the eligibility conditions, one line each: met (✓), to confirm (?), not met (✗), unknown (CV unreadable)
 const CRIT_MARK = { oui:["✓","Remplie"], a_verifier:["?","À confirmer"], non:["✗","Non remplie"], inconnu:["…","Inconnue (CV illisible)"] };
+// current wording of each condition (same as avis-cv.js): an opinion saved before a wording change shows the current rule
+const CRIT_LIB = { ecole:"École reconnue (cœur de cible : EPT, SUP’COM, ENIT, ESSAI, INSAT, ENSI, TBS, IHEC Carthage, ENSIT, ENIS, ENIM ; sinon une autre école d’ingénieurs publique tunisienne, hors INAT)" };
 function critList(criteres, compact = false){
   const ul = el("ul","crit-list" + (compact ? " compact" : ""));
-  (criteres || []).forEach(k => { const [m, t] = CRIT_MARK[k.etat] || ["·",""]; const li = el("li","crit " + k.etat); li.append(el("b","crit-m",m), el("span",null,(compact ? k.libelle.replace(/ \(.*\)$/, "") : k.libelle) + " : " + (k.detail || t)));
+  (criteres || []).forEach(k => { const [m, t] = CRIT_MARK[k.etat] || ["·",""]; const li = el("li","crit " + k.etat); const lib = CRIT_LIB[k.id] || k.libelle || ""; li.append(el("b","crit-m",m), el("span",null,(compact ? lib.replace(/ \(.*\)$/, "") : lib) + " : " + (k.detail || t)));
     if (!compact && k.extrait) li.append(el("div","av-ex","« " + k.extrait + " »")); li.title = t; ul.append(li); });
   return ul;
 }

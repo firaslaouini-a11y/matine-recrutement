@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 4.7.2 (8 décembre 2026) : étape 1 du complément (corrections d'affichage, lot 4 PFE Book)
+
+- **« Mon espace candidat », dossier reçu d'Odoo :** les étapes du parcours s'affichent (Candidature reçue › Réservation de l'entretien › Entretien › Test de raisonnement), avec le texte qui correspond.
+- **Condition d'éligibilité « école » :** libellé à la règle actuelle (cœur de cible EPT, SUP'COM, ENIT, ESSAI, INSAT, ENSI, TBS, IHEC Carthage, ENSIT, ENIS, ENIM ; sinon une autre école d'ingénieurs publique, hors INAT). Les avis déjà enregistrés s'affichent aussi avec ce libellé.
+- **Lot 4. PFE Book** (interrupteur `PFE_BOOK_ENABLED`, désactivé par défaut ; désactivé, rien ne change) :
+  - le PFE Book (8 sujets, filtres, fiche de chaque sujet) est visible par tous, depuis le menu « PFE Book 2027 » ;
+  - un seul bouton « Postuler au programme PFE », vers l'offre PFE de mymatine.com ; plus de « Postuler à ce sujet » ni de choix de sujets ;
+  - le recruteur attribue le sujet dans la fiche (carte « Sujet PFE attribué »), enregistré dans l'évaluation : jamais visible par le candidat.
+  - Tests : `lot-z` (23).
+
 ## 4.7.0 (8 décembre 2026) : complément, lots 1 à 3
 
 - **Lot 1. Plus de mention « IA » à propos de Lina côté candidat.**

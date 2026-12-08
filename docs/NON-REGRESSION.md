@@ -26,6 +26,7 @@ Le tag `v3-avant-pipeline` est mentionné dans ce document mais n'en fait pas pa
 | `PIPELINE_V2_ENABLED` | Aucun onglet Pipeline, aucun formulaire de feedback, aucune file d'e-mails, aucun rôle Intervieweur : l'application se comporte exactement comme la version `v3-avant-pipeline`. |
 | `ODOO_SYNC_ENABLED` (depuis la 4.2.0) | `false` : aucune lecture automatique. L'onglet Odoo reste disponible pour la « Lecture à blanc » et pour « Recevoir ce lot » (1 à 10 candidatures, seulement sur clic du recruteur, pour tester pas à pas). Absent : l'ancien `ODOO_ENABLED` décide. |
 | `ODOO_ENABLED` (ancien nom) | Sans `ODOO_SYNC_ENABLED` : les routes `/api/odoo/*` répondent 404, aucun échange avec Odoo. |
+| `PFE_BOOK_ENABLED` (depuis la 4.7.2) | Le PFE Book reste masqué : `#postuler` et le menu « Stages PFE » mènent directement à l'offre PFE de mymatine.com, et la fiche n'a pas de carte « Sujet PFE attribué ». |
 
 Leur état s'affiche dans l'onglet Système (mode administrateur).
 
