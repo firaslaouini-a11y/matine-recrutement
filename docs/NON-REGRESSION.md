@@ -84,6 +84,12 @@ Tout ce qui est décrit dans `ETAT-ET-PROMPTS.txt` (partie 1) doit fonctionner �
 
 **Règle** : aucune migration ne supprime ni ne renomme une colonne ou un champ existant.
 
+## Mise en production 4.7.2 (8 décembre 2026)
+
+- Tag `v5.7.2-pfe-book` (commit `f9133a9`). Tests avant envoi : 1 042/1 042. Aucune migration ; 317/317 documents. Test et production alignés.
+- `PFE_BOOK_ENABLED` absent de `.env.production` : PFE Book masqué, comme avant.
+- Retour arrière : redéployer `v5.7.1-revue-secu`.
+
 ## Mise en production des parties 1 et 2 (8 décembre 2026)
 
 - Étiquettes : `v4-pipeline` (partie 1, pipeline) et `v5-odoo` (partie 2, recueil des CV d'Odoo), posée sur le commit déployé.
