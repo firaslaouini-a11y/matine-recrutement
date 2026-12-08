@@ -75,7 +75,9 @@ export function scoreCandidate(d, ev, camp, cles) {
   const lg = d.logique ? scoreLogic(d.logique, cles, d.ltServeur) : null;
   const s = { cv: ev?.cv?.adequation, formation: ev?.cv?.formation_experience, questionnaire: q, entretien: ev?.eval?.entretienScore, logique: lg?.score };
   const w = W(camp); let num = 0, den = 0; const missing = [];
-  for (const k of COMPS) { if (typeof s[k] === "number" && isFinite(s[k])) { num += w[k] * s[k]; den += w[k]; } else if (w[k] > 0) missing.push(k); }
+  // a candidate received from Odoo has no pre-selection questionnaire in his journey: not applicable (same as the page's naOf)
+  const na = d?.source === "odoo" ? new Set(["questionnaire"]) : null;
+  for (const k of COMPS) { if (na?.has(k)) continue; if (typeof s[k] === "number" && isFinite(s[k])) { num += w[k] * s[k]; den += w[k]; } else if (w[k] > 0) missing.push(k); }
   const score = den ? Math.round(num / den) : null, complete = den > 0 && missing.length === 0;
   const t = T(camp);
   const reco = !complete || score == null ? "na" : score >= t.haut ? "rec" : score >= t.moyen ? "rev" : "np";

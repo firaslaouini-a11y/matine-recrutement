@@ -291,11 +291,14 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
         erreurs24h: db.prepare("SELECT COUNT(*) AS n FROM odoo_events WHERE statut = 'erreur' AND at >= ?").get(t - 864e5).n },
       postesEnAttente: db.prepare("SELECT job_id, job_nom, COUNT(*) AS n FROM odoo_links WHERE statut = 'attente_poste' GROUP BY job_id, job_nom ORDER BY n DESC").all(),
       postesConnus: db.prepare("SELECT job_id, job_nom, COUNT(*) AS n FROM odoo_links WHERE job_id IS NOT NULL GROUP BY job_id, job_nom ORDER BY job_nom").all(),
-      dernieres: db.prepare("SELECT odoo_id, key, statut, job_nom, created_at, updated_at FROM odoo_links ORDER BY (key IS NULL), created_at DESC, odoo_id DESC LIMIT 60").all().map(l => {
-        const d = l.key ? docData(`dossiers/${l.key.split("__")[0]}/c/${l.key.split("__")[1]}`) : null;
-        return { ...l, lien: odooLien(l.odoo_id), candidat: d ? `${d.prenom || ""} ${d.nom || ""}`.trim() : null, email: d?.email || null, campagne: d?.campagne || null,
-          cv: d ? (d.cvAsset ? (usableText(d.cvTexte) ? "texte lu" : "texte illisible") : "pas encore déposé") : null };
-      }),
+      // one light query (only the fields shown), not one full dossier read per row
+      dernieres: db.prepare(`SELECT l.odoo_id, l.key, l.statut, l.job_nom, l.created_at, l.updated_at, d.path AS dpath,
+          json_extract(d.data, '$.prenom') AS prenom, json_extract(d.data, '$.nom') AS nom, json_extract(d.data, '$.email') AS email, json_extract(d.data, '$.campagne') AS campagne,
+          json_extract(d.data, '$.cvAsset') AS cvAsset, LENGTH(TRIM(COALESCE(json_extract(d.data, '$.cvTexte'), ''))) AS lt, LOWER(TRIM(COALESCE(json_extract(d.data, '$.cvTexte'), ''))) = 'application' AS app
+        FROM odoo_links l LEFT JOIN docs d ON l.key IS NOT NULL AND d.path = 'dossiers/' || substr(l.key, 1, 32) || '/c/' || substr(l.key, 35)
+        ORDER BY (l.key IS NULL), l.created_at DESC, l.odoo_id DESC LIMIT 1000`).all().map(r => ({ odoo_id: r.odoo_id, key: r.key, statut: r.statut, job_nom: r.job_nom, created_at: r.created_at, updated_at: r.updated_at,
+          lien: odooLien(r.odoo_id), candidat: r.dpath ? `${r.prenom || ""} ${r.nom || ""}`.trim() : null, email: r.dpath ? r.email || null : null, campagne: r.dpath ? r.campagne || null : null,
+          cv: r.dpath ? (r.cvAsset ? (r.lt >= 200 && !r.app ? "texte lu" : "texte illisible") : "pas encore déposé") : null })),
       correspondances: postes(), evenements: db.prepare("SELECT at, type, odoo_id, statut, detail FROM odoo_events ORDER BY id DESC LIMIT 30").all() };
   }
   // cfg.autoCampagne: an Odoo job not linked yet gets its own campaign (« Odoo · <job> », INACTIVE: never shown to

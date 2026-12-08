@@ -102,7 +102,7 @@ async function main() {
   // ---- the platform: production switches, fake Odoo, fresh data
   const sw = prodSwitches();
   fs.rmSync(DATA, { recursive: true, force: true }); fs.mkdirSync(DATA, { recursive: true });
-  const ENV = { ...process.env, ...sw, DATA_DIR: DATA, ADMIN_PASSWORD: PW, ADMIN_USER: USER, ANTHROPIC_API_KEY: "", COOKIE_SECURE: "false", PORT: String(PORT),
+  const ENV = { ...process.env, ...sw, HOST: "127.0.0.1", DATA_DIR: DATA, ADMIN_PASSWORD: PW, ADMIN_USER: USER, ANTHROPIC_API_KEY: "", COOKIE_SECURE: "false", PORT: String(PORT),
     ODOO_ENABLED: "", ODOO_DEPUIS: "", ODOO_URL: `http://localhost:${FAKE}`, ODOO_DB: "Test", ODOO_USER: "test", ODOO_PASSWORD: "test", ODOO_SYNC_SINCE: since };
   const srv = spawn(process.execPath, [path.join(APP, "server.js")], { cwd: APP, env: ENV, stdio: "ignore" });
   process.on("SIGINT", () => { srv.kill(); process.exit(0); });

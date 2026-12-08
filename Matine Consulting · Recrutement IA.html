@@ -1602,8 +1602,8 @@ function route(){
   let h = (location.hash || "#accueil").slice(1);
   // the recruiter space opens only at /recruteur; on the candidate site its addresses lead to the home page
   if (window.__SELF_HOSTED) {
-    if (REC_PAGE && h !== "intervieweur") h = "admin";
-    else if (!REC_PAGE && (h === "admin" || h === "intervieweur")) { h = "accueil"; window.history.replaceState(null, "", location.pathname + location.search + "#accueil"); }
+    if (REC_PAGE && h !== "intervieweur") { ADM_ROUTE = h.startsWith("admin/") ? h.slice(6) : ""; h = "admin"; }
+    else if (!REC_PAGE && (h === "admin" || h.startsWith("admin/") || h === "intervieweur")) { h = "accueil"; window.history.replaceState(null, "", location.pathname + location.search + "#accueil"); }
   }
   document.body.classList.toggle("rec-page", REC_PAGE);
   let v = "accueil";
@@ -1615,7 +1615,11 @@ function route(){
   else if (h.startsWith("c-") || h.startsWith("e-") || h.startsWith("lien-")) v = "parcours";
   // the browser « Back » during the interview or the test: the candidate is asked first, and stays by default
   if ((IV.running || LT.running) && v !== "parcours" && J.hash) {
-    if (!confirm("Votre " + (IV.running ? "entretien" : "test") + " est en cours. Quitter cette page l’interrompt. Voulez-vous vraiment quitter ?")) { window.history.pushState(null, "", location.pathname + location.search + "#" + J.hash); return; }
+    if (!confirm("Votre " + (IV.running ? "entretien" : "test") + " est en cours. Si vous quittez cette page, le micro est coupé mais le temps continue de s’écouler ; vous pourrez revenir avec votre lien personnel. Quitter quand même ?")) { window.history.pushState(null, "", location.pathname + location.search + "#" + J.hash); return; }
+    // leaving: the microphone and Lina's voice really stop (the answer already dictated is kept)
+    try { if (listening && dict) dict.stop(); } catch {}
+    try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch {}
+    try { if (tts?.stop) tts.stop(); } catch {}
   }
   document.querySelectorAll(".view").forEach(e => e.classList.toggle("on", e.id === "v-" + v));
   document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === v));
@@ -1625,7 +1629,7 @@ function route(){
   if (v === "espace") renderEspace();
   if (v === "offres") renderJobs();
   if (v === "parcours") openJourney(h);
-  if (v === "admin") initAdmin();
+  if (v === "admin") { initAdmin(); applyAdminRoute(); }
   if (v === "intervieweur") renderIntervieweur();
 }
 window.addEventListener("hashchange", route);
@@ -2147,6 +2151,8 @@ async function linaStart(){ await saveC({ statut:"presel", reservationAt:nowIso(
 // entry point: already booked → the follow-up; otherwise the booking screen
 async function linaBook(msg){
   try { await linaLoad(); } catch (e) { stepper("book"); show("s-book"); flash("bk-msg", "Les créneaux ne peuvent pas être chargés : " + (e.message || "réessayez dans un instant.")); return; }
+  // one interview per person: already passed for another application → nothing to book
+  if (LB.L.dejaPasse) { stepper("done"); okScreen("Vous avez déjà passé votre entretien", "Vous avez déjà passé l’entretien avec Lina pour une autre candidature : l’équipe Matine Consulting étudie votre dossier et reviendra vers vous.", null, null); return; }
   if (LB.L.rdv && !msg) { linaStatus(); return; }
   bookScreen(msg);
 }
@@ -2505,7 +2511,9 @@ async function decideMode(){
   if (!(await micAllowed())) { if (oralOblig()) return "bloque:micro_refuse"; setMode("ecrit", "micro_refuse", true, pr.diag); return "ecrit"; }
   let r = null;
   try { const x = await fetch("/api/oral/reserve", { method:"POST", headers:{ "content-type":"application/json", "x-mc":"1" }, body:JSON.stringify({ camp:J.campId }) });
-    if (x.status === 409) { const j = await x.json().catch(() => ({})); J.creneauMsg = j.error?.message || ""; return "creneau"; } // lot 4: outside the booked slot
+    if (x.status === 409) { const j = await x.json().catch(() => ({}));
+      if (j.error?.code === "deja_passe") { J.dejaMsg = j.error.message; return "deja"; } // the same person already passed it in another dossier
+      J.creneauMsg = j.error?.message || ""; return "creneau"; } // lot 4: outside the booked slot
     r = x.ok ? await x.json() : null; } catch {}
   if (r && !r.ok) {
     if (r.behavior === "report" || oralOblig()) return "report";
@@ -2907,6 +2915,7 @@ $("b-iv").addEventListener("click", async () => {
   $("b-iv").disabled = true;
   const mode = await decideMode();
   if (mode === "creneau") { $("b-iv").disabled = false; linaBook(J.creneauMsg); return; } // lot 4: back to the booking
+  if (mode === "deja") { $("b-iv").disabled = false; stepper("done"); okScreen("Entretien déjà passé", J.dejaMsg || "Vous avez déjà passé votre entretien avec Lina.", null, null); return; }
   if (String(mode).startsWith("bloque:")) {
     // mandatory oral interview: it does not start in writing; the candidate is told what to fix, then retries
     $("b-iv").disabled = false;
@@ -3541,13 +3550,40 @@ function mergeC(key, d, ev){
   return { ...d, id:key, key, cv:ev.cv || null, eval:ev.eval || null, decision:ev.decision || null, evalErreur:ev.erreur || null,
     questionnaire:q, logique: d.logique ? scoreLogic(d.logique, ADM.cles, d.ltServeur) : null };
 }
+/* the same person in several dossiers (same e-mail, or same phone: 8 last digits): one interview with Lina per person,
+   the server refuses a second one unless the recruiter allows it (« Autoriser un second entretien » on the sheet) */
+const normMailC = (e) => String(e || "").trim().toLowerCase();
+const normTelC = (t) => { const x = String(t || "").replace(/\D/g, ""); return x.length >= 8 ? x.slice(-8) : ""; };
+function doublonsOf(L){
+  const by = new Map(), out = new Map(), add = (k, c) => { if (!k) return; if (!by.has(k)) by.set(k, []); by.get(k).push(c); };
+  L.filter(c => c.key && !c.demo && !c.legacy && !c.anonymiseAt).forEach(c => { add("m:" + normMailC(c.email), c); const t = normTelC(c.tel); if (t) add("t:" + t, c); });
+  by.forEach((g, k) => { if (k === "m:" || g.length < 2) return; g.forEach(c => { const s = out.get(c.key) || new Map(); g.filter(o => o.key !== c.key).forEach(o => s.set(o.key, o)); out.set(c.key, s); }); });
+  return new Map([...out].map(([k, s]) => [k, [...s.values()]]));
+}
+const campTitre = (o) => o.odooPoste || ADM.camps.find(x => x.id === o.campagneId)?.titre || o.campagneId || "—";
+function doublonCard(c){
+  const others = ADM.doublons?.get(c.key) || []; if (!others.length) return null;
+  const k = card("Déjà candidat"); k.id = "doublon-card"; k.style.marginBottom = "16px";
+  const passe = others.some(o => o.ivServeur), moi = !!c.ivServeur;
+  k.append(el("p",null, "Cette personne a " + (others.length > 1 ? others.length + " autres dossiers" : "un autre dossier") + " (même e-mail ou même téléphone) :"));
+  const ul = el("ul","list"); others.forEach(o => { const li = el("li","small"); li.append(campTitre(o) + " · " + (STATUT_FR[o.statut] || o.statut || "—") + (o.ivServeur ? " · entretien avec Lina déjà commencé" : "") + " · ");
+    const b = el("button","link","Ouvrir"); b.onclick = () => openSheet(o.id); li.append(b); ul.append(li); }); k.append(ul);
+  if (passe && !moi) {
+    k.append(Object.assign(el("div","alert warn"), { textContent: c.doublonAutorise ? "Second entretien autorisé le " + fmtDate(c.doublonAutorise) + "." : "Un seul entretien avec Lina par personne : le second est bloqué pour ce dossier (le candidat voit « Vous avez déjà passé votre entretien »)." }));
+    const b = el("button","btn ghost sm", c.doublonAutorise ? "Bloquer de nouveau" : "Autoriser un second entretien"); b.id = "doublon-autoriser";
+    b.onclick = async () => { b.disabled = true; try { await adminApi("/api/admin/avis/autoriser-second", "POST", { key:c.key, autoriser:!c.doublonAutorise }); await reloadDossier(c); } catch (e) { alert(e.message); } b.disabled = false; };
+    k.append(b);
+  }
+  return k;
+}
 function rebuild(){
   const out = Object.entries(ADM.dossiers).map(([key, d]) => mergeC(key, d, ADM.evals[key] || {}));
   ADM.legacy.forEach(c => out.push({ ...c, id:"L:" + c.id, legacyId:c.id, legacy:true }));
   ADM.invites.filter(i => !out.some(c => c.invitation && c.invitation === i.id))
     .forEach(i => out.push({ ...i, id:"I:" + i.id, inviteId:i.id, invitation:i.id, statut:"invite" }));
   ADM.cands = out;
-  renderAdmin(); runQueue(); autoEvalRegles();
+  ADM.doublons = doublonsOf(out);
+  renderAdmin(); runQueue(); autoEvalRegles(); dossiersCharges();
 }
 const DLOAD = {};
 function onIndex(s){
@@ -3558,11 +3594,20 @@ function onIndex(s){
       const key = EKEY(doc.id, campId); keep.add(key);
       const stamp = (ix.maj || "") + "|" + st;
       if (DLOAD[key] === stamp) return; DLOAD[key] = stamp;
-      db.doc(DPATH(doc.id, campId)).get().then(d => { if (d.exists) ADM.dossiers[key] = { ...d.data(), uid:doc.id, campagneId:campId }; else delete ADM.dossiers[key]; rebuild(); }).catch(() => { delete DLOAD[key]; });
+      DPEND++;
+      db.doc(DPATH(doc.id, campId)).get().then(d => { DPEND--; if (d.exists) ADM.dossiers[key] = { ...d.data(), uid:doc.id, campagneId:campId }; else delete ADM.dossiers[key]; rebuild(); }).catch(() => { DPEND--; delete DLOAD[key]; rebuild(); });
     });
   });
   Object.keys(ADM.dossiers).forEach(k => { if (!keep.has(k)) { delete ADM.dossiers[k]; delete DLOAD[k]; } });
+  ADM.indexSeen = true;
   rebuild();
+}
+// dossiers loaded (index read, every dossier fetched): a tab opened before (deep link, reload) is drawn again once, with them
+let DPEND = 0;
+function dossiersCharges(){
+  if (ADM.dossiersLoaded || !ADM.indexSeen || DPEND > 0) return;
+  ADM.dossiersLoaded = true;
+  if (REC_PAGE && ["emails","odoo","avis"].includes(ADM.tab)) setTab(ADM.tab, { fromRoute:true });
 }
 async function reloadDossier(c){
   if (!c?.key) return;
@@ -3792,7 +3837,7 @@ function watchSession(){
 $("adm-login").addEventListener("submit", async (e) => {
   e.preventDefault();
   const er = $("adm-login-err"); er.classList.add("hidden");
-  try { await window.__claudeShim.login($("adm-pw").value, $("adm-user").value); $("adm-pw").value = ""; Object.keys(DLOAD).forEach(k => delete DLOAD[k]); initAdmin(); }
+  try { await window.__claudeShim.login($("adm-pw").value, $("adm-user").value); $("adm-pw").value = ""; Object.keys(DLOAD).forEach(k => delete DLOAD[k]); ADM.dossiersLoaded = false; await initAdmin(); applyAdminRoute(); } // back to the tab of the address
   catch (x) { er.textContent = x?.code === "rate_limited" ? "Trop de tentatives. Réessayez dans 15 minutes." : "Identifiant ou mot de passe incorrect."; er.classList.remove("hidden"); }
 });
 $("adm-logout").addEventListener("click", async () => { try { await window.__claudeShim.logout(); } catch {} location.reload(); });
@@ -3804,9 +3849,24 @@ $("show-demo").addEventListener("change", renderAdmin);
 { let on = false; try { on = localStorage.getItem("mc_adm_tech") === "1"; } catch {} if (window.__MC_TEST && !window.__MC_HRVIEW) on = true;
   const t = $("adm-tech"); t.checked = on; document.body.classList.toggle("adm-tech", on);
   t.addEventListener("change", () => { document.body.classList.toggle("adm-tech", t.checked); try { localStorage.setItem("mc_adm_tech", t.checked ? "1" : "0"); } catch {} if (!t.checked && ADM.tab === "integ") setTab("overview"); }); }
-function setTab(t){
+/* the recruiter space keeps its place in the address (/recruteur#admin/<tab>, #admin/fiche/<id>): the browser « Back »
+   and « Forward » move between tabs and sheets, and a reload keeps the tab open */
+let ADM_ROUTE = "";
+const ADM_TABS = ["overview","cands","pipeline","emails","avis","odoo","camps","audit","integ","systeme"];
+function applyAdminRoute(){
+  if (!window.__SELF_HOSTED || !REC_PAGE) return;
+  const r = ADM_ROUTE;
+  let fiche = null; if (r.startsWith("fiche/")) { try { fiche = decodeURIComponent(r.slice(6)); } catch { fiche = null; } } // a malformed address must not break the page
+  if (fiche) { ADM.sheet = fiche; setTab("sheet", { fromRoute:true }); }
+  else setTab(ADM_TABS.includes(r) ? r : "overview", { fromRoute:true });
+}
+function setTab(t, opts = {}){
   if (t === "pipeline" && !PIPE.kanban) t = "cands"; // the kanban board is switched off (KANBAN_ENABLED=false)
-  ADM.tab = t; if (t !== "sheet") ADM.sheet = null;
+  ADM.tab = t;
+  if (REC_PAGE && window.__SELF_HOSTED && !opts.fromRoute) {
+    const want = "#admin/" + (t === "sheet" ? "fiche/" + encodeURIComponent(ADM.sheet || "") : t);
+    if (location.hash !== want) window.history.pushState(null, "", location.pathname + location.search + want);
+  } if (t !== "sheet") ADM.sheet = null;
   document.querySelectorAll(".side a[data-tab]").forEach(a => a.classList.toggle("on", a.dataset.tab === (t === "sheet" ? "cands" : t)));
   ["overview","cands","sheet","pipeline","emails","avis","odoo","camps","audit","integ","systeme"].forEach(x => $("tab-" + x).classList.toggle("hidden", x !== t));
   if (t === "pipeline") renderPipeline();
@@ -3946,6 +4006,7 @@ function renderTable(){
     const tdS = el("td"); const cb = el("input"); cb.type = "checkbox"; cb.disabled = !x.g.complete; cb.checked = ADM.sel.has(c.id); cb.setAttribute("aria-label","Comparer"); cb.onclick = (e) => { e.stopPropagation(); cb.checked ? ADM.sel.add(c.id) : ADM.sel.delete(c.id); updCompare(); }; tdS.append(cb);
     const who = el("td"); const nm = el("div"); nm.style.fontWeight = "600"; nm.textContent = (c.prenom || "—") + " " + (c.nom || ""); if (c.demo) nm.append(" ", el("span","pill demo","DÉMO")); if (c.odooId) nm.append(" ", el("span","chip","Odoo"));
     const av = c.key && ADM.avis?.get(c.key); if (av) nm.append(" ", avChip(av.valide || av.propose?.statut, av.valide ? "" : " (proposé)"));
+    const dup = ADM.doublons?.get(c.key); if (dup?.length) nm.append(" ", Object.assign(el("span","chip doublon-chip","Déjà candidat"), { title:"Autre dossier : " + dup.map(campTitre).join(", ") }));
     const pdf = pdfLink(c); if (pdf) nm.append(" ", pdf);
     if (c.email && !c.demo) nm.append(" ", mailLink(c, av));
     const cf = !c.demo && confirmLink(c, av); if (cf) nm.append(" ", cf);
@@ -4042,6 +4103,7 @@ function renderSheet(id, silent){
   sel.onchange = async () => { try { await saveDecision(c, { ...(c.decision || {}), statut:sel.value, at:nowIso() }); } catch { sel.value = c.decision?.statut || "En attente"; } };
   right.append(lab, sel, el("div","small muted",c.decision?.at ? "Mise à jour le " + fmtDate(c.decision.at) : "Aucune décision enregistrée"));
   hero.append(mid, right); box.append(hero);
+  { const dc = doublonCard(c); if (dc) box.append(dc); }
   if (c.key && c.source === "odoo" && (c.transcript?.length || ["entretien","termine"].includes(c.statut))) box.append(etape2Card(c, camp, g, reco, s));
   if (c.key && !c.legacy && !c.demo) box.append(avisCard(c));
   if (c.key && c.odooId && PIPE.odoo) box.append(odooCard(c));
@@ -4464,12 +4526,36 @@ function renderIvAdmin(){
   const row = el("div"); row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"; [lo, no, ro].forEach(x => { x.style.width = "auto"; x.style.minWidth = "160px"; }); row.append(lo, no, ro, add); box.append(row);
 }
 /* ---- « E-mails à envoyer »: drafts to read, edit, then send (Odoo, part 2) or copy and mark as sent by hand */
-async function renderEmails(){
-  const box = $("em-list"); box.innerHTML = "";
-  let E; try { E = await adminApi("/api/admin/emails?statut=" + $("em-statut").value); } catch { box.append(el("p","muted","File indisponible.")); return; }
+/* pagination shared by the long lists (opinions on the CV, applications seen in Odoo, e-mails): « ‹ Précédent 1 2 … Suivant › » */
+const PAGES = {};
+function paginate(id, list, per){
+  const pages = Math.max(1, Math.ceil(list.length / per)); PAGES[id] = Math.min(Math.max(1, PAGES[id] || 1), pages);
+  return { items:list.slice((PAGES[id] - 1) * per, PAGES[id] * per), pages, page:PAGES[id] };
+}
+function pagerEl(id, total, per, redraw, nom = "éléments"){
+  const pages = Math.max(1, Math.ceil(total / per)), page = PAGES[id] = Math.min(Math.max(1, PAGES[id] || 1), pages), pg = el("div","pager"); pg.dataset.pager = id; // a shrunk list: back to a page that exists
+  pg.style.cssText = "display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 0";
+  if (pages < 2) return pg;
+  const go = (p) => { PAGES[id] = p; redraw(); };
+  const prev = el("button","btn ghost sm","‹ Précédent"); prev.disabled = page === 1; prev.onclick = () => go(page - 1); pg.append(prev);
+  for (let p = 1; p <= pages; p++) { if (pages > 7 && p > 2 && p < pages - 1 && Math.abs(p - page) > 1) { if (pg.lastChild?.textContent !== "…") pg.append(el("span","small muted","…")); continue; }
+    const b = el("button","btn sm " + (p === page ? "" : "ghost"), String(p)); b.setAttribute("aria-current", p === page ? "page" : "false"); b.onclick = () => go(p); pg.append(b); }
+  const next = el("button","btn ghost sm","Suivant ›"); next.disabled = page === pages; next.onclick = () => go(page + 1); pg.append(next);
+  pg.append(el("span","small muted",`${(page - 1) * per + 1}–${Math.min(page * per, total)} sur ${total} ${nom}`));
+  return pg;
+}
+// each list keeps the number of its latest drawing: an older one still waiting for the server is dropped (no double list)
+const RENDU = { emails:0, avis:0, odoo:0 };
+async function renderEmails(cache){
+  const box = $("em-list"), tok = ++RENDU.emails;
+  let E = cache; if (!E) { try { E = await adminApi("/api/admin/emails?statut=" + $("em-statut").value); } catch { if (tok === RENDU.emails) { box.innerHTML = ""; box.append(el("p","muted","File indisponible.")); } return; } }
+  if (tok !== RENDU.emails) return;
+  box.innerHTML = "";
   const byKey = new Map(ADM.cands.map(c => [c.key, c]));
   if (!E.emails.length) box.append(el("p","muted","Aucun e-mail dans cette liste."));
-  E.emails.forEach(e => {
+  box.append(pagerEl("emails", E.emails.length, 10, () => renderEmails(E), "e-mails"));
+  const PG = paginate("emails", E.emails, 10);
+  PG.items.forEach(e => {
     const c = byKey.get(e.key), k = el("div","card em-item"); k.dataset.id = e.id;
     k.append(el("div","small muted",`${c ? (c.prenom || "") + " " + (c.nom || "") : "Candidat"} · ${e.destinataire || "adresse absente"} · préparé le ${new Date(e.cree_at).toLocaleString("fr-FR")}`));
     if (e.statut !== "brouillon") { k.append(el("p",null,e.objet || e.modele), el("p","small muted", ({ envoye_manuel:"Envoyé manuellement", envoye:"Envoyé par Odoo", annule:"Annulé" })[e.statut] + (e.envoye_at ? " le " + new Date(e.envoye_at).toLocaleString("fr-FR") : "") + (e.par_envoi ? " · " + e.par_envoi : ""))); box.append(k); return; }
@@ -4487,7 +4573,7 @@ async function renderEmails(){
   emCount(); renderTemplates();
 }
 async function emCount(){ try { const E = await adminApi("/api/admin/emails?statut=brouillon"); $("em-count").textContent = E.emails.length || ""; } catch {} }
-$("em-statut").addEventListener("change", renderEmails);
+$("em-statut").addEventListener("change", () => { PAGES.emails = 1; renderEmails(); });
 async function renderTemplates(){
   const box = $("em-tpl"); if (box.dataset.done) return; box.dataset.done = "1";
   let T; try { T = await adminApi("/api/admin/email-templates"); } catch { return; }
@@ -5070,19 +5156,31 @@ function pourquoiEligible(av){
 // the e-mail templates the recruiter edits (onglet Avis CV, « Modèles d'e-mails »), loaded from the server
 let MODELES = null;
 async function loadModeles(){ try { MODELES = (await adminApi("/api/admin/avis/modeles")).modeles; } catch {} return MODELES; }
+// the default templates, used when the server's cannot be read (never an empty e-mail): same texts as modeles-email.js
+const MODELES_SECOURS = {
+  signature:"L’équipe recrutement de Matine",
+  invitation:{ objet:"Ta candidature chez Matine Consulting", corps:"Bonjour {prenom},\n\nMerci d’avoir postulé chez Matine Consulting.\n\nPour passer à la deuxième étape, il te suffit de cliquer sur ce lien pour passer ton premier entretien, tout de suite ou au moment qui te convient :\n\n{lien}\n\nBien cordialement,\n{signature}" },
+  refus:{ objet:"Ta candidature chez Matine Consulting", corps:"Bonjour {prenom},\n\nMerci pour l’intérêt que tu portes à Matine Consulting et pour ta candidature au poste « {poste} ».\n\nAprès une étude attentive de ton dossier, nous ne sommes pas en mesure d’y donner une suite favorable pour le moment. Nous te souhaitons une belle réussite dans tes projets.\n\nBien cordialement,\n{signature}" },
+  confirmation:{ objet:"Ton entretien avec Lina : {date_entretien}", corps:"Bonjour {prenom},\n\nNous te confirmons ton entretien virtuel avec Lina le {date_entretien} (heure de Tunis), pour le poste « {poste} ».\n\nLe jour J, ouvre ton lien personnel, 10 minutes avant l’heure au plus tôt, puis clique sur « Commencer mon entretien » :\n\n{lien}\n\nL’entretien dure environ 20 minutes. Prévois un ordinateur avec Chrome ou Edge, un micro et un endroit calme. Tu peux aussi changer de créneau depuis ce même lien.\n\nÀ très bientôt,\n{signature}" },
+};
 const fmtRdvMail = (ms) => new Date(ms).toLocaleString("fr-FR", { weekday:"long", day:"numeric", month:"long", hour:"2-digit", minute:"2-digit", timeZone:"Africa/Tunis" });
-function remplir(t, v){ return String(t || "").replace(/\{([a-z_]+)\}/g, (m, k) => v[k] != null && v[k] !== "" ? v[k] : m); }
+const fmtJourMail = (ms) => new Date(ms + 12 * 3600e3).toLocaleDateString("fr-FR", { weekday:"long", day:"numeric", month:"long", timeZone:"Africa/Tunis" });
+// a variable without value is left out (never a raw « {variable} » in an e-mail sent to a candidate)
+function remplir(t, v){ return String(t || "").replace(/\{([a-z_]+)\}/g, (m, k) => v[k] != null ? String(v[k]) : "").replace(/\n{3,}/g, "\n\n"); }
 function varsOf(c, av){
-  return { prenom:(c.prenom || "").trim(), poste:c.odooPoste || c.campagne || "", lien:av?.lien?.url || "[le lien personnel apparaîtra après la validation « éligible »]",
-    date_fin_lien:av?.lien?.expiresAt ? new Date(av.lien.expiresAt).toLocaleDateString("fr-FR") : "", pourquoi:pourquoiEligible(av) || "ton parcours",
-    date_entretien:av?.rdv?.mode === "rdv" ? fmtRdvMail(av.rdv.debut) : av?.rdv ? "aujourd’hui, sans rendez-vous" : "", signature:MODELES?.signature || "L’équipe recrutement de Matine" };
+  const lien = av?.lien?.url && !av.lien.expire ? av.lien.url : "";
+  return { prenom:(c.prenom || "").trim(), poste:c.odooPoste || c.campagne || "", lien,
+    date_fin_lien:lien && av.lien.expiresAt ? new Date(av.lien.expiresAt).toLocaleDateString("fr-FR") : "", pourquoi:pourquoiEligible(av) || "ton parcours",
+    date_entretien:av?.rdv?.mode === "rdv" ? fmtRdvMail(av.rdv.debut) : av?.rdv ? fmtJourMail(av.rdv.debut) + ", à l’heure de ton choix" : "",
+    signature:(MODELES || MODELES_SECOURS).signature };
 }
 function mailFor(c, av, type){
   const st = av?.valide || av?.propose?.statut || null, t = type || (st === "eligible" ? "invitation" : st === "non_eligible" ? "refus" : null);
-  const v = varsOf(c, av);
-  if (!t || !MODELES?.[t]) return { objet:"Ta candidature chez Matine Consulting", corps:`Bonjour ${v.prenom},\n\n\n\nBien cordialement,\n${v.signature}` };
-  return { objet:remplir(MODELES[t].objet, v), corps:remplir(MODELES[t].corps, v) };
+  const v = varsOf(c, av), M = MODELES || MODELES_SECOURS;
+  if (!t || !M[t]) return { objet:"Ta candidature chez Matine Consulting", corps:`Bonjour ${v.prenom},\n\n\n\nBien cordialement,\n${v.signature}` };
+  return { objet:remplir(M[t].objet, v), corps:remplir(M[t].corps, v) };
 }
+const mailtoOf = (c, m) => "mailto:" + encodeURIComponent(c.email) + "?subject=" + encodeURIComponent(m.objet) + "&body=" + encodeURIComponent(m.corps);
 // lot 4: the candidate booked a slot → the confirmation e-mail (date, time, personal link), opened in one click
 function confirmLink(c, av){
   if (!av?.rdv || !c.email) return null;
@@ -5098,7 +5196,25 @@ function mailLink(c, av){
   b.type = "button"; b.dataset.href = "mailto:" + encodeURIComponent(c.email) + "?subject=" + encodeURIComponent(m.objet) + "&body=" + encodeURIComponent(m.corps);
   b.title = (st === "eligible" ? "Ouvrir l’e-mail d’invitation" : st === "non_eligible" ? "Ouvrir l’e-mail de refus" : "Ouvrir un e-mail") + (av?.valide ? "" : av?.propose ? " (avis proposé, pas encore validé)" : "") + " dans votre messagerie : vous relisez puis envoyez.";
   b.setAttribute("aria-label", "E-mail à " + ((c.prenom || "") + " " + (c.nom || "")).trim()); b.style.cssText = "padding:3px 10px;font-size:13px"; b.dataset.mail = st;
-  b.onclick = (e) => { e.stopPropagation(); if (!av?.valide && av?.propose && !confirm("L’avis n’est pas encore validé (proposé : " + (AV_FR[av.propose.statut] || "—") + "). Ouvrir quand même cet e-mail ?")) return; location.href = b.dataset.href; };
+  // the e-mail is built at the click, with what it needs: the opinion validated by the recruiter (the click asks), and
+  // for an invitation a valid personal link (created, or created again when the former one expired)
+  b.onclick = async (e) => { e.stopPropagation();
+    let a = av;
+    try {
+      if ((st === "eligible" || st === "non_eligible") && !a?.valide) {
+        if (!confirm("L’avis proposé est « " + AV_FR[st] + " ». Le valider et préparer l’e-mail " + (st === "eligible" ? "d’invitation" : "de refus") + " ?")) return;
+        await avValider([c.key], st);
+      }
+      if (st === "eligible" && ADM.doublons?.get(c.key)?.length && !confirm("Cette personne a déjà un autre dossier (même e-mail ou même téléphone). Un seul entretien avec Lina est possible par personne. Préparer quand même l’invitation ?")) return;
+      if (st === "eligible") {
+        a = await adminApi("/api/admin/avis?key=" + encodeURIComponent(c.key));
+        if (!a.lien?.url || a.lien.expire) { await adminApi("/api/admin/lien", "POST", { key:c.key }); a = await adminApi("/api/admin/avis?key=" + encodeURIComponent(c.key)); }
+        if (!a.lien?.url) { alert("Le lien personnel n’a pas pu être créé : réessayez."); return; }
+      }
+    } catch (x) { alert(x?.message || "Préparation de l’e-mail impossible, réessayez."); return; }
+    location.href = mailtoOf(c, mailFor(c, a));
+    try { avCount((await adminApi("/api/admin/avis")).items); renderAdmin(); } catch {}
+  };
   return b;
 }
 // lot 4: where the candidate is on his personal link (sent? opened? interview booked?)
@@ -5149,9 +5265,19 @@ async function modelesCard(){
   const row = el("div"); row.style.cssText = "display:flex;gap:10px;align-items:center;margin-top:12px"; row.append(save, msg); k.append(row);
   return k;
 }
-async function renderAvis(){
-  const box = $("avis-box"); box.innerHTML = "";
-  let R; try { R = await adminApi("/api/admin/avis"); } catch (e) { box.append(el("p","muted","Avis indisponible : " + e.message)); return; }
+let AVIS_ATTENTE = 0;
+// renderAvis(cache): with the list already read (page, filter), nothing is asked of the server again; the template
+// editor is built once, outside the redrawn list (unsaved edits are kept)
+async function renderAvis(cache){
+  const host = $("avis-box"); let box = $("av-zone"), mz = $("av-modeles-zone");
+  if (!box) { host.innerHTML = ""; box = el("div"); box.id = "av-zone"; box.style.cssText = "display:grid;gap:16px"; mz = el("div"); mz.id = "av-modeles-zone"; host.append(box, mz); }
+  const tok = ++RENDU.avis;
+  // opened directly (reload, link): the dossiers may not be loaded yet; wait for them instead of showing an empty list
+  if (!ADM.dossiersLoaded && AVIS_ATTENTE < 20) { AVIS_ATTENTE++; box.innerHTML = ""; box.append(el("p","muted","Chargement des dossiers…")); setTimeout(() => { if (ADM.tab === "avis" && tok === RENDU.avis) renderAvis(); }, 500); return; }
+  AVIS_ATTENTE = 0;
+  let R = cache; if (!R) { try { R = await adminApi("/api/admin/avis"); } catch (e) { if (tok === RENDU.avis) { box.innerHTML = ""; box.append(el("p","muted","Avis indisponible : " + e.message)); } return; } }
+  if (tok !== RENDU.avis) return;
+  box.innerHTML = "";
   const byKey = new Map(ADM.cands.filter(c => c.key).map(c => [c.key, c]));
   const items = R.items.map(a => ({ ...a, c:byKey.get(a.key) })).filter(a => a.c && !a.c.demo);
   avCount(items);
@@ -5159,7 +5285,7 @@ async function renderAvis(){
   const top = card("Avis à valider"); top.id = "av-top";
   const bar = el("div"); bar.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px";
   [["a_valider","À valider"],["a_confirmer","Créneaux à confirmer"],["eligible","Proposés éligibles"],["a_verifier","À vérifier"],["non_eligible","Proposés non éligibles"],["valides","Validés"],["tous","Tous"]].forEach(([k, l]) => {
-    const b = el("button","btn sm" + (AVF === k ? "" : " ghost"), `${l} (${items.filter(avFilt(k)).length})`); b.dataset.f = k; b.onclick = () => { AVF = k; renderAvis(); }; bar.append(b); });
+    const b = el("button","btn sm" + (AVF === k ? "" : " ghost"), `${l} (${items.filter(avFilt(k)).length})`); b.dataset.f = k; b.onclick = () => { AVF = k; PAGES.avis = 1; renderAvis(R); }; bar.append(b); });
   top.append(bar);
   // core-target schools first, then the complementary list, consulting, foreign school, to check, not eligible
   const L = items.filter(avFilt(AVF)).sort((a, b) => (a.propose?.priorite ?? 9) - (b.propose?.priorite ?? 9) || String(b.c.createdAt || "").localeCompare(String(a.c.createdAt || "")));
@@ -5175,10 +5301,11 @@ async function renderAvis(){
   if (!L.length) top.append(el("p","muted","Aucun dossier dans cette liste."));
   else {
     const t = el("table","t compact"); t.id = "av-table";
-    const hr = el("tr"); const all = el("input"); all.type = "checkbox"; all.setAttribute("aria-label","Tout sélectionner");
+    const hr = el("tr"); const all = el("input"); all.type = "checkbox"; all.setAttribute("aria-label","Tout sélectionner sur cette page");
     const th0 = el("th"); th0.append(all); hr.append(th0); ["Candidat","Campagne","Avis proposé","Raison et extrait du CV","Avis validé",""].forEach(h => hr.append(el("th",null,h))); t.append(hr);
     const boxes = [];
-    L.forEach(a => {
+    top.append(pagerEl("avis", L.length, 20, () => renderAvis(R), "dossiers"));
+    paginate("avis", L, 20).items.forEach(a => {
       const tr = el("tr"); tr.style.cursor = "default"; tr.dataset.key = a.key;
       const cb = el("input"); cb.type = "checkbox"; cb.setAttribute("aria-label","Sélectionner " + ((a.c.prenom || "") + " " + (a.c.nom || "")).trim()); cb.onchange = () => { cb.checked ? sel.add(a.key) : sel.delete(a.key); upd(); }; boxes.push([cb, a.key]);
       const td0 = el("td"); td0.append(cb);
@@ -5187,10 +5314,13 @@ async function renderAvis(){
       if (a.valide === "eligible") { val.append(suiviLien(a)); const cf = confirmLink(a.c, a); if (cf) { const w = el("div"); w.style.marginTop = "4px"; w.append(cf); val.append(w); } }
       const act = el("td"); act.style.whiteSpace = "nowrap"; const o = el("button","link","Ouvrir la fiche"); o.onclick = () => openSheet(a.c.id); act.append(o);
       const pTd = el("td"); pTd.append(avChip(a.propose?.statut, " (proposé)")); if (a.propose?.niveauEcole) pTd.append(el("div","small " + (a.propose.niveauEcole === "coeur" ? "" : "muted"), a.propose.niveauEcole === "coeur" ? "★ Cœur de cible" : "Liste complémentaire"));
-      tr.append(td0, el("td",null,((a.c.prenom || "") + " " + (a.c.nom || "")).trim() || "—"), el("td","small",a.c.campagne || a.c.campagneId || ""), pTd, why, val, act); t.append(tr);
+      const nmTd = el("td",null,((a.c.prenom || "") + " " + (a.c.nom || "")).trim() || "—");
+      const dupA = ADM.doublons?.get(a.key); if (dupA?.length) nmTd.append(" ", Object.assign(el("span","chip doublon-chip","Déjà candidat"), { title:"Autre dossier : " + dupA.map(campTitre).join(", ") }));
+      tr.append(td0, nmTd, el("td","small",a.c.campagne || a.c.campagneId || ""), pTd, why, val, act); t.append(tr);
     });
     all.onchange = () => { boxes.forEach(([cb, k]) => { cb.checked = all.checked; all.checked ? sel.add(k) : sel.delete(k); }); upd(); };
     const wrap = el("div"); wrap.style.overflowX = "auto"; wrap.append(t); top.append(wrap);
+    top.append(pagerEl("avis", L.length, 20, () => renderAvis(R), "dossiers"));
   }
   box.append(top);
   // the rule and the lists in use
@@ -5198,7 +5328,7 @@ async function renderAvis(){
   rg.append(el("p","small",R.referentiels.regle || ""));
   rg.append(el("p","small muted",`Écoles : ${R.referentiels.ecoles.n} (liste ${R.referentiels.ecoles.source || "—"}, version ${R.referentiels.ecoles.version || "—"}) · cabinets et fonds : ${R.referentiels.structures.n} (version ${R.referentiels.structures.version || "—"}). Écoles reconnues : ${R.referentiels.ecoles.reconnues.join(", ")}.`));
   box.append(rg);
-  box.append(await modelesCard());
+  if (!mz.firstChild) mz.append(await modelesCard());
 }
 // on the sheet: the opinion, its reason, the extracts of the CV, the history; confirm or correct in one click
 function avisCard(c){
@@ -5236,9 +5366,11 @@ function avisCard(c){
 }
 /* =================== part 2, lot 2.1: applications collected from Odoo =================== */
 const ODOO_EV = { importe:"reçue", attente_poste:"en attente : poste à relier", erreur:"erreur", ok:"ok", partiel:"partielle", retire_odoo:"retirée dans Odoo", supprime_odoo:"supprimée dans Odoo" };
-async function renderOdoo(){
-  const box = $("odoo-box"); box.innerHTML = "";
-  let S; try { S = await adminApi("/api/admin/odoo/status"); } catch { box.append(el("p","muted","La liaison avec Odoo n’est pas disponible.")); return; }
+async function renderOdoo(cache){
+  const box = $("odoo-box"), tok = ++RENDU.odoo;
+  let S = cache; if (!S) { try { S = await adminApi("/api/admin/odoo/status"); } catch { if (tok === RENDU.odoo) { box.innerHTML = ""; box.append(el("p","muted","La liaison avec Odoo n’est pas disponible.")); } return; } }
+  if (tok !== RENDU.odoo) return;
+  box.innerHTML = "";
   odCount(S);
   // state of the link
   const st = card("État de la liaison");
@@ -5279,7 +5411,8 @@ async function renderOdoo(){
   else {
     const LAB = { importe:"Reçue", attente_cv:"Reçue, CV pas encore déposé", attente_poste:"Pas reçue : poste à relier", retire_odoo:"Retirée dans Odoo", supprime_odoo:"Supprimée dans Odoo", erreur_import:"Erreur, nouvel essai dans 1 h" };
     const t = el("table","t compact"); const hr = el("tr"); ["Candidat","Poste","État","CV","Avis","Vue le",""].forEach(h => hr.append(el("th",null,h))); t.append(hr);
-    S.dernieres.forEach(l => {
+    vu.append(pagerEl("odoo", S.dernieres.length, 15, () => renderOdoo(S), "candidatures")); // page change: no new reading of the server
+    paginate("odoo", S.dernieres, 15).items.forEach(l => {
       const tr = el("tr"); tr.style.cursor = "default"; tr.dataset.odoo = l.odoo_id;
       const act = el("td"); act.style.whiteSpace = "nowrap";
       const c = l.key ? ADM.cands.find(x => x.key === l.key) : null;

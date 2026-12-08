@@ -42,6 +42,13 @@ export async function routeCandidat(ctx, req, res, url, p, who) {
       const b = await readJson(req, 4096), camp = String(b.camp || "");
       if (!who.id || !checkPath(`dossiers/${who.id}/c/${camp}`, true) || !q.get.get(`dossiers/${who.id}/c/${camp}`)) return fail(res, 400, "invalid_argument");
       if (limited("oral:" + who.id, 30, 3600000)) return fail(res, 429, "rate_limited");
+      // one interview with Lina per person: refused when the same person (same e-mail or phone) already started one in
+      // another dossier, unless the recruiter allowed a second one (doublonAutorise)
+      if (p.endsWith("reserve") && ctx.autresDossiers) {
+        const dp = `dossiers/${who.id}/c/${camp}`, d0 = JSON.parse(q.get.get(dp).data);
+        if (!d0.ivServeur && !d0.doublonAutorise && ctx.autresDossiers(dp, d0).some(x => x.d.ivServeur))
+          return json(res, 409, { error: { code: "deja_passe", message: "Vous avez déjà passé votre entretien avec Lina pour une autre candidature : l’équipe Matine Consulting étudie votre dossier et reviendra vers vous." } });
+      }
       // lot 4: a candidate received from Odoo starts the interview only once booked, and during the booked slot
       if (p.endsWith("reserve") && ctx.PARCOURS) {
         const d = JSON.parse(q.get.get(`dossiers/${who.id}/c/${camp}`).data);

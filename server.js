@@ -207,9 +207,22 @@ function setCookie(name, value, maxAgeSec) {
 // behind a proxy, the LAST X-Forwarded-For entry is the one the proxy added; earlier ones can be forged by the client
 const ipOf = (req) => (TRUST_PROXY && String(req.headers["x-forwarded-for"] || "").split(",").pop().trim()) || req.socket.remoteAddress || "?";
 const ID_RE = /^[a-f0-9]{32}$/;
+/* the same person in several dossiers (applied twice in Odoo, or to two offers): same e-mail, or same phone (8 last digits).
+   Used to keep ONE interview with Lina per person: a second one is refused unless the recruiter allows it (doublonAutorise). */
+const normMail = (e) => String(e || "").trim().toLowerCase();
+const normTel = (t) => { const x = String(t || "").replace(/\D/g, ""); return x.length >= 8 ? x.slice(-8) : ""; };
+function autresDossiers(path, d) {
+  const m = normMail(d?.email), t = normTel(d?.tel); if (!m && !t) return [];
+  return db.prepare("SELECT path, data FROM docs WHERE path GLOB 'dossiers/*/c/*' AND path NOT GLOB 'dossiers/*/c/*/*' AND path != ?").all(path)
+    .map(r => { try { return { path: r.path, d: JSON.parse(r.data) }; } catch { return null; } })
+    .filter(x => x && !x.d.demo && !x.d.anonymiseAt && ((m && normMail(x.d.email) === m) || (t && normTel(x.d.tel) === t)));
+}
+const isOdooUid = (uid) => !!db.prepare("SELECT 1 FROM docs WHERE path GLOB ? AND json_extract(data, '$.source') = 'odoo' LIMIT 1").get(`dossiers/${uid}/c/*`);
 function whoOf(req) {
   const c = cookies(req);
-  const id = ID_RE.test(c.mc_id || "") ? c.mc_id : null;
+  let id = ID_RE.test(c.mc_id || "") ? c.mc_id : null;
+  // a candidate received from Odoo is reached only through a personal link that was not revoked (cookie mc_lien)
+  if (id && isOdooUid(id) && !PARCOURS.accesValide(id, c.mc_lien)) id = null;
   let admin = false;
   if (c.mc_admin) { const r = q.sessGet.get(c.mc_admin); admin = !!r && r.expires > Date.now(); }
   return { id, admin };
@@ -327,7 +340,7 @@ function guardInterview(p, prev, data) {
   if (prev?.ltServeur) data.ltServeur = prev.ltServeur; else delete data.ltServeur;
   // the provenance of a dossier received from Odoo (and its stored PDF) is written by the server only: a candidate can
   // neither forge an Odoo origin, a link « Ouvrir dans Odoo », another applicant's Odoo id, nor point cvAsset elsewhere
-  for (const k of ["source", "odooId", "odooLien", "odooPoste", "odooRecuLe", "odooRetire", "odooSupprime", "odooDiplome", "odooProfil", "odooAnneesExp", "odooAnneesConseil", "odooSource", "cvSource", "cvAsset", "cvTexteSource"]) {
+  for (const k of ["doublonAutorise", "source", "odooId", "odooLien", "odooPoste", "odooRecuLe", "odooRetire", "odooSupprime", "odooDiplome", "odooProfil", "odooAnneesExp", "odooAnneesConseil", "odooSource", "cvSource", "cvAsset", "cvTexteSource"]) {
     if (prev && prev[k] !== undefined) data[k] = prev[k]; else if (k === "source" ? data[k] === "odoo" : true) delete data[k];
   }
   if (!data.ivServeur && (data.entretienAt || data.iv || ivLog(data).length)) data.ivServeur = ivStamp(m[2]);
@@ -845,7 +858,7 @@ const server = http.createServer(async (req, res) => {
       if (limited("lien:" + ipOf(req), 30, 600000)) return fail(res, 429, "rate_limited");
       const r = PARCOURS.ouvrir(decodeURIComponent(p.slice(3)));
       if (r.erreur) { res.writeHead(302, { location: "/#lien-" + (r.erreur === "lien expiré" ? "expire" : "invalide"), "cache-control": "no-store", ...SEC_HEADERS }); return res.end(); }
-      res.writeHead(302, { location: "/#c-" + r.camp, "cache-control": "no-store", "referrer-policy": "no-referrer", ...SEC_HEADERS, "set-cookie": setCookie("mc_id", r.uid, 180 * 86400) }); return res.end();
+      res.writeHead(302, { location: "/#c-" + r.camp, "cache-control": "no-store", "referrer-policy": "no-referrer", ...SEC_HEADERS, "set-cookie": [setCookie("mc_id", r.uid, 180 * 86400), setCookie("mc_lien", r.acces, 180 * 86400)] }); return res.end();
     }
     if (!p.startsWith("/api/")) { res.writeHead(404, SEC_HEADERS); return res.end("Not found"); }
     if (p.startsWith("/api/odoo/") && !ODOO) return fail(res, 404, "not_found"); // part 2, off by default
@@ -936,4 +949,4 @@ setInterval(() => {
 server.listen(PORT, process.env.HOST || process.env.IP || undefined, () => console.log(`Recrutement IA : http://localhost:${PORT}  (modèle ${MODEL}${MODEL_INTERVIEW !== MODEL ? ", entretien : " + MODEL_INTERVIEW : ""})${HAS_KEY ? "" : "  [IA NON CONFIGURÉE : ajoutez ANTHROPIC_API_KEY dans .env]"}`));
 
 /* the shared helpers handed to the route modules of each actor (routes/*.js) */
-CTX = { ADMIN_PASSWORD, ADMIN_USER, APP_KEY_RE, AVATAR_DIR, BACKUP_DIR, DECISIONS, EMAIL_RE, HERE, IMAGE, IV_GRACE_MS, KEY_RE, LOG, MAIL_ON, AVIS, PARCOURS, INTERVIEWERS_ON, ODOO, ODOO_SYNC, ODOO_SYNC_ON, ORIGINES, PIPELINE_V2, PL, SETTINGS, STARTED, TEST_CLOCK, TZ_REF, VERSION, WEBHOOK_EVENTS, allSettings, anonymisedDossier, avatarFile, bump, candidateView, checkPath, cookies, crypto, dayOf, db, deleteAssetsOf, deleteCandidate, detectEvents, docData, drawTest, emit, fail, fs, getSetting, gridOf, ipOf, ivStamp, journal, json, limited, listBackups, monthOf, newToken, nowMs, opaqueId, passHash, passOk, path, photoReveals, plDecide, plDecision, plDossier, plFeedback, plMove, plSaveFeedback, plState, plTemplates, publicBase, q, qa, qo, qp, readBody, readJson, realImageType, releaseOral, rememberBase, replaceable, reserveOral, retentionScan, runBackup, runRetention, scoreLogic, scoreValidated, sendMail, sendVerify, servedItems, setClockOffset, setCookie, setting, sha, storage, sweepOral, toStoredEval, validWebhookUrl, validateEvaluation, SEC_HEADERS, verifyQuotes };
+CTX = { ADMIN_PASSWORD, ADMIN_USER, APP_KEY_RE, AVATAR_DIR, BACKUP_DIR, DECISIONS, EMAIL_RE, HERE, IMAGE, IV_GRACE_MS, KEY_RE, LOG, MAIL_ON, AVIS, PARCOURS, autresDossiers, INTERVIEWERS_ON, ODOO, ODOO_SYNC, ODOO_SYNC_ON, ORIGINES, PIPELINE_V2, PL, SETTINGS, STARTED, TEST_CLOCK, TZ_REF, VERSION, WEBHOOK_EVENTS, allSettings, anonymisedDossier, avatarFile, bump, candidateView, checkPath, cookies, crypto, dayOf, db, deleteAssetsOf, deleteCandidate, detectEvents, docData, drawTest, emit, fail, fs, getSetting, gridOf, ipOf, ivStamp, journal, json, limited, listBackups, monthOf, newToken, nowMs, opaqueId, passHash, passOk, path, photoReveals, plDecide, plDecision, plDossier, plFeedback, plMove, plSaveFeedback, plState, plTemplates, publicBase, q, qa, qo, qp, readBody, readJson, realImageType, releaseOral, rememberBase, replaceable, reserveOral, retentionScan, runBackup, runRetention, scoreLogic, scoreValidated, sendMail, sendVerify, servedItems, setClockOffset, setCookie, setting, sha, storage, sweepOral, toStoredEval, validWebhookUrl, validateEvaluation, SEC_HEADERS, verifyQuotes };

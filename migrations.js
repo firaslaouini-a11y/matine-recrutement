@@ -215,6 +215,14 @@ export const MIGRATIONS = [
       if (!cols.includes("confirmation_at")) db.exec("ALTER TABLE rdv_lina ADD COLUMN confirmation_at INTEGER");
     },
   },
+  {
+    id: "013-lien-revocation",
+    // a personal link renewed by the recruiter is revoked: every browser that opened it loses access. New column.
+    up(db) {
+      const cols = db.prepare("PRAGMA table_info(liens_candidat)").all().map(c => c.name);
+      if (!cols.includes("revoque_at")) db.exec("ALTER TABLE liens_candidat ADD COLUMN revoque_at INTEGER");
+    },
+  },
 ];
 
 export function migrate(db, { log = () => {}, list = MIGRATIONS } = {}) {

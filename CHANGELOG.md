@@ -1,5 +1,38 @@
 # Journal des modifications
 
+## 4.6.2 (8 décembre 2026) : un seul entretien par personne, pagination, adresses de l'espace recruteur, corrections de revue
+
+- **Un seul entretien avec Lina par personne.** On reconnaît la même personne dans deux dossiers à un e-mail identique, sans tenir compte des majuscules ni des espaces, ou aux 8 derniers chiffres du téléphone.
+  - Côté serveur : dès qu'un entretien a commencé dans un dossier, l'autre dossier ne peut plus réserver de créneau ni ouvrir l'entretien (refus `deja_passe`). Le candidat voit « Vous avez déjà passé votre entretien ».
+  - Côté recruteur :
+    - badge « Déjà candidat » dans la liste des candidats et dans l'onglet Avis CV ;
+    - carte « Déjà candidat » sur la fiche, avec un lien vers l'autre dossier ;
+    - bouton « Autoriser un second entretien » (ou « Bloquer de nouveau »), noté au journal ;
+    - confirmation demandée avant de préparer une invitation pour un doublon.
+- **Pagination** : Avis CV (20 par page), Odoo (15), e-mails (10). La page reste valable après un filtre.
+- **Adresses de l'espace recruteur** :
+  - chaque onglet a sa propre adresse, par exemple `/recruteur#admin/avis` ou `/recruteur#admin/fiche/<id>` ;
+  - Retour et Suivant du navigateur passent d'un onglet à l'autre ;
+  - un lien direct ou un rechargement de page attend que les dossiers soient chargés avant d'afficher l'onglet.
+- **Corrections issues de la revue de code** :
+  - note du serveur alignée sur celle de la page ;
+  - date d'un entretien « sur le champ » juste dans l'e-mail de confirmation ;
+  - lien expiré ou variable vide signalés dans les e-mails ;
+  - modèles par défaut utilisés si le serveur ne répond pas ;
+  - éditeur de modèles conservé pendant un rafraîchissement ;
+  - plus de listes affichées en double ;
+  - quitter l'entretien coupe réellement le micro et la voix.
+- **Corrections issues de la revue de sécurité** :
+  - « Nouveau lien » désactive aussi le navigateur qui avait ouvert l'ancien lien ;
+  - le suivi Odoo tient en une seule requête, bornée ;
+  - le candidat ne voit plus le suivi interne de la confirmation ;
+  - le fichier calendrier ne contient que le lien personnel en cours ;
+  - les adresses mal formées sont refusées sans erreur ;
+  - le serveur de test n'écoute que sur la machine locale.
+- Tests :
+  - `lot-w` (16) : adresses et pagination ;
+  - `lot-x` (24) : un seul entretien par personne.
+
 ## 4.6.1 (8 décembre 2026) : e-mail d'invitation simple, carte « Deuxième étape ? » pour le RH
 
 - **E-mail d'invitation par défaut, simplifié** : « Bonjour, merci d'avoir postulé chez Matine Consulting. Pour passer à la deuxième étape, il te suffit de cliquer sur ce lien pour passer ton premier entretien, tout de suite ou au moment qui te convient : [lien] ». Il reste modifiable dans « Modèles d'e-mails ».

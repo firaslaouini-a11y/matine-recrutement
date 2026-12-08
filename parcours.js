@@ -18,9 +18,10 @@ export function makeParcours({ db, docData, now = () => Date.now(), journal = ()
   // the valid link of a dossier, created when missing or expired; renouveler: a new one, the former one is disabled
   function lienPour(key, { renouveler = false } = {}) {
     if (!KEY_RE.test(String(key))) return null;
-    const t = now(), cur = db.prepare("SELECT * FROM liens_candidat WHERE key = ? AND expires_at > ? ORDER BY created_at DESC LIMIT 1").get(key, t);
+    const t = now(), cur = db.prepare("SELECT * FROM liens_candidat WHERE key = ? AND expires_at > ? AND revoque_at IS NULL ORDER BY created_at DESC LIMIT 1").get(key, t);
     if (cur && !renouveler) return { token: cur.token, expiresAt: cur.expires_at, url: url(cur.token) };
-    if (renouveler) db.prepare("UPDATE liens_candidat SET expires_at = ? WHERE key = ? AND expires_at > ?").run(t, key, t); // the former link stops working
+    // the former link stops working, and so does every browser that opened it (revoque_at, checked by accesValide)
+    if (renouveler) db.prepare("UPDATE liens_candidat SET expires_at = MIN(expires_at, ?), revoque_at = ? WHERE key = ? AND revoque_at IS NULL").run(t, t, key);
     const token = crypto.randomBytes(24).toString("base64url"), exp = t + LIEN_JOURS * 864e5;
     db.prepare("INSERT INTO liens_candidat(token, key, created_at, expires_at) VALUES(?, ?, ?, ?)").run(token, key, t, exp);
     journal("recruteur", "lien_candidat", opaque(key), `lien personnel créé (valable ${LIEN_JOURS} jours)`);
@@ -34,10 +35,18 @@ export function makeParcours({ db, docData, now = () => Date.now(), journal = ()
     if (r.expires_at <= now()) return { erreur: "lien expiré", key: r.key };
     const [, uid, camp] = KEY_RE.exec(r.key) || [];
     if (!uid || !docData(`dossiers/${uid}/c/${camp}`)) return { erreur: "dossier introuvable" };
+    if (r.revoque_at) return { erreur: "lien expiré", key: r.key };
     if (!r.ouvert_at) db.prepare("UPDATE liens_candidat SET ouvert_at = ? WHERE token = ?").run(now(), token);
-    return { key: r.key, uid, camp };
+    return { key: r.key, uid, camp, acces: empreinte(token) };
   }
-  const lienDe = (key) => db.prepare("SELECT token, created_at, expires_at, ouvert_at FROM liens_candidat WHERE key = ? ORDER BY created_at DESC LIMIT 1").get(key) || null;
+  // the browser that opened a link keeps its fingerprint (cookie mc_lien): access to a dossier received from Odoo needs a
+  // link of this dossier that was not revoked (expiry only stops opening it in a new browser; a booked slot stays reachable)
+  const empreinte = (token) => crypto.createHash("sha256").update("lien:" + token).digest("hex");
+  function accesValide(uid, acces) {
+    if (!/^[a-f0-9]{64}$/.test(String(acces || ""))) return false;
+    return db.prepare("SELECT token FROM liens_candidat WHERE key LIKE ? AND revoque_at IS NULL").all(uid + "__%").some(r => empreinte(r.token) === acces);
+  }
+  const lienDe = (key) => db.prepare("SELECT token, created_at, expires_at, ouvert_at, revoque_at FROM liens_candidat WHERE key = ? ORDER BY created_at DESC LIMIT 1").get(key) || null;
 
   // ---- slots (times in ms UTC; days and hours are those of Tunis)
   const cfgOf = (camp) => ({ ...CRENEAUX_DEFAUT, ...(docData("campagnes/" + camp)?.creneauxLina || {}) });
@@ -101,12 +110,12 @@ export function makeParcours({ db, docData, now = () => Date.now(), journal = ()
   function ics(key, { titre = "Entretien avec Lina · Matine Consulting", lien = "" } = {}) {
     const r = rdvOf(key); if (!r || r.mode !== "rdv") return null;
     const f = (ms) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-    const esc = (s) => String(s).replace(/[\\;,]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
+    const esc = (s) => String(s).replace(/[\\;,]/g, (c) => "\\" + c).replace(/\r\n?|\n/g, "\\n");
     return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Matine Consulting//Recrutement//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "BEGIN:VEVENT",
       `UID:${crypto.createHash("sha256").update(key + r.debut).digest("hex").slice(0, 24)}@matine-recrutement`, `DTSTAMP:${f(now())}`, `DTSTART:${f(r.debut)}`, `DTEND:${f(r.fin)}`,
       `SUMMARY:${esc(titre)}`, `DESCRIPTION:${esc("Entretien virtuel avec Lina (environ 20 minutes), sur ordinateur avec Chrome ou Edge, dans un endroit calme." + (lien ? "\nVotre lien personnel : " + lien : ""))}`,
       ...(lien ? [`URL:${lien}`] : []), "BEGIN:VALARM", "TRIGGER:-PT30M", "ACTION:DISPLAY", "DESCRIPTION:Entretien avec Lina dans 30 minutes", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n") + "\r\n";
   }
   const purge = (uid) => { for (const t of ["liens_candidat", "rdv_lina"]) { try { db.prepare(`DELETE FROM ${t} WHERE key LIKE ?`).run(uid + "__%"); } catch {} } };
-  return { lienPour, ouvrir, lienDe, creneaux, reserver, rdvOf, peutCommencer, ics, purge, cfgOf };
+  return { lienPour, ouvrir, lienDe, accesValide, creneaux, reserver, rdvOf, peutCommencer, ics, purge, cfgOf };
 }

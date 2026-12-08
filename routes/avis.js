@@ -56,6 +56,15 @@ export async function routeAvis(ctx, req, res, url, p, who) {
       return json(res, 200, { modeles: modelesDe(JSON.stringify(modeles)) });
     }
   }
+  // the recruiter allows a second interview to the same person (another dossier already passed it), or withdraws it
+  if (p === "/api/admin/avis/autoriser-second" && req.method === "POST") {
+    const b = await readJson(req, 2048), m = APP_KEY_RE.exec(String(b.key || "")); if (!m) return bad("dossier invalide");
+    const dp = `dossiers/${m[1]}/c/${m[2]}`, d = ctx.docData(dp); if (!d) return fail(res, 404, "not_found");
+    const n = { ...d }; if (b.autoriser === false) delete n.doublonAutorise; else n.doublonAutorise = new Date().toISOString();
+    ctx.q.put.run(dp, dp.split("/").slice(0, -1).join("/"), JSON.stringify(n), Date.now()); ctx.bump();
+    ctx.journal(ADMIN_USER || "recruteur", "doublon_autorise", ctx.opaqueId(m[1] + "__" + m[2], ctx.ADMIN_PASSWORD), b.autoriser === false ? "second entretien de nouveau bloqué" : "second entretien autorisé (même personne, autre dossier)");
+    return json(res, 200, { ok: true, doublonAutorise: n.doublonAutorise || null });
+  }
   // the recruiter opened the confirmation e-mail of a booked slot (lot 4): kept until the candidate changes his slot
   if (p === "/api/admin/avis/confirmation" && req.method === "POST") {
     const b = await readJson(req, 2048), key = String(b.key || ""); if (!APP_KEY_RE.test(key)) return bad("dossier invalide");

@@ -98,8 +98,9 @@ function pdfWith(lines) {
     ok("avis validé « éligible » : lien personnel créé, pas encore ouvert", A.valide === "eligible" && /\/l\/[A-Za-z0-9_-]{30,}$/.test(A.lien?.url || "") && !A.lien.ouvertAt, JSON.stringify(A.lien));
     const token = A.lien.url.split("/l/")[1];
     let r = await fetch(BASE + "/l/" + token, { redirect: "manual" });
-    const cand = (r.headers.get("set-cookie") || "").split(";")[0];
-    ok("ouverture du lien : redirection vers le parcours, ce navigateur devient le candidat (sans compte)", r.status === 302 && r.headers.get("location") === "/#c-" + camp && cand === "mc_id=" + uid, r.status + " " + r.headers.get("location") + " " + cand);
+    const cand = r.headers.getSetCookie().map(x => x.split(";")[0]).join("; ");
+    ok("ouverture du lien : redirection vers le parcours, ce navigateur devient le candidat (sans compte, cookie lié au lien)", r.status === 302 && r.headers.get("location") === "/#c-" + camp && cand.includes("mc_id=" + uid) && /mc_lien=[a-f0-9]{64}/.test(cand), r.status + " " + r.headers.get("location") + " " + cand);
+    ok("le seul cookie d'identité ne suffit pas (il faut avoir ouvert le lien)", (await api("/api/lina?camp=" + camp, "GET", null, { cookie: "mc_id=" + uid, "x-mc": "1" })).status === 401);
     r = await fetch(BASE + "/l/" + "z".repeat(32), { redirect: "manual" });
     ok("lien inconnu : page « lien non valide », aucun cookie", r.status === 302 && r.headers.get("location") === "/#lien-invalide" && !r.headers.get("set-cookie"));
     const HC = { cookie: cand, "content-type": "application/json", "x-mc": "1" };
@@ -107,6 +108,7 @@ function pdfWith(lines) {
     ok("un autre navigateur n'accède pas aux créneaux de ce candidat", (await api("/api/lina?camp=" + camp, "GET", null, other)).status === 404);
     const L = (await api("/api/lina?camp=" + camp, "GET", null, HC)).j;
     ok("créneaux proposés au candidat, sans réservation", L.jours.length > 0 && !L.rdv && L.peutCommencer.raison === "pas_de_rdv", JSON.stringify(L).slice(0, 200));
+    ok("le candidat ne voit pas le suivi interne du recruteur (confirmation)", !JSON.stringify(L).includes("confirmation"));
     ok("entretien oral refusé tant que rien n'est réservé", (await api("/api/oral/reserve", "POST", { camp }, HC)).status === 409);
     const sl = L.jours.flatMap(j => j.creneaux).find(x => x.disponible && x.debut - Date.now() > 3600e3);
     r = await api("/api/lina/reserver", "POST", { camp, mode: "rdv", debut: sl.debut }, HC);
@@ -207,6 +209,10 @@ function pdfWith(lines) {
     ok("RH : décision « Passe » puis passage à la deuxième étape (entretien RH)", mv.status === 200 && it?.etape === "entretien_rh", JSON.stringify({ s: mv.status, j: mv.j, e: it?.etape }));
     ok("pas d'erreur JavaScript", errors.length === 0, errors.join(" | "));
 
+    // « Nouveau lien »: the former link is revoked, and so is every browser that opened it
+    ok("avant renouvellement : le navigateur qui a ouvert le lien accède au dossier", (await api("/api/lina?camp=" + camp, "GET", null, HC)).status === 200);
+    await api("/api/admin/lien", "POST", { key, renouveler: true });
+    ok("« Nouveau lien » : l'ancien lien et le navigateur qui l'avait ouvert perdent l'accès", (await api("/api/lina?camp=" + camp, "GET", null, HC)).status === 401 && (await fetch(BASE + "/l/" + token, { redirect: "manual" })).headers.get("location") === "/#lien-expire");
     // erasure: link and booking go with the person
     await api("/api/db", "POST", { op: "delete", path: "dossiers/" + uid });
     const d2 = new DatabaseSync(path.join(DATA, "recrutement.sqlite"), { readOnly: true });

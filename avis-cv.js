@@ -30,10 +30,15 @@ export function loadReferentiels(dataDir) {
 
 // compiled matchers: a SIGLE is matched case-sensitively as a whole word in the raw text (« ENIT », not « enit » in a word);
 // a name or alias is matched as whole words in the normalised text
+// compiled once per list (the referentials are loaded once): not again for every dossier
+const COMPILES = new WeakMap();
 function compile(list) {
-  return (list || []).map(e => ({ ...e,
+  if (list && COMPILES.has(list)) return COMPILES.get(list);
+  const out = (list || []).map(e => ({ ...e,
     sig: (e.sigles || []).map(s => new RegExp(`(^|[^A-Za-z0-9])${esc(s)}(?![A-Za-z0-9])`)),
     noms: (e.noms || []).map(n => new RegExp(`(^| )${esc(norm(n))}( |$)`)) }));
+  if (list) COMPILES.set(list, out);
+  return out;
 }
 // the line of the CV where a match was found, shortened: the evidence shown to the recruiter
 function extrait(text, idx, len = 0) {
