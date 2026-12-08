@@ -1,5 +1,26 @@
 # Journal des modifications
 
+## 4.7.0 (en cours) : complément
+
+- **Lot 1. Plus de mention « IA » à propos de Lina côté candidat.**
+  - Le titre et le logo deviennent « Recrutement ».
+  - L'avatar s'appelle « intervieweuse virtuelle ».
+  - Écran de vérification : « Entretien guidé ».
+  - Invitations, rapport PDF et fichier calendrier sont mis à jour.
+  - Une phrase cassée de l'accueil est corrigée.
+- **Lot 2. Modèles d'e-mails repris d'Odoo**, au tutoiement et sans mention d'IA :
+  - « Applicant: Interest » devient l'invitation, avec le lien personnel ;
+  - « Applicant: Refuse » devient le refus.
+  
+  Aucune étape Odoo n'envoie d'e-mail automatiquement (audit en lecture seule).
+- **Lot 3. Lien personnel seulement** (interrupteur `CANDIDAT_LIEN_SEUL_ENABLED`, désactivé par défaut) :
+  - plus de compte candidat : création, connexion et mot de passe oublié sont refusés ; les comptes existants ne servent plus, et les dossiers sont gardés ;
+  - plus de suppression en libre-service : le candidat envoie une « demande de suppression » depuis « Mon espace candidat » ;
+  - le recruteur la traite depuis la Vue d'ensemble ou la fiche : « Supprimer ses données », ou « Clore sans supprimer » avec un motif ; c'est noté au journal ;
+  - consentement et information mis à jour : droits sur demande, CV PDF reçu de mymatine.com.
+  - Migration 014 : table `demandes_suppression`.
+  - Tests : `lot-y` (37).
+
 ## 4.6.2 (8 décembre 2026) : un seul entretien par personne, pagination, adresses de l'espace recruteur, corrections de revue
 
 - **Un seul entretien avec Lina par personne.** On reconnaît la même personne dans deux dossiers à un e-mail identique, sans tenir compte des majuscules ni des espaces, ou aux 8 derniers chiffres du téléphone.

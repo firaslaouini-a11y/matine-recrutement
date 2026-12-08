@@ -723,7 +723,7 @@ table.t.compact{min-width:0}
       </div>
     </div>
   </section>
-  <footer class="foot"><div class="wrap">Matine Consulting · متين · Recrutement. Vos données sont utilisées uniquement pour votre candidature ; vous pouvez demander une revue humaine de votre dossier. <a href="#espace" style="color:inherit">Mon espace candidat</a> (candidatures avec compte).</div></footer>
+  <footer class="foot"><div class="wrap">Matine Consulting · متين · Recrutement. Vos données sont utilisées uniquement pour votre candidature ; vous pouvez demander une revue humaine de votre dossier. <a href="#espace" style="color:inherit">Mon espace candidat</a> <span id="foot-esp">(candidatures avec compte)</span>.</div></footer>
 </main>
 
 <!-- ======================= PFE BOOK 2027 (sujets + offres) ======================= -->
@@ -785,7 +785,7 @@ table.t.compact{min-width:0}
 <main id="v-espace" class="view">
   <div class="cj-head"><div class="wrap">
     <h2>Mon espace candidat</h2>
-    <p style="color:rgba(255,255,255,.82);margin:8px 0 0;max-width:40em">Suivez l’avancement de votre candidature et reprenez votre parcours depuis n’importe quel appareil.</p>
+    <p id="esp-lede" style="color:rgba(255,255,255,.82);margin:8px 0 0;max-width:40em">Suivez l’avancement de votre candidature et reprenez votre parcours depuis n’importe quel appareil.</p>
   </div></div>
   <div class="wrap cj-body" style="max-width:820px">
     <div id="esp-msg" class="alert hidden" style="margin-bottom:16px"></div>
@@ -854,10 +854,10 @@ table.t.compact{min-width:0}
         <div id="offer-desc" class="alert" style="margin-top:22px"></div>
         <h3 style="margin:22px 0 10px">Vos choix</h3>
         <label class="check"><input type="checkbox" id="k-data"> J’accepte que mes réponses soient transcrites sur mon ordinateur (reconnaissance vocale locale ; je vois le texte s’afficher pendant que je parle) et analysées automatiquement pour une première évaluation, consultable uniquement par l’équipe Matine, qui prend seule la décision. J’ai compris que Lina est une intervieweuse virtuelle, et que mon entretien est revu par un recruteur humain. Pour garantir l’équité, les sorties de l’onglet, les textes collés dans les réponses et les copies des questions sont comptés (le contenu copié n’est pas lu), et la caméra vérifie seulement ma présence : aucune image ni aucun son n’est enregistré ou envoyé.</label>
-        <label class="check"><input type="checkbox" id="k-keep"> <span>J’ai lu l’information ci-dessous : mes données servent uniquement à ce recrutement ; sans suite favorable, mon dossier est anonymisé <span class="ret-m">12</span> mois après ma dernière activité ; je peux à tout moment y accéder, le faire rectifier, m’y opposer ou le supprimer depuis « Mon espace candidat ».</span></label>
+        <label class="check"><input type="checkbox" id="k-keep"> <span>J’ai lu l’information ci-dessous : mes données servent uniquement à ce recrutement ; sans suite favorable, mon dossier est anonymisé <span class="ret-m">12</span> mois après ma dernière activité ; <span id="k-keep-droits">je peux à tout moment y accéder, le faire rectifier, m’y opposer ou le supprimer depuis « Mon espace candidat ».</span></span></label>
         <label class="check"><input type="checkbox" id="k-vivier"> <span><b style="color:var(--ink)">Facultatif :</b> conserver ma candidature pour d’autres offres de Matine Consulting (vivier), pendant <span class="ret-v">24</span> mois au plus.</span></label>
         <details class="small muted" id="k-info" style="margin:6px 0 14px"><summary>Information sur vos données personnelles</summary>
-          <p>Responsable du traitement : Matine Consulting. Finalité : sélectionner les candidats à ses offres de stage et d’emploi. Données traitées : identité et coordonnées, CV (seul son texte est conservé, le fichier PDF est lu sur votre ordinateur), réponses au questionnaire, à l’entretien et au test, et des compteurs d’intégrité (sorties de la page, textes collés, présence devant la caméra). Aucune image, aucun son n’est enregistré ; la reconnaissance vocale fonctionne sur votre ordinateur. Destinataires : la seule équipe de recrutement de Matine Consulting ; une analyse automatique aide le recruteur, qui décide seul. Conservation : <span class="ret-m">12</span> mois après votre dernière activité, ou <span class="ret-v">24</span> mois si vous choisissez le vivier ; puis anonymisation. Vos droits (loi organique n° 2004-63 du 27 juillet 2004 sur la protection des données à caractère personnel) : accès, rectification, opposition et suppression, depuis « Mon espace candidat » ou en écrivant à Matine Consulting ; vous pouvez saisir l’Instance nationale de protection des données personnelles (INPDP).</p>
+          <p>Responsable du traitement : Matine Consulting. Finalité : sélectionner les candidats à ses offres de stage et d’emploi. Données traitées : identité et coordonnées, <span id="k-info-cv">CV (seul son texte est conservé, le fichier PDF est lu sur votre ordinateur)</span>, réponses au questionnaire, à l’entretien et au test, et des compteurs d’intégrité (sorties de la page, textes collés, présence devant la caméra). Aucune image, aucun son n’est enregistré ; la reconnaissance vocale fonctionne sur votre ordinateur. Destinataires : la seule équipe de recrutement de Matine Consulting ; une analyse automatique aide le recruteur, qui décide seul. Conservation : <span class="ret-m">12</span> mois après votre dernière activité, ou <span class="ret-v">24</span> mois si vous choisissez le vivier ; puis anonymisation. Vos droits (loi organique n° 2004-63 du 27 juillet 2004 sur la protection des données à caractère personnel) : <span id="k-info-droits">accès, rectification, opposition et suppression, depuis « Mon espace candidat » ou en écrivant à Matine Consulting</span> ; vous pouvez saisir l’Instance nationale de protection des données personnelles (INPDP).</p>
         </details>
         <label class="check"><input type="checkbox" id="k-photo"> <span><b style="color:var(--ink)">Vérification d’identité :</b> j’accepte qu’une photo soit prise au début de l’entretien et du test, visible uniquement par l’équipe Matine, qui la comparera elle-même lors de l’entretien manager. Aucune reconnaissance faciale automatique. Sans cette case, mon identité sera vérifiée avec une pièce d’identité lors de cet entretien.</span></label>
         <div id="w-err" class="alert warn hidden"></div>
@@ -1049,6 +1049,7 @@ table.t.compact{min-width:0}
         <div class="main-head"><div><h2>Vue d’ensemble</h2><p class="muted small" style="margin:4px 0 0" id="ov-sub"></p></div>
           <select id="ov-camp" style="width:auto;min-width:220px"></select></div>
         <div id="ov-oral" class="card hidden" style="margin-bottom:16px;cursor:pointer" title="Détails et réglages : onglet Système"></div>
+        <div id="ov-supp" class="card hidden" style="margin-bottom:16px"></div>
         <div class="kpis" id="kpis"></div>
         <div class="charts">
           <div class="card"><div class="chart-title"><h3>Entonnoir de recrutement</h3></div><div class="funnel" id="funnel"></div></div>
@@ -1705,6 +1706,29 @@ async function renderEspace(){
     }
     list.append(card);
   });
+  // personal link only (CANDIDAT_LIEN_SEUL_ENABLED): no account, and the erasure is a request handled by a recruiter
+  if (CAND_CFG.lienSeul) {
+    ["esp-reset", "esp-create", "esp-login"].forEach(id => $(id).classList.add("hidden"));
+    if (!dossiers.length) { empty.textContent = "Votre candidature se suit et se reprend avec le lien personnel reçu par e-mail (valable 14 jours). Lien perdu ou expiré ? Répondez simplement à l’e-mail de Matine Consulting : l’équipe recrutement vous en enverra un nouveau."; return; }
+    const sec = el("section","card"); sec.id = "esp-demande"; sec.style.marginTop = "8px";
+    sec.append(el("h3",null,"Mes données personnelles"), el("p","small muted","Vous pouvez demander l’accès à vos données, leur rectification ou leur suppression (loi organique n° 2004-63). La demande de suppression est traitée par l’équipe recrutement de Matine Consulting, qui vous répond par e-mail. Une fois vos données supprimées, votre candidature ne pourra plus être étudiée."));
+    const zone = el("div"); sec.append(zone); list.append(sec);
+    const draw = (dm) => {
+      zone.innerHTML = "";
+      if (dm?.statut === "ouverte") { zone.append(el("p",null,"Demande de suppression envoyée le " + fmtDate(dm.at) + " : elle est en cours de traitement par l’équipe recrutement.")); return; }
+      if (dm?.statut === "close") zone.append(el("p","small muted","Votre précédente demande a été traitée le " + fmtDate(dm.at) + ". L’équipe recrutement vous a répondu par e-mail."));
+      const b = el("button","btn ghost sm","Demander la suppression de mes données"); b.id = "esp-demander";
+      b.onclick = async () => {
+        if (!confirm("Envoyer une demande de suppression de toutes vos données à l’équipe recrutement de Matine Consulting ?")) return;
+        b.disabled = true;
+        try { const r = await candApi("/api/cand/demande-suppression", {}); draw(r.demande); espMsg("Votre demande de suppression est envoyée : l’équipe recrutement la traite et vous répond par e-mail.", "ok"); }
+        catch { espMsg("La demande n’a pas pu être envoyée. Réessayez.", "warn"); b.disabled = false; }
+      };
+      zone.append(b);
+    };
+    draw((await candApi("/api/cand/demande-suppression").catch(() => ({}))).demande);
+    return;
+  }
   // right to erasure: everything about this candidate, at once, after a typed confirmation
   if (dossiers.length || me.email) {
     const del = el("section","card"); del.id = "esp-delete"; del.style.marginTop = "8px";
@@ -1744,6 +1768,7 @@ async function renderEspace(){
   }
 }
 const ESP = { keepMsg:false };
+var CAND_CFG = { lienSeul:false };
 function espMsg(t, kind){ const m = $("esp-msg"); m.textContent = t || ""; m.className = "alert" + (kind === "warn" ? " warn" : "") + (t ? "" : " hidden"); }
 // leave the e-mail flags out of the address, so that a reload does not show the message again
 const espCleanUrl = () => { if (location.search) window.history.replaceState(null, "", location.pathname + "#espace"); };
@@ -2303,6 +2328,17 @@ const APPLY = { url:"" }; // lot 4: apply on mymatine.com (server setting POSTUL
 const STAGE = { url:"https://mymatine.com/jobs/detail/intern-41" };
 PUBLIC_CFG.then(c => { if (/^https:\/\//.test(c.stageUrl || "")) { STAGE.url = c.stageUrl; document.querySelectorAll("a[data-stage]").forEach(a => a.href = STAGE.url); } });
 PUBLIC_CFG.then(() => renderHomeOffers()).catch(() => {});
+// personal link only (CANDIDAT_LIEN_SEUL_ENABLED): no account, erasure on request; the texts that promised them change
+PUBLIC_CFG.then(c => {
+  CAND_CFG.lienSeul = !!c.lienSeul; document.body.classList.toggle("lien-seul", CAND_CFG.lienSeul);
+  if (!CAND_CFG.lienSeul) return;
+  $("foot-esp").textContent = "(avec votre lien personnel)";
+  $("esp-lede").textContent = "Suivez l’avancement de votre candidature avec le lien personnel reçu par e-mail.";
+  $("k-keep-droits").textContent = "je peux à tout moment y accéder, le faire rectifier, m’y opposer ou en demander la suppression, depuis « Mon espace candidat » ou en écrivant à l’équipe recrutement de Matine Consulting, qui traite la demande.";
+  $("k-info-cv").textContent = "CV (le fichier PDF déposé lors de votre candidature sur mymatine.com, et son texte)";
+  $("k-info-droits").textContent = "accès, rectification, opposition et suppression : la demande se fait depuis « Mon espace candidat » ou en écrivant à Matine Consulting, et elle est traitée par l’équipe recrutement";
+  if (typeof curView !== "undefined" && curView === "espace") renderEspace();
+});
 PUBLIC_CFG.then(c => { APPLY.url = c.postulerUrl || ""; if (APPLY.url && typeof curView !== "undefined" && ["postuler","offres"].includes(curView)) route(); });
 PUBLIC_CFG.then(c => { PIPE.on = !!c.pipelineV2; PIPE.odoo = !!c.odoo; PIPE.iv = !!c.intervieweurs; PIPE.kanban = c.kanban !== false; document.body.classList.toggle("kanban-off", !PIPE.kanban); document.body.classList.toggle("pipe-v2", PIPE.on); document.body.classList.toggle("odoo-on", PIPE.odoo); document.body.classList.toggle("int-on", PIPE.iv); if (PIPE.on && typeof curView !== "undefined" && curView === "espace") renderEspace(); });
 // a real portrait of Lina (consenting person), when the recruiter has set one, replaces the drawn avatar everywhere
@@ -3917,9 +3953,50 @@ PFE.forEach(s => $("f-sujet").append(new Option(s.ref + " · " + s.fr, s.id)));
 $("f-q").addEventListener("input", renderTable);
 
 /* ---- overview ---- */
+/* ---- requests for erasure (CANDIDAT_LIEN_SEUL_ENABLED): the candidate asks, the recruiter deletes or closes with a reason */
+let ovSuppAt = 0;
+async function ovSuppressions(force){
+  if (!CAND_CFG.lienSeul || !window.__SELF_HOSTED) return;
+  if (!force && Date.now() - ovSuppAt < 15000) return; ovSuppAt = Date.now();
+  let R; try { R = await adminApi("/api/admin/suppressions"); } catch { return; }
+  ADM.supp = R.items;
+  const box = $("ov-supp"), open = R.items.filter(i => i.statut === "ouverte");
+  box.innerHTML = ""; box.classList.toggle("hidden", !R.items.length);
+  if (!R.items.length) return;
+  box.append(el("h3",null,"Demandes de suppression" + (open.length ? " · " + open.length + " à traiter" : "")));
+  box.append(el("p","small muted","La personne demande l’effacement de ses données (loi organique n° 2004-63). Supprimez ses données, ou clôturez la demande avec un motif (par exemple une obligation légale de conservation). Répondez-lui ensuite par e-mail."));
+  if (!open.length) box.append(el("p","small muted","Aucune demande en attente."));
+  open.forEach(i => box.append(suppRow(i)));
+  const closed = R.items.filter(i => i.statut !== "ouverte").slice(0, 10);
+  if (closed.length) { const d = el("details","small"); d.append(el("summary",null,"Demandes traitées (" + closed.length + " dernières)"));
+    closed.forEach(i => d.append(el("div","small muted","Reçue le " + fmtDate(i.at) + " · " + (i.statut === "supprimee" ? "données supprimées" : "close sans suppression : " + (i.motif || "")) + " · " + (i.traitePar || "") + (i.traiteAt ? " le " + fmtDate(i.traiteAt) : "")))); box.append(d); }
+  if (ADM.tab === "sheet") renderAdmin();
+}
+function suppRow(i){
+  const row = el("div","supp-row"); row.dataset.id = i.id; row.style.cssText = "border-top:1px solid var(--line);padding:10px 0;display:grid;gap:6px";
+  const cs = i.dossiers.map(k => ADM.cands.find(c => c.key === k)).filter(Boolean);
+  const nom = cs.length ? ((cs[0].prenom || "") + " " + (cs[0].nom || "")).trim() : "Dossier";
+  row.append(el("div",null, nom + " · demande du " + fmtDate(i.at) + " · " + (cs.map(campTitre).join(", ") || i.dossiers.length + " dossier(s)")));
+  if (i.message) row.append(el("div","small muted","« " + i.message + " »"));
+  const acts = el("div"); acts.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center";
+  if (cs[0] && ADM.tab !== "sheet") { const o = el("button","link","Ouvrir la fiche"); o.onclick = () => openSheet(cs[0].id); acts.append(o); }
+  const del = el("button","btn sm","Supprimer ses données"); del.dataset.act = "supprimer";
+  del.onclick = async () => { if (!confirm("Supprimer définitivement toutes les données de cette personne (dossiers, réponses, CV, lien personnel) ? Cette action est irréversible.")) return; del.disabled = true;
+    try { await adminApi("/api/admin/suppressions/traiter", "POST", { id:i.id, action:"supprimer" }); if (ADM.tab === "sheet") setTab("overview"); } catch (e) { alert(e.message); } ovSuppressions(true); };
+  const clo = el("button","btn ghost sm","Clore sans supprimer"); clo.dataset.act = "clore";
+  clo.onclick = async () => { const m = prompt("Motif de la clôture sans suppression (gardé au journal ; à indiquer au candidat dans votre réponse) :"); if (!m || !m.trim()) return;
+    try { await adminApi("/api/admin/suppressions/traiter", "POST", { id:i.id, action:"clore", motif:m.trim() }); } catch (e) { alert(e.message); } ovSuppressions(true); };
+  acts.append(del, clo); row.append(acts); return row;
+}
+function suppCard(c){
+  if (!ADM.supp) { ovSuppressions(); return null; } // opened directly: drawn again once the requests are read
+  const i = ADM.supp.find(x => x.statut === "ouverte" && x.dossiers.includes(c.key)); if (!i) return null;
+  const k = card("Demande de suppression des données"); k.id = "supp-card"; k.style.marginBottom = "16px"; k.style.borderLeft = "4px solid #970048";
+  k.append(suppRow(i)); return k;
+}
 function renderOverview(){
   const cid = $("ov-camp").value; const camp = ADM.camps.find(c => c.id === cid) || null;
-  ovOralGauge();
+  ovOralGauge(); ovSuppressions();
   const L = visibleCands().filter(c => !cid || c.campagneId === cid);
   const applied = L.filter(c => ["candidature","presel","entretien","termine"].includes(c.statut));
   const done = L.filter(c => c.statut === "termine");
@@ -4103,7 +4180,7 @@ function renderSheet(id, silent){
   sel.onchange = async () => { try { await saveDecision(c, { ...(c.decision || {}), statut:sel.value, at:nowIso() }); } catch { sel.value = c.decision?.statut || "En attente"; } };
   right.append(lab, sel, el("div","small muted",c.decision?.at ? "Mise à jour le " + fmtDate(c.decision.at) : "Aucune décision enregistrée"));
   hero.append(mid, right); box.append(hero);
-  { const dc = doublonCard(c); if (dc) box.append(dc); }
+  { const sc = suppCard(c); if (sc) box.append(sc); const dc = doublonCard(c); if (dc) box.append(dc); }
   if (c.key && c.source === "odoo" && (c.transcript?.length || ["entretien","termine"].includes(c.statut))) box.append(etape2Card(c, camp, g, reco, s));
   if (c.key && !c.legacy && !c.demo) box.append(avisCard(c));
   if (c.key && c.odooId && PIPE.odoo) box.append(odooCard(c));

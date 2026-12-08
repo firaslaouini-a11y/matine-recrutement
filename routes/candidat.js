@@ -10,6 +10,12 @@ export async function routeCandidat(ctx, req, res, url, p, who) {
       const id = crypto.randomBytes(16).toString("hex");
       return json(res, 200, { id, admin: who.admin }, { "set-cookie": setCookie("mc_id", id, 180 * 86400) });
     }
+    /* ---- personal link only (CANDIDAT_LIEN_SEUL_ENABLED): no candidate account any more, no self-service deletion (a
+       « demande de suppression » handled by a recruiter, routes/suppression.js). Existing accounts stay in the database,
+       unused: their dossiers are kept, the recruiter follows them. */
+    if (ctx.LIEN_SEUL && /^\/api\/cand\/(register|login|resend|forgot|reset|delete-me)$/.test(p))
+      return json(res, 410, { error: { code: "comptes_retires", message: "Les comptes candidats sont remplacés par votre lien personnel, reçu par e-mail. Pour la suppression de vos données, utilisez « Demander la suppression de mes données »." } });
+    if (ctx.LIEN_SEUL && p === "/api/cand/verify" && req.method === "GET") { res.writeHead(302, { location: "/#espace", "cache-control": "no-store", ...SEC_HEADERS }); return res.end(); }
     /* ---- the candidate deletes all their data (right to erasure, loi organique 2004-63 / RGPD): immediate */
     if (p === "/api/cand/delete-me" && req.method === "POST") {
       const b = await readJson(req, 1024);
@@ -62,6 +68,7 @@ export async function routeCandidat(ctx, req, res, url, p, who) {
     /* ---- candidate accounts */
     if (p === "/api/cand/me" && req.method === "GET") {
       const a = who.id ? q.accByUid.get(who.id) : null, st = a ? qa.state.get(a.email) : null;
+      if (ctx.LIEN_SEUL) return json(res, 200, { id: who.id, email: null, verified: null, mail: false, lienSeul: true });
       return json(res, 200, { id: who.id, email: a?.email || null, verified: a ? (!!st?.verified || !MAIL_ON) : null, mail: MAIL_ON });
     }
     // link from the confirmation e-mail: activates the account and logs this browser in

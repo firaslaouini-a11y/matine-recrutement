@@ -223,6 +223,15 @@ export const MIGRATIONS = [
       if (!cols.includes("revoque_at")) db.exec("ALTER TABLE liens_candidat ADD COLUMN revoque_at INTEGER");
     },
   },
+  {
+    id: "014-demandes-suppression",
+    // the candidate asks for the erasure of his data, a recruiter handles it (no more self-service deletion). New table.
+    up(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS demandes_suppression (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, at INTEGER NOT NULL,
+        statut TEXT NOT NULL DEFAULT 'ouverte', message TEXT, traite_at INTEGER, traite_par TEXT, motif TEXT);
+        CREATE INDEX IF NOT EXISTS demandes_suppression_uid ON demandes_suppression(uid);`);
+    },
+  },
 ];
 
 export function migrate(db, { log = () => {}, list = MIGRATIONS } = {}) {
