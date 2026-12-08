@@ -3978,13 +3978,22 @@ function suppRow(i){
   const nom = cs.length ? ((cs[0].prenom || "") + " " + (cs[0].nom || "")).trim() : "Dossier";
   row.append(el("div",null, nom + " · demande du " + fmtDate(i.at) + " · " + (cs.map(campTitre).join(", ") || i.dossiers.length + " dossier(s)")));
   if (i.message) row.append(el("div","small muted","« " + i.message + " »"));
+  // the same person's other applications (same e-mail or phone): erased too unless the recruiter unticks them
+  const aussi = new Set(i.autres || []);
+  if (aussi.size) {
+    const box = el("div","small"); box.append(el("div",null,"Autres dossiers de la même personne (même e-mail ou même téléphone), supprimés aussi :"));
+    (i.autres || []).forEach(k => { const o = ADM.cands.find(c => c.key === k), lb = el("label","check"), cb = el("input"); cb.type = "checkbox"; cb.checked = true; cb.dataset.autre = k;
+      cb.onchange = () => cb.checked ? aussi.add(k) : aussi.delete(k); lb.append(cb, " " + (o ? ((o.prenom || "") + " " + (o.nom || "")).trim() + " · " + campTitre(o) : k)); box.append(lb); });
+    row.append(box);
+  }
   const acts = el("div"); acts.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center";
   if (cs[0] && ADM.tab !== "sheet") { const o = el("button","link","Ouvrir la fiche"); o.onclick = () => openSheet(cs[0].id); acts.append(o); }
   const del = el("button","btn sm","Supprimer ses données"); del.dataset.act = "supprimer";
-  del.onclick = async () => { if (!confirm("Supprimer définitivement toutes les données de cette personne (dossiers, réponses, CV, lien personnel) ? Cette action est irréversible.")) return; del.disabled = true;
-    try { await adminApi("/api/admin/suppressions/traiter", "POST", { id:i.id, action:"supprimer" }); if (ADM.tab === "sheet") setTab("overview"); } catch (e) { alert(e.message); } ovSuppressions(true); };
+  del.onclick = async () => { const nb = i.dossiers.length + aussi.size, reste = (i.autres || []).length - aussi.size;
+    if (!confirm("Supprimer définitivement " + nb + " dossier" + (nb > 1 ? "s" : "") + " de cette personne (réponses, CV, lien personnel, réservation) ?" + (reste > 0 ? " " + reste + " autre" + (reste > 1 ? "s" : "") + " dossier" + (reste > 1 ? "s" : "") + " de la même personne, décoché" + (reste > 1 ? "s" : "") + ", sera conservé." : "") + " Cette action est irréversible.")) return; del.disabled = true;
+    try { await adminApi("/api/admin/suppressions/traiter", "POST", { id:i.id, action:"supprimer", aussi:[...aussi] }); if (ADM.tab === "sheet") setTab("overview"); } catch (e) { alert(e.message); } ovSuppressions(true); };
   const clo = el("button","btn ghost sm","Clore sans supprimer"); clo.dataset.act = "clore";
-  clo.onclick = async () => { const m = prompt("Motif de la clôture sans suppression (gardé au journal ; à indiquer au candidat dans votre réponse) :"); if (!m || !m.trim()) return;
+  clo.onclick = async () => { const m = prompt("Motif de la clôture sans suppression (gardé au journal, sans nom ni donnée personnelle ; à indiquer au candidat dans votre réponse) :"); if (!m || !m.trim()) return;
     try { await adminApi("/api/admin/suppressions/traiter", "POST", { id:i.id, action:"clore", motif:m.trim() }); } catch (e) { alert(e.message); } ovSuppressions(true); };
   acts.append(del, clo); row.append(acts); return row;
 }

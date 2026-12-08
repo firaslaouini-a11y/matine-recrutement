@@ -25,10 +25,18 @@ export async function routeSuppression(ctx, req, res, url, p, who) {
   }
   // ---- the recruiter
   if (!who.admin) return fail(res, 401, "not_granted");
+  const pathsOf = (uid) => db.prepare("SELECT path FROM docs WHERE path GLOB ? AND path NOT GLOB ?").all(`dossiers/${uid}/c/*`, `dossiers/${uid}/c/*/*`).map(r => r.path);
+  const keyOf = (pth) => pth.split("/")[1] + "__" + pth.split("/")[3];
+  // the same person's other dossiers (same e-mail or phone, another uid: one uid per Odoo application): offered for erasure too
+  const autresUids = (uid) => {
+    const out = new Map();
+    for (const pth of pathsOf(uid)) { const d = ctx.docData(pth); for (const x of (ctx.autresDossiers?.(pth, d) || [])) { const u = x.path.split("/")[1]; if (u !== uid) { if (!out.has(u)) out.set(u, []); out.get(u).push(keyOf(x.path)); } } }
+    return out;
+  };
   if (p === "/api/admin/suppressions" && req.method === "GET") {
-    const keysOf = (uid) => db.prepare("SELECT path FROM docs WHERE path GLOB ? AND path NOT GLOB ?").all(`dossiers/${uid}/c/*`, `dossiers/${uid}/c/*/*`).map(r => uid + "__" + r.path.split("/")[3]);
     const items = db.prepare("SELECT id, uid, at, statut, message, traite_at, traite_par, motif FROM demandes_suppression ORDER BY (statut = 'ouverte') DESC, at DESC LIMIT 500").all()
-      .map(r => ({ id: r.id, at: r.at, statut: r.statut, message: r.message, traiteAt: r.traite_at, traitePar: r.traite_par, motif: r.motif, dossiers: r.statut === "ouverte" ? keysOf(r.uid) : [] }));
+      .map(r => ({ id: r.id, at: r.at, statut: r.statut, message: r.message, traiteAt: r.traite_at, traitePar: r.traite_par, motif: r.motif,
+        dossiers: r.statut === "ouverte" ? pathsOf(r.uid).map(keyOf) : [], autres: r.statut === "ouverte" ? [...autresUids(r.uid).values()].flat() : [] }));
     return json(res, 200, { items, ouvertes: items.filter(i => i.statut === "ouverte").length });
   }
   if (p === "/api/admin/suppressions/traiter" && req.method === "POST") {
@@ -39,11 +47,20 @@ export async function routeSuppression(ctx, req, res, url, p, who) {
     if (!["supprimer", "clore"].includes(action)) return json(res, 400, { error: { code: "invalid_argument", message: "action : supprimer ou clore" } });
     if (action === "clore" && !motif) return json(res, 400, { error: { code: "invalid_argument", message: "Indiquez le motif de la clôture sans suppression." } });
     const par = ADMIN_USER || "recruteur";
-    let n = 0;
-    if (action === "supprimer") { n = deleteCandidate(db, r.uid, deleteAssetsOf); bump(); }
+    let n = 0, uids = [r.uid];
+    if (action === "supprimer") {
+      // the other dossiers of the same person the recruiter ticked: only uids really found as « same person » are accepted
+      const autres = autresUids(r.uid), voulus = Array.isArray(b.aussi) ? b.aussi.map(String) : [];
+      for (const [u, keys] of autres) if (keys.some(k => voulus.includes(k))) uids.push(u);
+      for (const u of uids) n += deleteCandidate(db, u, deleteAssetsOf);
+      bump();
+    }
+    const opq = opaque(r.uid);
     db.prepare("UPDATE demandes_suppression SET statut = ?, traite_at = ?, traite_par = ?, motif = ?, message = NULL WHERE id = ?").run(action === "supprimer" ? "supprimee" : "close", Date.now(), par, motif || null, id);
-    journal(par, "demande_suppression_traitee", opaque(r.uid), action === "supprimer" ? `données supprimées (${n} documents)` : "demande close sans suppression : " + motif);
-    return json(res, 200, { ok: true, statut: action === "supprimer" ? "supprimee" : "close", documents: n });
+    // once erased, the request keeps no usable identifier (the uid is the value of the person's cookie)
+    if (action === "supprimer") for (const u of uids) db.prepare("UPDATE demandes_suppression SET uid = ?, message = NULL WHERE uid = ?").run(opaque(u), u);
+    journal(par, "demande_suppression_traitee", opq, action === "supprimer" ? `données supprimées : ${uids.length} personne-dossier${uids.length > 1 ? "s" : ""} (même personne), ${n} documents` : "demande close sans suppression : " + motif);
+    return json(res, 200, { ok: true, statut: action === "supprimer" ? "supprimee" : "close", documents: n, identites: uids.length });
   }
   return fail(res, 404, "not_found");
 }

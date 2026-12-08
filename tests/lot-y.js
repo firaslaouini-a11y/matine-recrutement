@@ -18,6 +18,9 @@ const imp = (f) => import(require("url").pathToFileURL(path.join(APP, f)).href);
     const APPS = [
       { id: 601, partner_name: "Rim Fictive", email_from: "rim.f@exemple.tn", partner_phone: false, partner_mobile: false, job_id: [7, "Analyste A1"], stage_id: [1, "Initial Qualification"], create_date: "2026-12-05 09:00:00", write_date: "2026-12-05 09:00:00", active: true },
       { id: 602, partner_name: "Hedi Fictif", email_from: "hedi.f@exemple.tn", partner_phone: false, partner_mobile: false, job_id: [7, "Analyste A1"], stage_id: [1, "Initial Qualification"], create_date: "2026-12-06 09:00:00", write_date: "2026-12-06 09:00:00", active: true },
+      // the same person as 602, applying to another offer (another uid), and an unrelated person
+      { id: 603, partner_name: "Hedi Fictif", email_from: "Hedi.F@exemple.tn", partner_phone: false, partner_mobile: false, job_id: [8, "Consultant junior"], stage_id: [1, "Initial Qualification"], create_date: "2026-12-06 10:00:00", write_date: "2026-12-06 10:00:00", active: true },
+      { id: 604, partner_name: "Sonia Fictive", email_from: "sonia.f@exemple.tn", partner_phone: false, partner_mobile: false, job_id: [7, "Analyste A1"], stage_id: [1, "Initial Qualification"], create_date: "2026-12-07 10:00:00", write_date: "2026-12-07 10:00:00", active: true },
     ];
     srv = http.createServer((req, res) => {
       let b = ""; req.on("data", d => b += d); req.on("end", () => {
@@ -39,10 +42,11 @@ const imp = (f) => import(require("url").pathToFileURL(path.join(APP, f)).href);
     const H = { cookie: x0.headers.get("set-cookie").split(";")[0], "content-type": "application/json", "x-mc": "1" };
     const api = async (p, m = "GET", b, h = H) => { const x = await fetch(BASE + p, { method: m, headers: h, body: b ? JSON.stringify(b) : undefined, redirect: "manual" }); return { status: x.status, headers: x.headers, j: await x.json().catch(() => null) }; };
     ok("configuration publique : lien personnel seulement", (await api("/api/config/public")).j.lienSeul === true);
-    const lot = (await api("/api/admin/odoo/sync", "POST", { limite: 2 })).j;
-    const keys = (lot.recues || []).map(r => r.key);
-    ok("deux candidatures reçues d'Odoo", keys.length === 2, JSON.stringify(lot).slice(0, 200));
-    await api("/api/admin/avis/valider", "POST", { keys, statut: "eligible" });
+    const lot = (await api("/api/admin/odoo/sync", "POST", { limite: 4 })).j;
+    const byOdoo = (id) => { const d = new DatabaseSync(path.join(DATA, "recrutement.sqlite"), { readOnly: true }); const p = d.prepare("SELECT path FROM docs WHERE path GLOB 'dossiers/*/c/*' AND json_extract(data, '$.odooId') = ?").get(id)?.path; d.close(); return p.split("/")[1] + "__" + p.split("/")[3]; };
+    ok("quatre candidatures reçues d'Odoo", (lot.recues || []).length === 4, JSON.stringify(lot).slice(0, 200));
+    const keys = [byOdoo(601), byOdoo(602)], k3 = byOdoo(603), k4 = byOdoo(604);
+    await api("/api/admin/avis/valider", "POST", { keys: [...keys, k3, k4], statut: "eligible" });
     const linkOf = async (k) => (await api("/api/admin/avis")).j.items.find(x => x.key === k).lien.url.split("/l/")[1];
     const open = async (k) => { const r = await fetch(BASE + "/l/" + await linkOf(k), { redirect: "manual" }); return { cookie: r.headers.getSetCookie().map(x => x.split(";")[0]).join("; "), "content-type": "application/json", "x-mc": "1" }; };
     const [k1, k2] = keys, H1 = await open(k1), H2 = await open(k2);
@@ -100,12 +104,21 @@ const imp = (f) => import(require("url").pathToFileURL(path.join(APP, f)).href);
     ok("vue d'ensemble : « Demandes de suppression · 2 à traiter »", await waitFor(pg, () => /Demandes de suppression · 2 à traiter/.test(document.getElementById("ov-supp").textContent) && document.querySelectorAll("#ov-supp .supp-row").length === 2), await pg.evaluate(() => document.getElementById("ov-supp").textContent.slice(0, 300)));
     await pg.evaluate((k) => { const c = __mc.ADM.cands.find(x => x.key === k); __mc.openSheet(c.id); }, k2);
     ok("fiche : carte « Demande de suppression des données » avec les deux actions", await waitFor(pg, () => { const x = document.getElementById("supp-card"); return x && x.querySelector("[data-act=supprimer]") && x.querySelector("[data-act=clore]"); }));
+    ok("fiche : l'autre dossier de la même personne (autre offre) est proposé, coché", await pg.evaluate((k) => { const cb = document.querySelector(`#supp-card input[data-autre="${k}"]`); return !!cb && cb.checked && /Consultant junior/.test(cb.parentElement.textContent); }, k3));
     await pg.evaluate(() => document.querySelector("#supp-card [data-act=supprimer]").click());
     ok("« Supprimer ses données » : dossier effacé, retour à la vue d'ensemble, 1 demande restante", await waitFor(pg, () => /1 à traiter/.test(document.getElementById("ov-supp").textContent), 15000), await pg.evaluate(() => document.getElementById("ov-supp").textContent.slice(0, 300)));
-    const d = new DatabaseSync(path.join(DATA, "recrutement.sqlite"), { readOnly: true });
-    const [u2] = k2.split("__");
-    ok("base : dossier, lien et avis de la personne effacés ; la demande garde « supprimée » sans message", d.prepare("SELECT COUNT(*) AS n FROM docs WHERE path GLOB ?").get(`dossiers/${u2}*`).n === 0 && d.prepare("SELECT COUNT(*) AS n FROM liens_candidat WHERE key = ?").get(k2).n === 0 && d.prepare("SELECT COUNT(*) AS n FROM avis_cv WHERE key = ?").get(k2).n === 0 && d.prepare("SELECT statut, message FROM demandes_suppression WHERE uid = ?").get(u2).statut === "supprimee");
+    let d = new DatabaseSync(path.join(DATA, "recrutement.sqlite"), { readOnly: true });
+    const [u2] = k2.split("__"), [u3] = k3.split("__");
+    ok("base : dossier, lien et avis de la personne effacés", d.prepare("SELECT COUNT(*) AS n FROM docs WHERE path GLOB ?").get(`dossiers/${u2}*`).n === 0 && d.prepare("SELECT COUNT(*) AS n FROM liens_candidat WHERE key = ?").get(k2).n === 0 && d.prepare("SELECT COUNT(*) AS n FROM avis_cv WHERE key = ?").get(k2).n === 0);
+    ok("l'autre dossier de la même personne est effacé aussi", d.prepare("SELECT COUNT(*) AS n FROM docs WHERE path GLOB ?").get(`dossiers/${u3}*`).n === 0 && d.prepare("SELECT COUNT(*) AS n FROM liens_candidat WHERE key = ?").get(k3).n === 0);
+    ok("la demande traitée ne garde plus l'identifiant en clair (ni message)", d.prepare("SELECT COUNT(*) AS n FROM demandes_suppression WHERE uid = ?").get(u2).n === 0 && d.prepare("SELECT COUNT(*) AS n FROM demandes_suppression WHERE statut = 'supprimee' AND message IS NULL").get().n === 1);
     ok("journal : demandes et traitements notés", d.prepare("SELECT COUNT(*) AS n FROM journal_ecritures WHERE outil IN ('demande_suppression','demande_suppression_traitee')").get().n >= 4);
+    d.close();
+    // a forged « also delete » key of another person is ignored
+    const id1b = (await api("/api/admin/suppressions")).j.items.find(i => i.statut === "ouverte" && i.dossiers.includes(k1)).id;
+    r = await api("/api/admin/suppressions/traiter", "POST", { id: id1b, action: "supprimer", aussi: [k4] });
+    d = new DatabaseSync(path.join(DATA, "recrutement.sqlite"), { readOnly: true });
+    ok("clé « aussi » d'une autre personne : ignorée, seul le demandeur est effacé", r.status === 200 && r.j.identites === 1 && d.prepare("SELECT COUNT(*) AS n FROM docs WHERE path GLOB ?").get(`dossiers/${k4.split("__")[0]}/c/*`).n === 1 && d.prepare("SELECT COUNT(*) AS n FROM docs WHERE path GLOB ?").get(`dossiers/${k1.split("__")[0]}/c/*`).n === 0, JSON.stringify(r.j));
     d.close();
     ok("pas d'erreur JavaScript", errors.length === 0, errors.join(" | "));
   } catch (e) { results.push("CRASH " + (e.stack || e)); }
