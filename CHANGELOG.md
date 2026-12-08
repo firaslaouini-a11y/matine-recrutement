@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## 4.7.0 (en cours) : complément
+## 4.7.0 (8 décembre 2026) : complément, lots 1 à 3
 
 - **Lot 1. Plus de mention « IA » à propos de Lina côté candidat.**
   - Le titre et le logo deviennent « Recrutement ».
