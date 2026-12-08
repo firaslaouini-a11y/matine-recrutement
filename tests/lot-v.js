@@ -176,17 +176,35 @@ function pdfWith(lines) {
     ok("offres : « Postuler sur mymatine.com ↗ » vers la page de l'offre (le CV va dans Odoo)", await waitFor(pp, () => [...document.querySelectorAll("a")].some(a => /sur mymatine\.com/.test(a.textContent) && a.href === "https://mymatine.com/jobs/detail/analyste-1-35" && a.target === "_blank")), await pp.evaluate(() => [...document.querySelectorAll("a")].filter(a => /Postuler/.test(a.textContent)).map(a => a.textContent + " " + a.href).join(" | ")));
     // the recruiter: the invitation e-mail carries the personal link
     const pg = await browser.newPage(); pg.on("pageerror", e => errors.push(e.message)); await pg.setViewport({ width: 1366, height: 900 });
-    await pg.evaluateOnNewDocument(() => { window.__MC_TEST = true; });
+    await pg.evaluateOnNewDocument(() => { window.__MC_TEST = true; window.__MC_AUTOEVAL = true; }); // as in production: rule-based pre-evaluation on
     await pg.setCookie({ name: H.cookie.split("=")[0], value: H.cookie.split("=")[1], url: BASE + "/" });
     await pg.goto(BASE + "/recruteur#admin"); await waitFor(pg, () => !document.getElementById("adm").classList.contains("hidden"));
     await pg.click('.side a[data-tab="cands"]');
-    ok("e-mail d'invitation : le lien personnel et sa date de fin", await waitFor(pg, () => { const b = document.querySelector("#tbody button[data-mail='eligible']"); return b && decodeURIComponent(b.dataset.href).includes("/l/") && /valable jusqu’au/.test(decodeURIComponent(b.dataset.href)); }), await pg.evaluate(() => decodeURIComponent(document.querySelector("#tbody button[data-mail]")?.dataset.href || "").slice(0, 500)));
+    ok("e-mail d'invitation simple : merci d'avoir postulé, cliquer sur le lien pour passer le premier entretien", await waitFor(pg, () => { const b = document.querySelector("#tbody button[data-mail='eligible']"); const t = b && decodeURIComponent(b.dataset.href); return t && t.includes("/l/") && /Merci d’avoir postulé/.test(t) && /deuxième étape/.test(t) && /premier entretien/.test(t) && t.length < 900; }), await pg.evaluate(() => decodeURIComponent(document.querySelector("#tbody button[data-mail]")?.dataset.href || "").slice(0, 500)));
     await pg.evaluate((k) => { const c = __mc.ADM.cands.find(x => x.key === k); __mc.openSheet(c.id); }, key);
     ok("fiche : lien personnel (ouvert, entretien réservé) avec « Copier le lien »", await waitFor(pg, () => { const x = document.getElementById("av-lien"); return x && /Lien ouvert le/.test(x.textContent) && /Entretien réservé/.test(x.textContent) && /Copier le lien/.test(x.textContent); }), await pg.evaluate(() => document.getElementById("av-lien")?.textContent || "absent"));
     ok("liste des candidats : bouton « ✉ Confirmer le créneau » (e-mail avec la date et le lien personnel)", await waitFor(pg, () => { const b = document.querySelector("#tbody button[data-mail='confirmation']"); return b && /Ton entretien avec Lina/.test(decodeURIComponent(b.dataset.href)) && decodeURIComponent(b.dataset.href).includes("/l/"); }), await pg.evaluate(() => decodeURIComponent(document.querySelector("#tbody button[data-mail='confirmation']")?.dataset.href || "absent").slice(0, 300)));
     ok("tableau Pipeline (kanban) désactivé : onglet masqué", await pg.evaluate(() => document.body.classList.contains("kanban-off") && getComputedStyle(document.querySelector('.side a[data-tab="pipeline"]')).display === "none"));
     await pg.click('.side a[data-tab="avis"]');
     ok("onglet Avis CV : éditeur des modèles d'e-mails (3 modèles, signature)", await waitFor(pg, () => document.getElementById("av-modeles") && document.getElementById("mo-invitation-corps") && document.getElementById("mo-confirmation-objet") && document.getElementById("mo-signature") && /Créneaux à confirmer/.test(document.getElementById("av-top").textContent)));
+    // RH side: the candidate did the interview with Lina; the sheet shows what is needed to decide the second step
+    { const now = new Date().toISOString();
+      const tr = [{ who: "ai", text: "Présentez-vous en quelques mots.", part: 1, kind: "question" }, { who: "cand", text: "Je suis ingénieure diplômée de l'ENIT. Pendant mon stage en analyse de données, j'ai construit un tableau de bord Power BI pour suivre la rentabilité des agences, ce qui a permis de réduire les coûts de dix pour cent.", part: 1, dicte: true, words: 40 },
+        { who: "ai", text: "Pourquoi le conseil en stratégie ?", part: 2, kind: "question" }, { who: "cand", text: "J'aime résoudre des problèmes complexes pour des clients différents : d'abord définir le problème, puis analyser les données et proposer des recommandations chiffrées à la direction.", part: 2, dicte: true, words: 30 },
+        { who: "ai", text: "Tell me about a time you worked in a team under pressure.", part: 3, kind: "question" }, { who: "cand", text: "During my internship we had one week to deliver a market study. I organised the tasks and followed the deadlines, and as a result we delivered on time.", part: 3, dicte: true, words: 29 }];
+      await api("/api/db", "POST", { op: "update", path: `dossiers/${uid}/c/${camp}`, data: { statut: "termine", entretienAt: now, termineAt: now, transcript: tr } }); }
+    await pg.goto(BASE + "/recruteur"); await waitFor(pg, () => !document.getElementById("adm").classList.contains("hidden"));
+    await waitFor(pg, () => { const c = __mc.ADM.cands.find(x => x.key && x.source === "odoo" && x.statut === "termine"); return c && c.eval; }, 15000);
+    await pg.evaluate((k) => { const c = __mc.ADM.cands.find(x => x.key === k); __mc.openSheet(c.id); }, key);
+    ok("RH : carte « Deuxième étape ? » avec la note calculée, les indicateurs et « Passer à la deuxième étape »", await waitFor(pg, () => { const k = document.getElementById("etape2-card"); return k && /\d+\s*\/ 100/.test(k.textContent) && k.querySelectorAll(".kpi").length >= 4 && /réponses à Lina/.test(k.textContent) && document.getElementById("etape2-go") && /Lire la transcription/.test(k.textContent); }, 15000), await pg.evaluate(() => document.getElementById("etape2-card")?.innerText.slice(0, 400) || "absente"));
+    ok("RH : questionnaire « sans objet » pour une candidature Odoo (la note n'est pas bloquée)", await pg.evaluate(() => /Sans objet/.test(document.getElementById("tab-sheet").innerText) && !/il manque questionnaire/i.test(document.getElementById("tab-sheet").innerText)));
+    ok("RH : transcription lisible sur la fiche (questions et réponses)", await pg.evaluate(() => /Présentez-vous en quelques mots/.test(document.getElementById("answers-card")?.textContent || "") && /tableau de bord Power BI/.test(document.getElementById("answers-card")?.textContent || "")));
+    // the second step, decided by the recruiter (decision « Passe » recorded), as the button does
+    await api("/api/admin/pipeline/move", "POST", { key, to: "evaluation" }).catch(() => {});
+    await api("/api/admin/pipeline/decision", "POST", { key, etape: "evaluation", decision: "passe" });
+    const mv = await api("/api/admin/pipeline/move", "POST", { key, to: "entretien_rh" });
+    const it = (await api("/api/admin/pipeline")).j.items.find(i => i.key === key);
+    ok("RH : décision « Passe » puis passage à la deuxième étape (entretien RH)", mv.status === 200 && it?.etape === "entretien_rh", JSON.stringify({ s: mv.status, j: mv.j, e: it?.etape }));
     ok("pas d'erreur JavaScript", errors.length === 0, errors.join(" | "));
 
     // erasure: link and booking go with the person

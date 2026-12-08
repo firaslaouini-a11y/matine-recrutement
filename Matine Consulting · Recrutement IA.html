@@ -1431,9 +1431,12 @@ function scoreQuest(ans, camp){
 const W = (camp) => ({ ...DEF_W, ...(camp?.poids || {}) });
 const T = (camp) => ({ ...DEF_T, ...(camp?.seuils || {}) });
 function comps(c){ return { cv:c.cv?.adequation, formation:c.cv?.formation_experience, questionnaire:c.questionnaire?.score, entretien:c.eval?.entretienScore, logique:c.logique?.score }; }
+// a candidate received from Odoo applied on mymatine.com and goes straight to the interview: the pre-selection
+// questionnaire is not part of his journey (not applicable, not « missing »)
+const naOf = (c) => c?.source === "odoo" ? new Set(["questionnaire"]) : null;
 function globalOf(c, camp){
-  const w = W(camp), s = comps(c); let num = 0, den = 0; const missing = [];
-  COMPS.forEach(({k}) => { if (typeof s[k] === "number" && isFinite(s[k])) { num += w[k] * s[k]; den += w[k]; } else if (w[k] > 0) missing.push(k); });
+  const w = W(camp), s = comps(c), na = naOf(c); let num = 0, den = 0; const missing = [];
+  COMPS.forEach(({k}) => { if (na?.has(k)) return; if (typeof s[k] === "number" && isFinite(s[k])) { num += w[k] * s[k]; den += w[k]; } else if (w[k] > 0) missing.push(k); });
   if (!den) return { score:null, complete:false, missing };
   return { score: Math.round(num / den), complete: missing.length === 0, missing };
 }
@@ -4039,6 +4042,7 @@ function renderSheet(id, silent){
   sel.onchange = async () => { try { await saveDecision(c, { ...(c.decision || {}), statut:sel.value, at:nowIso() }); } catch { sel.value = c.decision?.statut || "En attente"; } };
   right.append(lab, sel, el("div","small muted",c.decision?.at ? "Mise à jour le " + fmtDate(c.decision.at) : "Aucune décision enregistrée"));
   hero.append(mid, right); box.append(hero);
+  if (c.key && c.source === "odoo" && (c.transcript?.length || ["entretien","termine"].includes(c.statut))) box.append(etape2Card(c, camp, g, reco, s));
   if (c.key && !c.legacy && !c.demo) box.append(avisCard(c));
   if (c.key && c.odooId && PIPE.odoo) box.append(odooCard(c));
   if (c.key && !c.legacy) box.append(PIPE.on ? pipelineCard(c, camp) : etapeCard(c, camp));
@@ -4068,8 +4072,9 @@ function renderSheet(id, silent){
   // categories
   const cats = el("div","cats");
   COMPS.forEach(k => {
-    const d = el("div","cat"); d.append(el("div","w","Poids " + w[k.k] + " %"), el("div","lab",k.label));
-    const v = s[k.k]; const b = el("b",null, v == null ? "—" : "0"); d.append(b); const tr = el("div","t"); const i = el("i"); tr.append(i); d.append(tr);
+    const sansObjet = naOf(c)?.has(k.k);
+    const d = el("div","cat"); d.append(el("div","w", sansObjet ? "Sans objet" : "Poids " + w[k.k] + " %"), el("div","lab",k.label));
+    const v = s[k.k]; const b = el("b",null, sansObjet ? "n/a" : v == null ? "—" : "0"); if (sansObjet) b.title = "Candidature reçue d’Odoo : pas de questionnaire de présélection"; d.append(b); const tr = el("div","t"); const i = el("i"); tr.append(i); d.append(tr);
     if (v != null) { countUp(b, v, 900); i.style.background = zoneColor(v, camp); requestAnimationFrame(() => requestAnimationFrame(() => i.style.width = v + "%")); }
     cats.append(d);
   });
@@ -4264,6 +4269,43 @@ const askMotif = (title, hint) => new Promise(res => { const t = el("textarea");
   plDialog(title, [t], [["Annuler","ghost", () => res(null)], ["Valider","", () => { if (t.value.trim().length < 3) throw new Error("Indiquez un motif (3 caractères au moins)."); res(t.value.trim()); }]]); });
 async function plRefresh(){ try { PIPE.data = await adminApi("/api/admin/pipeline"); } catch { PIPE.data = PIPE.data || { items:[], etapesDefaut:[] }; } }
 /* ---- move with the controls: decision first when it is missing, a reason for a skip, a rejection or a step back */
+/* « Deuxième étape ? » — for a candidate received from Odoo who has done the interview with Lina: everything the recruiter
+   needs to decide in one place (score, indicative recommendation, indicators, strengths and points to check, transcript),
+   and the move to the human interview (entretien RH), always decided by the recruiter (decision « Passe » recorded). */
+function etape2Card(c, camp, g, reco, s){
+  const k = card("Deuxième étape ?"); k.id = "etape2-card"; k.style.marginBottom = "16px";
+  const t = T(camp), na = naOf(c);
+  const top = el("div"); top.style.cssText = "display:flex;gap:18px;align-items:center;flex-wrap:wrap";
+  const sc = el("div"); sc.style.cssText = "font-size:40px;font-weight:700;color:var(--head);line-height:1"; sc.textContent = g.score == null ? "—" : String(g.score); sc.append(el("span","small muted"," / 100"));
+  const rk = el("div"); rk.append(pill(reco), el("div","small muted", g.complete ? `Seuils du poste : ${t.haut} et plus = entretien manager recommandé · ${t.moyen} à ${t.haut - 1} = à examiner` : g.score == null ? "La pré-évaluation apparaît dès que l’entretien est terminé." : "Note partielle : il manque " + g.missing.map(x => COMPS.find(y => y.k === x).label.toLowerCase()).join(", ") + "."));
+  top.append(sc, rk); k.append(top);
+  // the indicators
+  const kp = el("div","kpis"); kp.style.marginTop = "14px";
+  COMPS.filter(x => !na?.has(x.k)).forEach(x => { const v = s[x.k], d = el("div","kpi"); d.append(el("div","n", v == null ? "—" : String(v)), el("div","small muted", x.label + " · " + W(camp)[x.k] + " %")); kp.append(d); });
+  const rep = (c.transcript || []).filter(m => m.who === "cand"), mots = rep.reduce((n, m) => n + (m.words || String(m.text || "").split(/\s+/).filter(Boolean).length), 0);
+  const d2 = el("div","kpi"); d2.append(el("div","n",String(rep.length)), el("div","small muted","réponses à Lina · " + mots + " mots")); kp.append(d2);
+  k.append(kp);
+  if (c.eval?.forts?.length || c.eval?.vigilance?.length) {
+    const g2 = el("div","grid2"); g2.style.cssText = "gap:16px;margin-top:12px";
+    const f = el("div"); f.append(el("b",null,"Points forts")); const ul = el("ul","small"); (c.eval.forts || []).slice(0, 4).forEach(x => ul.append(el("li",null,x))); f.append(ul);
+    const v = el("div"); v.append(el("b",null,"À vérifier en entretien")); const ul2 = el("ul","small"); (c.eval.vigilance || []).slice(0, 4).forEach(x => ul2.append(el("li",null,x))); v.append(ul2);
+    g2.append(f, v); k.append(g2);
+  }
+  k.append(el("p","small muted","Pré-évaluation calculée par des règles fixes, sans IA, à partir de la transcription, du CV et du test : indicative, c’est vous qui décidez."));
+  const row = el("div"); row.style.cssText = "display:flex;gap:10px;flex-wrap:wrap;margin-top:10px";
+  const tr = el("button","btn ghost sm","Lire la transcription"); tr.onclick = () => $("answers-card")?.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block:"start" }); row.append(tr);
+  if (PIPE.on) {
+    const go = el("button","btn sm","Passer à la deuxième étape : entretien RH"); go.id = "etape2-go";
+    go.onclick = async () => { go.disabled = true;
+      try { await plRefresh(); const item = PIPE.data?.items.find(i => i.key === c.key) || {};
+        if (item.etape === "nouveau") await adminApi("/api/admin/pipeline/move", "POST", { key:c.key, to:"evaluation" }); // the interview with Lina is the evaluation
+        await plMoveTo(c, "entretien_rh"); } finally { go.disabled = false; } };
+    row.append(go);
+    const no = el("button","btn ghost sm","Non retenu"); no.onclick = () => plMoveTo(c, "non_retenu"); row.append(no);
+  }
+  k.append(row);
+  return k;
+}
 async function plMoveTo(c, to){
   await plRefresh(); // the current stage and decision, fresh from the server
   const camp = campOf(c) || {}, item = PIPE.data?.items.find(i => i.key === c.key) || {}, S = plStages(camp), from = item.etape;

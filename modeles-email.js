@@ -14,8 +14,8 @@ export const MODELES_DEFAUT = {
   signature: "L’équipe recrutement de Matine",
   invitation: {
     titre: "Invitation (avis éligible)",
-    objet: "Ta candidature chez Matine Consulting : la suite",
-    corps: "Bonjour {prenom},\n\nMerci pour ta candidature au poste « {poste} ». Nous avons étudié ton dossier avec attention.\n\nTon profil répond à nos critères grâce à {pourquoi}. Nous souhaitons donc poursuivre le processus de recrutement avec toi.\n\nLa prochaine étape est un entretien virtuel d’environ 20 minutes avec Lina, notre intervieweuse virtuelle. Avec ton lien personnel ci-dessous, tu peux soit passer ton entretien tout de suite avec Lina, soit choisir un créneau qui te convient :\n\n{lien}\n\nCe lien est personnel et valable jusqu’au {date_fin_lien}. Prévois un ordinateur avec Chrome ou Edge, un micro et un endroit calme.\n\nN’hésite pas à répondre à ce message si tu as une question.\n\nBien cordialement,\n{signature}",
+    objet: "Ta candidature chez Matine Consulting",
+    corps: "Bonjour {prenom},\n\nMerci d’avoir postulé chez Matine Consulting.\n\nPour passer à la deuxième étape, il te suffit de cliquer sur ce lien pour passer ton premier entretien, tout de suite ou au moment qui te convient :\n\n{lien}\n\nBien cordialement,\n{signature}",
   },
   refus: {
     titre: "Refus (avis non éligible)",

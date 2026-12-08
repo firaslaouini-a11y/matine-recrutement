@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## 4.6.1 (8 décembre 2026) : e-mail d'invitation simple, carte « Deuxième étape ? » pour le RH
+
+- **E-mail d'invitation par défaut, simplifié** : « Bonjour, merci d'avoir postulé chez Matine Consulting. Pour passer à la deuxième étape, il te suffit de cliquer sur ce lien pour passer ton premier entretien, tout de suite ou au moment qui te convient : [lien] ». Il reste modifiable dans « Modèles d'e-mails ».
+- **Carte « Deuxième étape ? »** en haut de la fiche d'un candidat venu d'Odoo qui a passé l'entretien avec Lina. Elle réunit :
+  - la note sur 100 et la recommandation indicative, avec les seuils du poste ;
+  - les indicateurs : CV, formation, entretien, test, nombre de réponses et de mots ;
+  - les points forts et ce qu'il faut vérifier en entretien ;
+  - les boutons « Lire la transcription », « Passer à la deuxième étape : entretien RH » (la décision « Passe » du recruteur est enregistrée) et « Non retenu ».
+- **Correction** : le questionnaire de présélection est « sans objet » pour une candidature reçue d'Odoo. La note de ces candidats n'était jamais complète, et la recommandation n'apparaissait donc pas.
+- **Environnement de test aligné sur la production** : `node scripts/test-comme-prod.mjs` (voir `docs/EXPLOITATION.md`).
+- Tests : `lot-v` (63, dont la partie RH : transcription, indicateurs, passage à l'entretien RH). Non-régression : 931 vérifications.
+
 ## 4.6.0 (7 décembre 2026) : écoles cœur de cible, modèles d'e-mails modifiables, confirmation du créneau, bouton Retour
 
 - **Écoles en deux niveaux** :
