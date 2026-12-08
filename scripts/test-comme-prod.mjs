@@ -14,7 +14,7 @@ const PORT = 3400, FAKE = 3401, BASE = `http://localhost:${PORT}`, PW = "Test-Ma
 const PROD = "https://matine-recrutement.alwaysdata.net";
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 // the switches copied from production (behaviour only; secrets and the Odoo access are never copied)
-const SWITCHES = ["PIPELINE_V2_ENABLED", "ODOO_SYNC_ENABLED", "ODOO_AUTO_CAMPAGNE", "INTERVIEWERS_ENABLED", "KANBAN_ENABLED", "POSTULER_URL", "STAGE_URL", "ODOO_SYNC_MINUTES"];
+const SWITCHES = ["PIPELINE_V2_ENABLED", "ODOO_SYNC_ENABLED", "ODOO_AUTO_CAMPAGNE", "INTERVIEWERS_ENABLED", "KANBAN_ENABLED", "POSTULER_URL", "STAGE_URL", "ODOO_SYNC_MINUTES", "CANDIDAT_LIEN_SEUL_ENABLED"];
 
 function prodSwitches() {
   const f = path.join(APP, ".env.production"); if (!fs.existsSync(f)) throw new Error(".env.production introuvable");
@@ -36,11 +36,11 @@ async function verifier(localBase) {
   const prodTag = prodH?.version.split(" · ")[1] || "";
   const servi = (f) => f && !/^(docs\/|tests\/|mcp\/|deploy\/|\.claude\/|evaluations\/|backups\/|scripts\/test-comme-prod\.mjs$)|\.(md|txt)$|^\.env|^\.gitignore$/.test(f);
   const changes = prodTag && git("rev-parse", "-q", "--verify", "refs/tags/" + prodTag)
-    ? [...new Set([...git("diff", "--name-only", prodTag, "HEAD").split("\n"), ...git("status", "--porcelain").split("\n").map(l => l.slice(3).replace(/^"|"$/g, ""))].filter(servi))]
+    ? [...new Set([...git("diff", "--name-only", prodTag, "HEAD").split("\n"), ...git("status", "--porcelain").split("\n").map(l => l.replace(/^\s*\S{1,2}\s+/, "").replace(/^"|"$/g, ""))].filter(servi))]
     : null;
   rows.push(["code servi (vs " + (prodTag || "?") + ")", changes == null ? "?" : changes.length ? changes.length + " fichier(s) modifié(s)" : "identique", "déployé", changes && !changes.length ? "aligné" : "DIFFÉRENT"]);
   if (changes?.length) console.log("  fichiers du code qui diffèrent de la production : " + changes.join(", "));
-  if (locC && prodC) for (const k of ["pipelineV2", "odoo", "intervieweurs", "kanban", "postulerUrl", "stageUrl"]) add("réglage " + k, locC[k], prodC[k]);
+  if (locC && prodC) for (const k of ["pipelineV2", "odoo", "intervieweurs", "kanban", "postulerUrl", "stageUrl", "lienSeul"]) add("réglage " + k, locC[k], prodC[k]);
   const w = [28, 24, 24];
   console.log("\n  Alignement test ↔ production (" + PROD + ")");
   console.log("  " + "élément".padEnd(w[0]) + "test local".padEnd(w[1]) + "production".padEnd(w[2]) + "état");
