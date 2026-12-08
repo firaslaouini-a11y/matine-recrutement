@@ -38,7 +38,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     await C.$$eval("#quest .q-block", bs => bs.forEach(b => { const c = b.querySelector(".choices button"); if (c) c.click(); }));
     await C.$eval('#quest input[type="date"]', e => { e.value = "2027-02-01"; e.dispatchEvent(new Event("change")); });
     await C.click("#b-quest"); await waitFor(C, () => document.getElementById("ok-title").textContent === "Présélection terminée"); await C.click("#b-next");
-    ok("intro shows 'Mode secours' for the AI", await waitFor(C, () => document.getElementById("chk-ai").textContent === "Mode secours"));
+    ok("intro shows 'Prêt' for the guided interview (no AI mentioned)", await waitFor(C, () => document.getElementById("chk-ai").textContent === "Prêt"));
     const t0 = Date.now(); await C.click("#b-iv");
     ok("first question asked by Lina without AI, without waiting", await waitFor(C, () => /^Bonjour, je suis Lina/.test(document.getElementById("subtitle").textContent) && /présentez-vous/.test(document.getElementById("subtitle").textContent), 5000), await C.$eval("#subtitle", e => e.textContent));
     ok("…in under 3 seconds", Date.now() - t0 < 3000, Date.now() - t0);

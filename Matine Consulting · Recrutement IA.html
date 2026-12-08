@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Matine Consulting · Recrutement IA</title>
+<title>Matine Consulting · Recrutement</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600;700;800&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
@@ -639,7 +639,7 @@ table.t.compact{min-width:0}
 
 <header class="topbar">
   <div class="wrap">
-    <a class="logo-chip" href="#accueil"><img id="logo" alt="Matine Consulting"><span>Recrutement IA</span></a>
+    <a class="logo-chip" href="#accueil"><img id="logo" alt="Matine Consulting"><span>Recrutement</span></a>
     <nav aria-label="Navigation">
       <a class="opt" href="#accueil" data-nav="accueil">Accueil</a>
       <a href="https://mymatine.com/jobs/detail/intern-41" data-stage>Stages PFE</a>
@@ -843,7 +843,7 @@ table.t.compact{min-width:0}
       <!-- Étape 0 : accueil -->
       <section id="s-welcome" class="card hidden">
         <div class="grid2" style="align-items:center;gap:28px">
-          <div class="frame" style="box-shadow:none;border-radius:18px"><div class="av idle" id="av-w"><img class="avatar" alt="Lina, intervieweuse IA de Matine Consulting"></div></div>
+          <div class="frame" style="box-shadow:none;border-radius:18px"><div class="av idle" id="av-w"><img class="avatar" alt="Lina, intervieweuse virtuelle de Matine Consulting"></div></div>
           <div>
             <h2 style="font-size:26px">Bonjour, je suis Lina</h2>
             <p class="muted" id="w-intro">L’intervieweuse virtuelle de Matine Consulting. Je vous accompagne pendant environ 40 minutes, en quatre étapes. Vous pouvez faire une pause entre deux étapes.</p>
@@ -942,7 +942,7 @@ table.t.compact{min-width:0}
         <h2 style="font-size:24px;margin-bottom:6px">3 · Entretien avec Lina</h2>
         <p class="muted"><span id="iv-duree">20 minutes au maximum</span>, en cinq parties : présentation, français, anglais, raisonnement sur un cas, motivation. Lina pose la question à voix haute ; appuyez sur « Répondre », parlez, puis « J’ai terminé ». Astuce : la barre d’espace fait la même chose. En cas de coupure, rouvrez le même lien : l’entretien reprend là où vous l’avez laissé.</p>
         <div class="grid3" style="margin:18px 0;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
-          <div class="tile"><b id="chk-ai">…</b><span>Assistant IA</span></div>
+          <div class="tile"><b id="chk-ai">…</b><span>Entretien guidé</span></div>
           <div class="tile"><b id="chk-voice">—</b><span>Son <button class="link" id="b-testvoice">tester</button></span></div>
           <div class="tile"><b id="chk-mic">—</b><span>Micro <button class="link" id="b-testmic">tester</button></span></div>
           <div class="tile"><b id="chk-cam">—</b><span>Caméra <button class="link" id="b-testcam">tester</button></span></div>
@@ -2121,7 +2121,7 @@ async function openJourney(h){
   if (J.odoo) {
     $("cj-title").textContent = "Bienvenue " + (J.C.prenom || "");
     $("offer-desc").textContent = (J.C.odooPoste ? "Poste : " + J.C.odooPoste + ". " : "") + "Votre CV a bien été reçu. Il vous reste trois étapes : réserver votre entretien, passer l’entretien virtuel avec Lina (environ 20 minutes), puis un court test de raisonnement.";
-    $("w-intro").textContent = "L’intervieweuse virtuelle de Matine Consulting. Votre candidature est reçue : entretien’entretien virtuel d’environ 20 minutes, le jour de votre choix ou sur rendez-vous, puis le test de raisonnement. Vous pouvez reprendre à tout moment avec votre lien personnel.";
+    $("w-intro").textContent = "L’intervieweuse virtuelle de Matine Consulting. Votre candidature est reçue : il vous reste l’entretien virtuel d’environ 20 minutes, le jour de votre choix ou sur rendez-vous, puis le test de raisonnement. Vous pouvez reprendre à tout moment avec votre lien personnel.";
     if (["invite","ouvert","candidature"].includes(st || "invite")) {
       if (!J.C.consentement) { stepper("book"); show("s-welcome"); return; }
       linaBook(); return;
@@ -2698,7 +2698,7 @@ async function ivIntro(){
   // self-hosted: ask the server whether the AI is really configured (otherwise Lina runs in scripted mode)
   if (sample && window.__SELF_HOSTED) {
     $("chk-ai").textContent = "…";
-    fetch("/api/ai-status").then(r => r.json()).then(s => { IV.aiDown = !s.configured; $("chk-ai").textContent = s.configured ? "OK" : "Mode secours"; }).catch(() => { $("chk-ai").textContent = "OK"; });
+    fetch("/api/ai-status").then(r => r.json()).then(s => { IV.aiDown = !s.configured; $("chk-ai").textContent = s.configured ? "OK" : "Prêt"; }).catch(() => { $("chk-ai").textContent = "OK"; });
   }
   $("iv-duree").textContent = cfg("dureeMaxEntretienMin") + " minutes au maximum (le temps continue de s’écouler en cas de pause ou de coupure)";
   $("b-iv").textContent = (J.C?.iv?.log?.length || localGet("iv")?.log?.length) ? "Reprendre l’entretien" : "Démarrer l’entretien";
@@ -2840,7 +2840,7 @@ function icsText(r, C, title){
   const f = (x) => x.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const esc = (s) => String(s || "").replace(/[\\;,]/g, m => "\\" + m).replace(/\r?\n/g, "\\n");
   const who = ((C.prenom || "") + " " + (C.nom || "")).trim();
-  return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Matine Consulting//Recrutement IA//FR","METHOD:PUBLISH","BEGIN:VEVENT",
+  return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Matine Consulting//Recrutement//FR","METHOD:PUBLISH","BEGIN:VEVENT",
     "UID:" + (r.uid || (Date.now() + "-" + Math.random().toString(36).slice(2))) + "@matine-recrutement", "DTSTAMP:" + f(new Date()), "DTSTART:" + f(d), "DTEND:" + f(e),
     "SUMMARY:" + esc("Entretien manager · Matine Consulting" + (title ? " · " + title : "")),
     "DESCRIPTION:" + esc("Entretien manager" + (who ? " avec " + who : "") + ". Format : " + (r.mode || "") + (r.lieu ? ". " + r.lieu : "") + "."),
@@ -2909,7 +2909,7 @@ $("b-testcam").addEventListener("click", async () => { $("chk-cam").textContent 
 const IV = { running:false, spec:"strategie", parts:[], p:0, q:0, relance:0, lastCore:false, qNum:0, partStart:0, t0:0, log:[], busy:false, last:null, aiTurns:0, typed:false, timer:null, ansStart:0 };
 $("b-iv").addEventListener("click", async () => {
   if (IV.running) return;
-  if (!sample) { const n = $("iv-env"); n.textContent = "L’intervieweuse IA n’est pas disponible ici. Ouvrez le lien depuis claude.ai, dans Chrome ou Edge."; n.classList.remove("hidden"); return; }
+  if (!sample) { const n = $("iv-env"); n.textContent = "L’entretien n’est pas disponible ici. Ouvrez votre lien personnel dans Chrome ou Edge."; n.classList.remove("hidden"); return; }
   if (micTest && listening) dict.stop().catch(() => {});
   micTest = false; finals = ""; partial = ""; DICT.heardMs = 0; DICT.segStart = 0; voiceNote(""); status("");
   $("b-iv").disabled = true;
@@ -4061,7 +4061,7 @@ $("b-saveinv").addEventListener("click", async () => {
   } catch { e.textContent = "Le lien n’a pas été créé. Réessayez."; e.classList.remove("hidden"); }
 });
 const inviteLink = (campId, token) => ART_URL + "#c-" + campId + (token ? "/" + token : "");
-function inviteText(name, link, camp){ return `Bonjour ${name || ""},\n\nMerci de votre intérêt pour Matine Consulting. Nous vous invitons à poursuivre votre candidature « ${camp.titre} » en ligne : candidature, entretien vidéo avec Lina, notre intervieweuse IA, et un court test de raisonnement (40 minutes environ, depuis un ordinateur avec Chrome ou Edge).\n\nVotre lien : ${link}\n\nÀ bientôt,\nL’équipe Matine Consulting`; }
+function inviteText(name, link, camp){ return `Bonjour ${name || ""},\n\nMerci de votre intérêt pour Matine Consulting. Nous vous invitons à poursuivre votre candidature « ${camp.titre} » en ligne : candidature, entretien avec Lina, notre intervieweuse virtuelle, et un court test de raisonnement (40 minutes environ, depuis un ordinateur avec Chrome ou Edge).\n\nVotre lien : ${link}\n\nÀ bientôt,\nL’équipe Matine Consulting`; }
 function linkBox(link, d, camp, msg){
   const text = msg?.text || inviteText(d?.prenom, link, camp), subject = msg?.subject || "Matine Consulting – votre candidature";
   const lb = el("div","linkbox"); const inp = el("input"); inp.type = "text"; inp.readOnly = true; inp.value = link;
@@ -4942,7 +4942,7 @@ async function printReport(c){
       pe.append(t); });
   }
   const dd = sec("Décision du recruteur"); dd.append(el("p",null,c.decision?.statut || "En attente")); if (c.decision?.commentaire) dd.append(el("p",null,c.decision.commentaire));
-  R.append(el("p","muted","Recommandation indicative produite par IA ; la décision appartient à l’équipe Matine Consulting. Rapport généré le " + new Date().toLocaleString("fr-FR") + "."));
+  R.append(el("p","muted","Recommandation indicative ; la décision appartient à l’équipe Matine Consulting. Rapport généré le " + new Date().toLocaleString("fr-FR") + "."));
   printNow();
 }
 function printNow(){
@@ -5763,7 +5763,7 @@ ${E.questions_manager.map(x => "- " + x).join("\n")}
 ## Décision du recruteur
 ${c.decision?.statut || "En attente"}${c.decision?.commentaire ? "\n\n" + c.decision.commentaire : ""}
 
-_Recommandation indicative produite par IA ; la décision appartient à l'équipe Matine Consulting._
+_Recommandation indicative ; la décision appartient à l'équipe Matine Consulting._
 `;
 }
 async function saveFile(name, data){ if (!downloads) { alert("Téléchargement indisponible dans cette vue."); return; } try { await downloads.save({ filename:name, data }); } catch {} }
