@@ -133,6 +133,9 @@ function pdfWith(lines) {
     ok("modèles : enregistrés, les autres gardent le modèle par défaut", M.modeles.refus.objet === "Réponse à ta candidature" && M.modeles.refus.modifie && !M.modeles.invitation.modifie && M.modeles.signature === "Recrutement Matine (test)");
     await api("/api/admin/avis/modeles", "PUT", { modeles: {} });
     ok("modèles : retour aux modèles par défaut", !(await api("/api/admin/avis/modeles")).j.modeles.refus.modifie);
+    { const { MODELES_DEFAUT } = await imp("modeles-email.js"), page = fs.readFileSync(fs.readdirSync(APP).filter(f => /^Matine Consulting.*Recrutement IA\.html$/.test(f) && !/original/i.test(f)).map(f => path.join(APP, f))[0], "utf8");
+      ok("modèles de secours de la page identiques aux modèles du serveur", ["invitation", "refus", "confirmation"].every(t => page.includes(JSON.stringify(MODELES_DEFAUT[t].corps)) && page.includes(JSON.stringify(MODELES_DEFAUT[t].objet))));
+      ok("modèles : tutoiement, aucune mention d'IA", ["invitation", "refus", "confirmation"].every(t => !/\bIA\b|intelligence artificielle|\bvous\b/i.test(MODELES_DEFAUT[t].objet + MODELES_DEFAUT[t].corps))); }
 
     // the pages
     browser = await puppeteer.launch({ executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", headless: "new", args: ["--no-sandbox"] });

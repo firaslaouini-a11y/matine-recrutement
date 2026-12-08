@@ -14,13 +14,15 @@ export const MODELES_DEFAUT = {
   signature: "L’équipe recrutement de Matine",
   invitation: {
     titre: "Invitation (avis éligible)",
-    objet: "Ta candidature chez Matine Consulting",
-    corps: "Bonjour {prenom},\n\nMerci d’avoir postulé chez Matine Consulting.\n\nPour passer à la deuxième étape, il te suffit de cliquer sur ce lien pour passer ton premier entretien, tout de suite ou au moment qui te convient :\n\n{lien}\n\nBien cordialement,\n{signature}",
+    // from Odoo's « Applicant: Interest » (n° 22), with the personal link
+    objet: "Ta candidature au poste : {poste}",
+    corps: "Bonjour {prenom},\n\nFélicitations ! Merci d’avoir postulé chez Matine Consulting. Nous venons de revoir ton CV et il a retenu notre attention : ta candidature est présélectionnée.\n\nPour passer à la deuxième étape, il te suffit de cliquer sur ce lien pour passer ton premier entretien, tout de suite ou au moment qui te convient :\n\n{lien}\n\nCe lien est valable jusqu’au {date_fin_lien}. N’hésite pas à nous contacter en répondant simplement à cet e-mail.\n\nÀ bientôt,\n{signature}",
   },
   refus: {
     titre: "Refus (avis non éligible)",
-    objet: "Ta candidature chez Matine Consulting",
-    corps: "Bonjour {prenom},\n\nMerci pour l’intérêt que tu portes à Matine Consulting et pour ta candidature au poste « {poste} ».\n\nAprès une étude attentive de ton dossier, nous ne sommes pas en mesure d’y donner une suite favorable pour le moment. Nous te souhaitons une belle réussite dans tes projets.\n\nBien cordialement,\n{signature}",
+    // from Odoo's « Applicant: Refuse » (n° 21)
+    objet: "Ta candidature au poste : {poste}",
+    corps: "Bonjour {prenom},\n\nMerci de ton intérêt à rejoindre l’équipe de Matine Consulting. Nous voulions te faire savoir que, bien que ton CV soit compétitif, notre équipe a examiné ta candidature et ne l’a pas retenue pour la suite du processus.\n\nLe recrutement est un exercice difficile et nous pouvons nous tromper : n’hésite pas à répondre à cet e-mail si tu penses que nous avons fait une erreur, ou si tu souhaites plus d’informations sur notre décision.\n\nNous te souhaitons le meilleur dans ta recherche et espérons avoir la chance de considérer ta candidature pour un autre poste à l’avenir.\n\nMerci,\n{signature}",
   },
   confirmation: {
     titre: "Confirmation du créneau (après réservation)",
