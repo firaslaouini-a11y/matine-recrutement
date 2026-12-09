@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## 4.7.3 (9 décembre 2026) : Microsoft Edge accepté pour l'entretien oral
+
+- **Test du micro dans tous les navigateurs.** Le bouton « tester » demande l'autorisation du micro (`getUserMedia`) et mesure le son pendant 4 secondes, même sans moteur de dictée ; en cas de refus, aide pas à pas (Edge, Windows). Rien n'est enregistré. Avant, sur Edge, le clic ne faisait rien.
+- **Interrupteur `DICTEE_CLOUD_ENABLED`** (désactivé par défaut ; décision de l'administrateur du 9 décembre 2026) :
+  - l'entretien oral est possible dans tout navigateur doté de la reconnaissance vocale, dont Microsoft Edge ;
+  - la reconnaissance sur l'ordinateur reste utilisée quand elle existe (Chrome) ; sinon, le service vocal de l'éditeur du navigateur transcrit (Microsoft pour Edge), et le son lui est envoyé le temps de chaque réponse ; la plateforme n'enregistre toujours aucun son ;
+  - le candidat en est informé : consentement, information sur les données, notice non bloquante, écran de l'entretien ;
+  - le mode de transcription est noté au dossier (`entretienMode.diag.transcription`).
+- Phrase de présentation de Lina : « Vos réponses sont transcrites en texte ; la plateforme n'enregistre aucune image ni aucun son. »
+- Tests : `lot-ab` (19).
+
 ## 4.7.2 (8 décembre 2026) : étape 1 du complément (corrections d'affichage, lot 4 PFE Book)
 
 - **« Mon espace candidat », dossier reçu d'Odoo :** les étapes du parcours s'affichent (Candidature reçue › Réservation de l'entretien › Entretien › Test de raisonnement), avec le texte qui correspond.

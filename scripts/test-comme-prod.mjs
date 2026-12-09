@@ -14,7 +14,7 @@ const PORT = 3400, FAKE = 3401, BASE = `http://localhost:${PORT}`, PW = "Test-Ma
 const PROD = "https://matine-recrutement.alwaysdata.net";
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 // the switches copied from production (behaviour only; secrets and the Odoo access are never copied)
-const SWITCHES = ["PIPELINE_V2_ENABLED", "ODOO_SYNC_ENABLED", "ODOO_AUTO_CAMPAGNE", "INTERVIEWERS_ENABLED", "KANBAN_ENABLED", "POSTULER_URL", "STAGE_URL", "ODOO_SYNC_MINUTES", "CANDIDAT_LIEN_SEUL_ENABLED", "PFE_BOOK_ENABLED"];
+const SWITCHES = ["PIPELINE_V2_ENABLED", "ODOO_SYNC_ENABLED", "ODOO_AUTO_CAMPAGNE", "INTERVIEWERS_ENABLED", "KANBAN_ENABLED", "POSTULER_URL", "STAGE_URL", "ODOO_SYNC_MINUTES", "CANDIDAT_LIEN_SEUL_ENABLED", "PFE_BOOK_ENABLED", "DICTEE_CLOUD_ENABLED"];
 
 function prodSwitches() {
   const f = path.join(APP, ".env.production"); if (!fs.existsSync(f)) throw new Error(".env.production introuvable");
@@ -40,7 +40,7 @@ async function verifier(localBase) {
     : null;
   rows.push(["code servi (vs " + (prodTag || "?") + ")", changes == null ? "?" : changes.length ? changes.length + " fichier(s) modifié(s)" : "identique", "déployé", changes && !changes.length ? "aligné" : "DIFFÉRENT"]);
   if (changes?.length) console.log("  fichiers du code qui diffèrent de la production : " + changes.join(", "));
-  if (locC && prodC) for (const k of ["pipelineV2", "odoo", "intervieweurs", "kanban", "postulerUrl", "stageUrl", "lienSeul", "pfeBook"]) add("réglage " + k, locC[k], prodC[k]);
+  if (locC && prodC) for (const k of ["pipelineV2", "odoo", "intervieweurs", "kanban", "postulerUrl", "stageUrl", "lienSeul", "pfeBook", "dicteeCloud"]) add("réglage " + k, locC[k], prodC[k]);
   const w = [28, 24, 24];
   console.log("\n  Alignement test ↔ production (" + PROD + ")");
   console.log("  " + "élément".padEnd(w[0]) + "test local".padEnd(w[1]) + "production".padEnd(w[2]) + "état");

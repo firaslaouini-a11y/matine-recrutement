@@ -853,11 +853,11 @@ table.t.compact{min-width:0}
         </div>
         <div id="offer-desc" class="alert" style="margin-top:22px"></div>
         <h3 style="margin:22px 0 10px">Vos choix</h3>
-        <label class="check"><input type="checkbox" id="k-data"> J’accepte que mes réponses soient transcrites sur mon ordinateur (reconnaissance vocale locale ; je vois le texte s’afficher pendant que je parle) et analysées automatiquement pour une première évaluation, consultable uniquement par l’équipe Matine, qui prend seule la décision. J’ai compris que Lina est une intervieweuse virtuelle, et que mon entretien est revu par un recruteur humain. Pour garantir l’équité, les sorties de l’onglet, les textes collés dans les réponses et les copies des questions sont comptés (le contenu copié n’est pas lu), et la caméra vérifie seulement ma présence : aucune image ni aucun son n’est enregistré ou envoyé.</label>
+        <label class="check"><input type="checkbox" id="k-data"> J’accepte que mes réponses soient transcrites <span id="k-data-stt">sur mon ordinateur (reconnaissance vocale locale ; je vois le texte s’afficher pendant que je parle)</span> et analysées automatiquement pour une première évaluation, consultable uniquement par l’équipe Matine, qui prend seule la décision. J’ai compris que Lina est une intervieweuse virtuelle, et que mon entretien est revu par un recruteur humain. Pour garantir l’équité, les sorties de l’onglet, les textes collés dans les réponses et les copies des questions sont comptés (le contenu copié n’est pas lu), et la caméra vérifie seulement ma présence : aucune image ni aucun son n’est enregistré ou envoyé.</label>
         <label class="check"><input type="checkbox" id="k-keep"> <span>J’ai lu l’information ci-dessous : mes données servent uniquement à ce recrutement ; sans suite favorable, mon dossier est anonymisé <span class="ret-m">12</span> mois après ma dernière activité ; <span id="k-keep-droits">je peux à tout moment y accéder, le faire rectifier, m’y opposer ou le supprimer depuis « Mon espace candidat ».</span></span></label>
         <label class="check"><input type="checkbox" id="k-vivier"> <span><b style="color:var(--ink)">Facultatif :</b> conserver ma candidature pour d’autres offres de Matine Consulting (vivier), pendant <span class="ret-v">24</span> mois au plus.</span></label>
         <details class="small muted" id="k-info" style="margin:6px 0 14px"><summary>Information sur vos données personnelles</summary>
-          <p>Responsable du traitement : Matine Consulting. Finalité : sélectionner les candidats à ses offres de stage et d’emploi. Données traitées : identité et coordonnées, <span id="k-info-cv">CV (seul son texte est conservé, le fichier PDF est lu sur votre ordinateur)</span>, réponses au questionnaire, à l’entretien et au test, et des compteurs d’intégrité (sorties de la page, textes collés, présence devant la caméra). Aucune image, aucun son n’est enregistré ; la reconnaissance vocale fonctionne sur votre ordinateur. Destinataires : la seule équipe de recrutement de Matine Consulting ; une analyse automatique aide le recruteur, qui décide seul. Conservation : <span class="ret-m">12</span> mois après votre dernière activité, ou <span class="ret-v">24</span> mois si vous choisissez le vivier ; puis anonymisation. Vos droits (loi organique n° 2004-63 du 27 juillet 2004 sur la protection des données à caractère personnel) : <span id="k-info-droits">accès, rectification, opposition et suppression, depuis « Mon espace candidat » ou en écrivant à Matine Consulting</span> ; vous pouvez saisir l’Instance nationale de protection des données personnelles (INPDP).</p>
+          <p>Responsable du traitement : Matine Consulting. Finalité : sélectionner les candidats à ses offres de stage et d’emploi. Données traitées : identité et coordonnées, <span id="k-info-cv">CV (seul son texte est conservé, le fichier PDF est lu sur votre ordinateur)</span>, réponses au questionnaire, à l’entretien et au test, et des compteurs d’intégrité (sorties de la page, textes collés, présence devant la caméra). Aucune image, aucun son n’est enregistré ; <span id="k-info-stt">la reconnaissance vocale fonctionne sur votre ordinateur.</span> Destinataires : la seule équipe de recrutement de Matine Consulting ; une analyse automatique aide le recruteur, qui décide seul. Conservation : <span class="ret-m">12</span> mois après votre dernière activité, ou <span class="ret-v">24</span> mois si vous choisissez le vivier ; puis anonymisation. Vos droits (loi organique n° 2004-63 du 27 juillet 2004 sur la protection des données à caractère personnel) : <span id="k-info-droits">accès, rectification, opposition et suppression, depuis « Mon espace candidat » ou en écrivant à Matine Consulting</span> ; vous pouvez saisir l’Instance nationale de protection des données personnelles (INPDP).</p>
         </details>
         <label class="check"><input type="checkbox" id="k-photo"> <span><b style="color:var(--ink)">Vérification d’identité :</b> j’accepte qu’une photo soit prise au début de l’entretien et du test, visible uniquement par l’équipe Matine, qui la comparera elle-même lors de l’entretien manager. Aucune reconnaissance faciale automatique. Sans cette case, mon identité sera vérifiée avec une pièce d’identité lors de cet entretien.</span></label>
         <div id="w-err" class="alert warn hidden"></div>
@@ -1856,7 +1856,7 @@ const LINA_PRES = [
   { lang:"fr", t:"Après votre candidature sur le site de Matine Consulting, vous recevez un lien personnel. Vous pouvez alors passer votre entretien tout de suite, ou choisir un créneau sur rendez-vous." },
   { lang:"fr", t:"L’entretien dure environ vingt minutes : votre parcours, votre motivation, puis une question liée au poste. Il est suivi d’un court test de raisonnement." },
   { lang:"en", t:"Part of the interview takes place in English. Take your time: there are no trick questions." },
-  { lang:"fr", t:"Vos réponses sont transcrites sur votre ordinateur ; aucune image ni aucun son n’est enregistré. Un recruteur de Matine Consulting étudie ensuite votre dossier et prend seul la décision." },
+  { lang:"fr", t:"Vos réponses sont transcrites en texte ; la plateforme n’enregistre aucune image ni aucun son. Un recruteur de Matine Consulting étudie ensuite votre dossier et prend seul la décision." },
 ];
 $("lina-intro").textContent = LINA_PRES.map(p => p.t).join("\n\n");
 const PRES = { i:0, playing:false, paused:false };
@@ -2338,6 +2338,12 @@ PUBLIC_CFG.then(c => {
   $("k-info-droits").textContent = "accès, rectification, opposition et suppression : la demande se fait depuis « Mon espace candidat » ou en écrivant à Matine Consulting, et elle est traitée par l’équipe recrutement";
   if (typeof curView !== "undefined" && curView === "espace") renderEspace();
 });
+// DICTEE_CLOUD_ENABLED: the consent and the information say that, without a local model, the browser's voice service transcribes
+PUBLIC_CFG.then(c => {
+  if (!c.dicteeCloud) return;
+  $("k-data-stt").textContent = "par la reconnaissance vocale de mon navigateur (je vois le texte s’afficher pendant que je parle) : sur mon ordinateur quand il le permet, sinon par le service vocal de l’éditeur du navigateur (Microsoft pour Edge, Google pour Chrome), qui reçoit alors le son le temps de chaque réponse,";
+  $("k-info-stt").textContent = "la transcription se fait sur votre ordinateur quand le navigateur le permet ; sinon le service vocal de l’éditeur du navigateur (Microsoft pour Edge, Google pour Chrome) reçoit le son le temps de chaque réponse, sans que la plateforme le conserve.";
+});
 PUBLIC_CFG.then(c => { APPLY.url = c.postulerUrl || ""; if (APPLY.url && typeof curView !== "undefined" && ["postuler","offres"].includes(curView)) route(); });
 PUBLIC_CFG.then(c => { PIPE.on = !!c.pipelineV2; PIPE.odoo = !!c.odoo; PIPE.iv = !!c.intervieweurs; PIPE.kanban = c.kanban !== false; document.body.classList.toggle("kanban-off", !PIPE.kanban); document.body.classList.toggle("pipe-v2", PIPE.on); document.body.classList.toggle("odoo-on", PIPE.odoo); document.body.classList.toggle("int-on", PIPE.iv); if (PIPE.on && typeof curView !== "undefined" && curView === "espace") renderEspace(); });
 // a real portrait of Lina (consenting person), when the recruiter has set one, replaces the drawn avatar everywhere
@@ -2493,6 +2499,8 @@ const MODE_RAISON = {
 const STT_AIDE = /Edg\/|OPR\/|Firefox\/|iPhone|iPad|iPod/.test(navigator.userAgent) || !/Chrome\//.test(navigator.userAgent)
   ? "Ce navigateur ne peut pas transcrire la voix sur votre ordinateur : ouvrez le même lien dans Google Chrome, sur ordinateur (le bouton « Copier le lien de candidature », en haut de la page, vous y aide)."
   : "Dans Google Chrome à jour : menu ⋮ › Paramètres › Accessibilité, activez « Sous-titres instantanés » en français (cela installe la reconnaissance vocale sur votre ordinateur).";
+// DICTEE_CLOUD_ENABLED and no local model (Microsoft Edge…): the candidate is told where the voice goes
+const STT_CLOUD_NOTE = "Dans ce navigateur, votre voix est transcrite par le service vocal de son éditeur (Microsoft pour Edge, Google pour Chrome), le temps de chaque réponse. La plateforme Matine n’enregistre aucun son : seule la transcription est conservée.";
 const sttLangs = () => [...new Set(partsOf(J.camp, J.C?.specialite).map(p => p.langue))];
 // what this browser allows, before the start (nothing is reserved here)
 async function probeMode(){
@@ -2528,7 +2536,7 @@ function setMode(mode, raison, persist, diag){
   J.ivMode = mode; J.ivModeRaison = raison || null;
   // diag: what the browser answered (no personal data), to understand a fallback to writing afterwards
   const chrome = (navigator.userAgent.match(/(Edg|Chrome)\/(\d+)/) || []).slice(1).join(" ");
-  if (persist) saveC({ entretienMode:{ effectif:mode, raison:raison || null, at:nowIso(), diag:{ ...(diag || {}), navigateur:chrome || "autre" } } });
+  if (persist) saveC({ entretienMode:{ effectif:mode, raison:raison || null, at:nowIso(), diag:{ ...(diag || {}), navigateur:chrome || "autre", transcription: dict?.isCloud?.() ? "service_vocal_navigateur" : "locale" } } });
 }
 /* at the start (a click): local speech model, microphone, then today's place. Returns "report" when the candidate
    must come back tomorrow (setting "oral_cap_behavior"). */
@@ -2748,17 +2756,18 @@ async function ivIntro(){
     const env = $("iv-env");
     env.textContent = "Cet entretien se fait obligatoirement à l’oral, et la reconnaissance vocale n’est pas encore disponible dans ce navigateur. " + STT_AIDE + " Rouvrez ensuite cette page.";
     env.classList.remove("hidden"); env.classList.add("warn");
+    $("b-testmic").classList.remove("hidden"); // the microphone can still be tested (permission, sound level)
     return;
   }
   const W = pr.mode === "ecrit";
   $("chk-voice").textContent = W ? "Questions écrites" : tts && !VOICE.off ? "À tester" : "Texte à l’écran";
   $("b-testvoice").classList.toggle("hidden", W || !tts || VOICE.off);
   $("chk-mic").textContent = W ? "Non utilisé" : dict ? "À tester" : "Écrit seulement";
-  $("b-testmic").classList.toggle("hidden", W || !dict);
+  $("b-testmic").classList.toggle("hidden", W);
   const env = $("iv-env"); const notes = [];
   if (W) notes.push((pr.raison && pr.raison !== "campagne" ? "Entretien écrit, car " + MODE_RAISON[pr.raison] + ". " : "Entretien écrit. ") + "Chaque question s’affiche à l’écran et vous répondez par écrit, avec vos propres mots. Prenez le temps de rédiger des réponses complètes et concrètes. Les textes collés dans les réponses et les sorties de la page sont comptés." + (pr.raison === "dictee_indisponible" ? " " + STT_AIDE : ""));
   else {
-    notes.push("Entretien oral : Lina pose les questions à voix haute ; appuyez sur « Répondre », parlez, puis « J’ai terminé » : votre réponse est transcrite et enregistrée" + (J.camp?.relectureTranscription ? " après votre relecture (vous pouvez corriger la transcription avant de l’envoyer)." : ".") + " La reconnaissance vocale fonctionne sur votre ordinateur : votre voix n’est ni envoyée ni enregistrée, seule la transcription est conservée.");
+    notes.push("Entretien oral : Lina pose les questions à voix haute ; appuyez sur « Répondre », parlez, puis « J’ai terminé » : votre réponse est transcrite et enregistrée" + (J.camp?.relectureTranscription ? " après votre relecture (vous pouvez corriger la transcription avant de l’envoyer)." : ".") + (dict?.isCloud?.() ? " " + STT_CLOUD_NOTE : " La reconnaissance vocale fonctionne sur votre ordinateur : votre voix n’est ni envoyée ni enregistrée, seule la transcription est conservée."));
     if (pr.install) notes.push("Votre navigateur doit d’abord télécharger, une seule fois, son module de reconnaissance vocale : cliquez sur « Activer la dictée » ci-dessous (jusqu’à 2 minutes).");
     if (pr.partial) notes.push("La dictée est prête en français ; pour la partie en anglais, vous répondrez par écrit si votre navigateur n’a pas le module anglais.");
     if (!tts) notes.push("La voix de Lina n’est pas disponible ici : les questions s’afficheront à l’écran.");
@@ -2800,15 +2809,20 @@ function camHelp(){
 }
 // shown as soon as the journey opens, when this browser cannot do the oral interview (nothing is blocked yet)
 async function browserCheck(){
-  const box = $("nav-check"); if (!box) return; box.classList.add("hidden"); box.textContent = "";
+  const box = $("nav-check"); if (!box) return; box.classList.add("hidden", "warn"); box.textContent = "";
   if (!window.__SELF_HOSTED || campMode() === "ecrit" || ["termine"].includes(J.C?.statut)) return;
   let a = "unavailable"; try { a = dict?.onDevice ? await dict.onDevice(sttLangs()) : "no-engine"; } catch {}
+  // DICTEE_CLOUD_ENABLED: this browser is accepted; a short notice says where the voice is transcribed (nothing is blocked)
+  if (a === "available" && dict?.isCloud?.()) { box.classList.remove("warn"); box.append(el("p",null,STT_CLOUD_NOTE)); box.classList.remove("hidden"); return; }
   if (a === "available" || a === "downloadable" || a === "downloading") return;
-  const p = el("p",null, BROWSER === "Chrome"
+  const cloud = (await PUBLIC_CFG).dicteeCloud;
+  const p = el("p",null, cloud
+    ? `L’entretien avec Lina se fait à l’oral, et ${BROWSER_FR[BROWSER]} n’a pas de reconnaissance vocale. Ouvrez ce lien dans Google Chrome ou Microsoft Edge pour passer l’entretien.`
+    : BROWSER === "Chrome"
     ? "Votre version de Google Chrome ne propose pas la reconnaissance vocale sur l’ordinateur, nécessaire à l’entretien oral. Mettez Chrome à jour (menu ⋮ › Aide › À propos de Google Chrome), puis rouvrez ce lien."
     : `L’entretien avec Lina se fait à l’oral, et ${BROWSER_FR[BROWSER]} ne peut pas transcrire la voix sur votre ordinateur (votre voix n’est jamais envoyée sur Internet). Ouvrez ce lien dans Google Chrome, sur ordinateur, pour passer l’entretien.`);
   box.append(p);
-  if (BROWSER !== "Chrome") {
+  if (BROWSER !== "Chrome" && !cloud) {
     const row = el("div"); row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px";
     const cp = el("button","btn sm","Copier le lien de candidature"); cp.type = "button"; cp.id = "b-copy-link";
     cp.onclick = async () => { try { await navigator.clipboard.writeText(location.href); cp.textContent = "Lien copié ✓ : collez-le dans Chrome"; } catch { prompt("Copiez ce lien et ouvrez-le dans Google Chrome :", location.href); } };
@@ -2923,8 +2937,30 @@ $("b-testvoice").addEventListener("click", async () => {
   const ok = await say("Bonjour, je suis Lina. Si vous m’entendez clairement, tout est prêt.", "fr");
   $("chk-voice").textContent = ok ? "OK" : (VOICE.off ? "Texte à l’écran" : "Réessayez");
 });
+/* hardware test of the microphone, in every browser (also without speech recognition): asks the browser's permission
+   (getUserMedia) and measures the sound level for 4 seconds. Nothing is recorded, nothing is sent. */
+async function hwMicTest(){
+  const out = $("chk-mic"); out.textContent = "…";
+  if (!navigator.mediaDevices?.getUserMedia) { out.textContent = "Indisponible ici"; return false; }
+  let s = null, ctx = null;
+  try { s = await navigator.mediaDevices.getUserMedia({ audio:true }); }
+  catch (e) {
+    out.textContent = e?.name === "NotAllowedError" ? "Refusé" : e?.name === "NotFoundError" ? "Aucun micro" : "Indisponible";
+    const env = $("iv-env"); env.textContent = "Micro non accessible. " + (BROWSER === "Edge" ? "Dans Microsoft Edge : cliquez sur le cadenas à gauche de l’adresse › Autorisations pour ce site › Microphone : « Autoriser », puis rechargez la page." : "Autorisez le micro pour ce site (icône à gauche de l’adresse), puis rechargez la page.") + " Vérifiez aussi Paramètres Windows › Confidentialité et sécurité › Microphone.";
+    env.classList.remove("hidden"); return false;
+  }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) { out.textContent = "OK (micro autorisé)"; return true; }
+    ctx = new AC(); const an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(s).connect(an);
+    const buf = new Uint8Array(an.fftSize); let max = 0; const t0 = Date.now();
+    out.textContent = "Parlez…";
+    while (Date.now() - t0 < 4000) { an.getByteTimeDomainData(buf); for (const v of buf) max = Math.max(max, Math.abs(v - 128)); await sleep(100); }
+    out.textContent = max > 6 ? "OK (son capté)" : "Rien entendu";
+    return max > 6;
+  } finally { s.getTracks().forEach(t => t.stop()); try { ctx?.close(); } catch {} }
+}
 $("b-testmic").addEventListener("click", () => {
-  if (!dict) return;
+  if (!dict) { hwMicTest(); return; } // no speech engine here: the hardware test (permission + sound level) still runs
   if (listening) { dict.stop().catch(() => {}); return; }
   if (tts?.active?.()) tts.stop().catch(() => {});
   micTest = true; finals = ""; partial = ""; $("mic-live").textContent = ""; $("mic-live").classList.remove("hidden"); $("chk-mic").textContent = "…";

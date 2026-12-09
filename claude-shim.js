@@ -221,17 +221,30 @@
     };
   }
 
-  /* --------------------------------------- dictation: browser speech recognition, ON THE DEVICE ONLY
-     The candidate's voice never leaves the computer: only browsers that can recognise speech locally
-     (SpeechRecognition.available / processLocally, recent Chrome and Edge) get dictation. Elsewhere, and for a
-     language whose local model is missing, dictation is reported unavailable and the interview is written. */
-  function makeDictation() {
+  /* --------------------------------------- dictation: browser speech recognition
+     By default ON THE DEVICE ONLY: the candidate's voice never leaves the computer; only browsers that can recognise
+     speech locally (SpeechRecognition.available / processLocally, recent Chrome) get dictation.
+     Server switch DICTEE_CLOUD_ENABLED (decided by the administrator on 9 December 2026): any browser with speech
+     recognition can be used (Microsoft Edge…). The local engine stays preferred; when it is missing, the browser's own
+     voice service transcribes (Microsoft for Edge, Google for Chrome): the sound goes to that service during the answer,
+     the platform still records no sound. The candidate is told so in the consent and before the interview. */
+  async function makeDictation() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
-    if (typeof SR.available !== "function" || !("processLocally" in SR.prototype)) return null; // cloud-only engine: never used
+    const CLOUD = await fetch("/api/config/public", { credentials: "same-origin" }).then(r => r.json()).then(c => !!c.dicteeCloud).catch(() => false);
+    const localCap = typeof SR.available === "function" && "processLocally" in SR.prototype;
+    if (!localCap && !CLOUD) return null; // cloud-only engine and the switch is off: never used
     const L2 = (l) => LANG(l) || "fr-FR";
-    // "available" | "downloadable" | "downloading" | "unavailable" for every language asked
-    async function onDevice(langs) {
+    let cloudNow = !localCap; // the session to open next uses the browser's voice service
+    async function localState(langs) {
+      if (!localCap) return "unavailable";
       try { return await SR.available({ langs: langs.map(L2), processLocally: true }); } catch { return "unavailable"; }
+    }
+    // "available" | "downloadable" | "downloading" | "unavailable" for every language asked. With the switch on, a
+    // browser without the local model answers "available" (its voice service is used) unless the local model can be installed.
+    async function onDevice(langs) {
+      const a = await localState(langs);
+      if (!CLOUD || ["available", "downloadable", "downloading"].includes(a)) { if (a === "available") cloudNow = false; return a; }
+      cloudNow = true; return "available";
     }
     async function installLocal(langs) {
       try { return !!(await SR.install?.({ langs: langs.map(L2), processLocally: true })); } catch { return false; }
@@ -258,7 +271,9 @@
       const old = rec;
       if (old) { old.onstart = old.onresult = old.onerror = old.onend = null; try { old.abort(); } catch {} }
       const r = new SR(); rec = r; stats.sessions++; sessionAt = Date.now();
-      r.processLocally = true; // on-device recognition only: the engine fails instead of sending audio to a server
+      // on-device recognition: the engine fails instead of sending audio to a server. Only with DICTEE_CLOUD_ENABLED and
+      // no local model does the browser's own voice service transcribe (Edge has no local engine at all).
+      if (localCap && !cloudNow) r.processLocally = true;
       r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
       r.lang = LANG(lang) || navigator.language || "fr-FR";
       r.onstart = () => { if (rec !== r) return; if (state !== "listening") emit("listening"); if (startWaiters) { const w = startWaiters; startWaiters = null; w.resolve(); } };
@@ -315,7 +330,7 @@
         return p;
       },
       active: () => state !== "idle",
-      onDevice, installLocal, local: true,
+      onDevice, installLocal, local: !CLOUD, cloudAllowed: CLOUD, isCloud: () => cloudNow,
       onPartial(h) { H.p.push(h); return () => {}; },
       onFinal(h) { H.f.push(h); return () => {}; },
       onState(h) { H.s.push(h); if (state !== "idle") h({ state }); return () => {}; },
@@ -327,7 +342,7 @@
   window.claude = {
     use: async (name) => {
       if (name === "tts") return tts === undefined ? (tts = makeTts()) : tts;
-      if (name === "dictation") return dictation === undefined ? (dictation = makeDictation()) : dictation;
+      if (name === "dictation") return dictation === undefined ? (dictation = makeDictation().catch(() => null)) : dictation;
       if (name === "user") { await meReady; return user; }
       return caps[name] || null;
     },
