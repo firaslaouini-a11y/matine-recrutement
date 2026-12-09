@@ -600,6 +600,7 @@ table.t.compact{min-width:0}
 .offre-detail h4{margin:14px 0 6px}
 .score-big{font-size:26px;color:var(--m-primary)}
 .score-detail td{vertical-align:top}
+.cam-alert{margin:0 0 12px}
 #contacts-box>*,#avis-box>*,#av-zone>*{min-width:0} /* grid items: a wide table scrolls inside its frame instead of widening the page */
 .card.ext{display:block;text-decoration:none;color:inherit;transition:transform .15s}
 .card.ext:hover{transform:translateY(-2px)}
@@ -1799,12 +1800,14 @@ async function renderHomeOffers(){
 }
 /* « Rencontrez Lina »: her presentation read by the browser voice (nothing sent anywhere), with pause, replay, progress
    and subtitles, as in the proposed application */
-const LINA_PRES = [
-  { lang:"fr", t:"Bonjour, je suis Lina, l’assistante d’entretien de l’équipe Ressources humaines de Matine Consulting. Je vous accompagne pendant votre candidature, en français et en anglais. Chaque étape est revue et validée par un membre de l’équipe RH de Matine Consulting." },
-  { lang:"fr", t:"Après votre candidature sur le site de Matine Consulting, vous recevez un lien personnel. Vous pouvez alors passer votre entretien tout de suite, ou choisir un créneau sur rendez-vous." },
-  { lang:"fr", t:"L’entretien dure environ vingt minutes : votre parcours, votre motivation, puis une question liée au poste. Il est suivi d’un court test de raisonnement." },
-  { lang:"en", t:"Part of the interview takes place in English. Take your time: there are no trick questions." },
-  { lang:"fr", t:"Vos réponses sont transcrites en texte ; la plateforme n’enregistre aucune image ni aucun son. Un recruteur de Matine Consulting étudie ensuite votre dossier et prend seul la décision." },
+const LINA_PRES = [ // text given on 9 December 2026
+  { lang:"fr", t:"Bonjour, je suis Lina, l’assistante d’entretien de l’équipe Ressources humaines de Matine Consulting. Je vous accompagne tout au long de cette étape du processus de recrutement, en français comme en anglais." },
+  { lang:"fr", t:"Une fois votre candidature soumise sur notre site, vous recevez un lien personnel pour accéder à votre entretien. Vous pouvez choisir de commencer immédiatement ou de réserver le créneau qui vous convient le mieux." },
+  { lang:"fr", t:"L’entretien dure environ vingt minutes. Nous aborderons votre parcours, vos motivations ainsi qu’une question en lien avec le poste auquel vous avez postulé. Il sera ensuite suivi d’un court test de raisonnement." },
+  { lang:"en", t:"Part of the interview will be conducted in English. Take your time when answering. This is not an exam, and there are no trick questions." },
+  { lang:"en", t:"Your answers are automatically transcribed into text. The platform does not record or store any images or audio. Once the interview is completed, your application will be reviewed by a member of our HR team, who will conduct the final evaluation and make the recruitment decision." },
+  { lang:"en", t:"Thank you for your interest in Matine Consulting. We wish you the very best throughout the recruitment process!" },
+  { lang:"en", t:"Now, let’s get started." },
 ];
 $("lina-intro").textContent = LINA_PRES.map(p => p.t).join("\n\n");
 const PRES = { i:0, playing:false, paused:false };
@@ -1814,7 +1817,7 @@ function presSay(i){
   PRES.i = i; const p = LINA_PRES[i]; subs.textContent = p.t; subs.lang = p.lang; prog.style.width = Math.round(i / LINA_PRES.length * 100) + "%";
   if (!("speechSynthesis" in window)) { setTimeout(() => PRES.playing && presSay(i + 1), 4000); return; }
   const u = new SpeechSynthesisUtterance(p.t); u.lang = p.lang === "en" ? "en-GB" : "fr-FR"; u.rate = 1;
-  const v = speechSynthesis.getVoices().find(x => x.lang.startsWith(p.lang)); if (v) u.voice = v;
+  const v = window.__linaVoice?.(u.lang) || speechSynthesis.getVoices().find(x => x.lang.startsWith(p.lang)); if (v) u.voice = v; // the same female voice throughout
   u.onstart = () => setAvHome("speaking"); u.onend = () => { if (PRES.playing && !PRES.paused) presSay(i + 1); };
   speechSynthesis.speak(u);
 }
@@ -2556,7 +2559,25 @@ async function initCam(withAudio = false){
    Only counters are kept: seconds with no face, seconds with several faces. No image is stored or sent,
    and nothing else is inferred from the face (no identity, emotion or attitude). */
 const FACE = { det:null, loading:null, timer:null, s:null };
-const faceNew = () => ({ echantillons:0, secondesSansVisage:0, absences:0, secondesPlusieursVisages:0, plusieurs:0, run:0, runM:0 });
+const faceNew = () => ({ echantillons:0, secondesSansVisage:0, absences:0, secondesPlusieursVisages:0, plusieurs:0, run:0, runM:0,
+  controles:0, secondesImageNoire:0, imagesNoires:0, secondesImageFigee:0, imagesFigees:0, runN:0, runF:0 });
+/* the image itself (independent of the face detector): a 32×24 thumbnail of the camera, analysed and forgotten at once.
+   « noire » = very dark and uniform, or a single colour (camera covered, black or blank virtual camera);
+   « figée » = the very same image for 15 s and more (a photo or a still virtual camera: a real sensor always moves a little). */
+const IMG = { cv:null, prev:null };
+function camImage(v){
+  if (!v || v.readyState < 2 || !v.videoWidth) return null;
+  const cv = IMG.cv ||= Object.assign(document.createElement("canvas"), { width:32, height:24 });
+  const g = cv.getContext("2d", { willReadFrequently:true }); g.drawImage(v, 0, 0, 32, 24);
+  const d = g.getImageData(0, 0, 32, 24).data, n = d.length / 4, L = new Float32Array(n);
+  let sum = 0; for (let i = 0; i < n; i++) { L[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; sum += L[i]; }
+  const mean = sum / n; let vr = 0, diff = 0; for (let i = 0; i < n; i++) { vr += (L[i] - mean) ** 2; if (IMG.prev) diff += Math.abs(L[i] - IMG.prev[i]); }
+  const std = Math.sqrt(vr / n), r = { mean, std, diff: IMG.prev ? diff / n : null }; IMG.prev = L;
+  // dark and flat (covered lens, black virtual camera), or perfectly flat (a blank virtual camera): a real scene, even a
+  // plain wall, always has some texture and noise
+  r.noire = (mean < 28 && std < 6) || std < 1.2;
+  return r;
+}
 function faceLoad(){
   if (!window.__SELF_HOSTED) return Promise.resolve(null);
   if (!FACE.loading) FACE.loading = (async () => {
@@ -2568,23 +2589,41 @@ function faceLoad(){
   return FACE.loading;
 }
 function faceStart(saved){
-  FACE.s = { ...faceNew(), ...(saved || {}), run:0, runM:0 };
+  FACE.s = { ...faceNew(), ...(saved || {}), run:0, runM:0, runN:0, runF:0 };
   if (FACE.timer || !cam.ok) return;
-  faceLoad().then(d => { if (d && !FACE.timer && IV.running) FACE.timer = setInterval(faceTick, 1000); });
+  IMG.prev = null;
+  FACE.timer = setInterval(faceTick, 1000); // the image check runs at once; the face detector joins when it is loaded
+  faceLoad();
 }
 function faceStop(){ clearInterval(FACE.timer); FACE.timer = null; }
 function faceTick(){
   const v = $("selfvid");
-  if (!IV.running || document.hidden || !FACE.det || v.readyState < 2) return;
-  let n; try { n = FACE.det.detectForVideo(v, performance.now()).detections.length; } catch { return; }
-  const s = FACE.s; s.echantillons++;
-  if (n === 0) { s.secondesSansVisage++; s.run++; if (s.run === 5) s.absences++; } else s.run = 0;
-  if (n > 1) { s.secondesPlusieursVisages++; s.runM++; if (s.runM === 3) s.plusieurs++; } else s.runM = 0;
-  voiceNote(s.run >= 5 ? "Votre visage n’est plus visible : placez-vous face à la caméra." : s.runM >= 3 ? "Plusieurs personnes semblent visibles à la caméra : l’entretien se passe seul." : "");
+  if (!IV.running || document.hidden || v.readyState < 2) return;
+  const s = FACE.s;
+  // 1. the image: black / masked, frozen
+  const im = camImage(v);
+  if (im) {
+    s.controles++;
+    if (im.noire) { s.secondesImageNoire++; s.runN++; if (s.runN === 5) s.imagesNoires++; } else s.runN = 0;
+    if (!im.noire && im.diff !== null && im.diff < 0.4) { s.runF++; if (s.runF >= 15) { s.secondesImageFigee++; if (s.runF === 15) { s.imagesFigees++; s.secondesImageFigee += 14; } } } else s.runF = 0;
+  }
+  // 2. the face (when the detector is loaded)
+  if (FACE.det) {
+    let n = null; try { n = FACE.det.detectForVideo(v, performance.now()).detections.length; } catch {}
+    if (n !== null) {
+      s.echantillons++;
+      if (n === 0) { s.secondesSansVisage++; s.run++; if (s.run === 5) s.absences++; } else s.run = 0;
+      if (n > 1) { s.secondesPlusieursVisages++; s.runM++; if (s.runM === 3) s.plusieurs++; } else s.runM = 0;
+    }
+  }
+  voiceNote(s.runN >= 3 ? "Votre caméra affiche une image noire : retirez ce qui la masque, le recruteur en est informé."
+    : s.runF >= 15 ? "L’image de votre caméra ne bouge plus : vérifiez qu’il s’agit bien de votre caméra, le recruteur en est informé."
+    : s.run >= 5 ? "Votre visage n’est plus visible : placez-vous face à la caméra."
+    : s.runM >= 3 ? "Plusieurs personnes semblent visibles à la caméra : l’entretien se passe seul." : "");
 }
 function faceSummary(){
   const st = cam.ok ? (FACE.det ? "active" : "detection_indisponible") : cam.refused ? "refusee" : "indisponible";
-  const { run, runM, ...s } = FACE.s || faceNew();
+  const { run, runM, runN, runF, ...s } = FACE.s || faceNew();
   return { etat:st, ...s };
 }
 async function ivIntro(){
@@ -2826,7 +2865,18 @@ $("b-testmic").addEventListener("click", () => {
   clearTimeout(DICT.testTo);
   DICT.testTo = setTimeout(() => { if (micTest && listening) dict.stop().catch(() => {}); }, 7000);
 });
-$("b-testcam").addEventListener("click", async () => { $("chk-cam").textContent = "…"; const ok = await initCam(false); $("chk-cam").textContent = ok ? "OK" : cam.refused ? "Refusée" : "Indisponible ici";
+$("b-testcam").addEventListener("click", async () => { $("chk-cam").textContent = "…"; const ok = await initCam(false);
+  if (ok) { // the image must be visible: a covered camera or a black virtual camera is not « OK »
+    // a playing video of its own: the interview's preview is hidden at this step, and a hidden video gives no image
+    const tv = Object.assign(document.createElement("video"), { muted:true, playsInline:true, srcObject:cam.stream });
+    try { await tv.play(); } catch {}
+    for (let i = 0; i < 20 && tv.readyState < 2; i++) await sleep(100);
+    await sleep(800); IMG.prev = null; let noires = 0, vues = 0;
+    for (let i = 0; i < 3; i++) { const im = camImage(tv); if (im) { vues++; if (im.noire) noires++; } await sleep(300); }
+    tv.pause(); tv.srcObject = null; IMG.prev = null;
+    if (vues && noires === vues) { $("chk-cam").textContent = "Image noire"; const env = $("iv-env"); env.textContent = "La caméra fonctionne mais son image est noire : retirez ce qui la masque (cache, ruban, doigt), vérifiez l’éclairage, puis testez de nouveau. Si l’image reste noire pendant l’entretien, le recruteur en est informé."; env.classList.remove("hidden"); env.classList.add("warn"); return; }
+  }
+  $("chk-cam").textContent = ok ? "OK" : cam.refused ? "Refusée" : "Indisponible ici";
   if (!ok && cam.refused) { const env = $("iv-env"); env.textContent = "Caméra refusée. " + camHelp(); env.classList.remove("hidden"); } });
 
 const IV = { running:false, spec:"strategie", parts:[], p:0, q:0, relance:0, lastCore:false, qNum:0, partStart:0, t0:0, log:[], busy:false, last:null, aiTurns:0, typed:false, timer:null, ansStart:0 };
@@ -3556,12 +3606,14 @@ function sujetCard(c, camp){
   sel.append(Object.assign(el("option",null,"Non attribué"), { value:"" }));
   PFE_DOMAINS.forEach(d => { const g = el("optgroup"); g.label = d.label; PFE.filter(s => s.dom === d.id).forEach(s => g.append(Object.assign(el("option",null,s.ref + " · " + s.fr), { value:s.id }))); sel.append(g); });
   sel.value = cur?.id || "";
-  const msg = el("span","small muted", cur ? "Attribué le " + fmtDate(cur.at) + (cur.par ? " par " + cur.par : "") + "." : "");
+  // the confirmation survives the redraw of the sheet that the saved evaluation triggers (10 s)
+  const last = ADM.sujetMsg?.key === c.key && Date.now() - ADM.sujetMsg.at < 10000 ? ADM.sujetMsg.text : "";
+  const msg = el("span","small muted", last || (cur ? "Attribué le " + fmtDate(cur.at) + (cur.par ? " par " + cur.par : "") + "." : ""));
   const b = el("button","btn sm","Enregistrer"); b.id = "sujet-save";
   b.onclick = async () => {
     b.disabled = true;
     const v = sel.value ? { id:sel.value, at:nowIso(), par:ADM.user || "" } : null;
-    try { await writeEval(c.key, { sujetAttribue:v }); ADM.evals[c.key] = { ...(ADM.evals[c.key] || {}), sujetAttribue:v }; msg.textContent = v ? "Enregistré : " + pfeLabel(v.id) + "." : "Sujet retiré."; }
+    try { await writeEval(c.key, { sujetAttribue:v }); ADM.evals[c.key] = { ...(ADM.evals[c.key] || {}), sujetAttribue:v }; msg.textContent = v ? "Enregistré : " + pfeLabel(v.id) + "." : "Sujet retiré."; ADM.sujetMsg = { key:c.key, text:msg.textContent, at:Date.now() }; const m2 = $("sujet-card")?.querySelector(".small.muted:last-child"); if (m2 && m2 !== msg) m2.textContent = msg.textContent; }
     catch (e) { msg.textContent = "Échec de l’enregistrement : " + (e.message || "réessayez."); }
     b.disabled = false;
   };
@@ -4422,6 +4474,17 @@ function renderSheet(id, silent){
   if (I.insertions) { const nb = (c.transcript || []).filter(m => m.insere).length; sig.push(`Texte apparu sans frappe au clavier ${I.insertions} fois (${I.insertionCar || 0} caractères insérés d’un bloc : extension, remplissage automatique ou outil externe${nb ? " ; " + nb + " réponse" + (nb > 1 ? "s" : "") + " repérée" + (nb > 1 ? "s" : "") + " dans la transcription" : ""}).`); }
   if (I.copiesQuestion) sig.push(`Texte de la question copié ${I.copiesQuestion} fois pendant l’entretien.`);
   const K = I.camera;
+  // camera loophole: black / masked or frozen image (counted in the browser, image never stored)
+  if (K && (K.secondesImageNoire || K.secondesImageFigee)) {
+    const tot = K.controles || 0, pn = tot ? Math.round((K.secondesImageNoire || 0) / tot * 100) : 0, pf = tot ? Math.round((K.secondesImageFigee || 0) / tot * 100) : 0;
+    const w = el("div","alert warn cam-alert"); w.id = "cam-alert";
+    w.append(el("b",null,"Caméra masquée ou image anormale"), el("br"));
+    const parts = [];
+    if (K.secondesImageNoire) parts.push(`image noire ou masquée pendant ${K.secondesImageNoire} s (${pn} % de l’entretien)${K.imagesNoires ? ", en " + K.imagesNoires + " épisode" + (K.imagesNoires > 1 ? "s" : "") + " de 5 s ou plus" : ""}`);
+    if (K.secondesImageFigee) parts.push(`image figée pendant ${K.secondesImageFigee} s (${pf} % de l’entretien), en ${K.imagesFigees || 1} épisode${(K.imagesFigees || 1) > 1 ? "s" : ""} : photo ou faux flux vidéo possible`);
+    w.append(document.createTextNode(parts.join(" ; ").replace(/^./, x => x.toUpperCase()) + ". La présence du candidat n’a pas pu être vérifiée pendant ce temps : à aborder lors de l’entretien manager."));
+    ic.querySelector("ul.list")?.before(w) || ic.append(w); ic.__camAlert = w;
+  }
   if (K) {
     if (K.etat === "refusee") sig.push("Caméra refusée par le candidat : présence non vérifiée.");
     else if (K.etat === "indisponible") sig.push("Caméra indisponible sur l’appareil du candidat : présence non vérifiée.");
@@ -4430,7 +4493,7 @@ function renderSheet(id, silent){
       const tot = K.echantillons || 0, pct = tot ? Math.round(K.secondesSansVisage / tot * 100) : 0;
       if (K.absences) sig.push(`Visage non visible pendant ${K.secondesSansVisage} s (${pct} % du temps contrôlé), en ${K.absences} absence${K.absences > 1 ? "s" : ""} de 5 s ou plus.`);
       if (K.plusieurs) sig.push(`Plusieurs visages visibles ${K.plusieurs} fois (${K.secondesPlusieursVisages} s au total).`);
-      if (!K.absences && !K.plusieurs && tot) sig.push(`Caméra : présence vérifiée pendant ${Math.round(tot / 60)} min, aucune absence ni personne supplémentaire.`);
+      if (!K.absences && !K.plusieurs && tot && !K.secondesImageNoire && !K.secondesImageFigee) sig.push(`Caméra : présence vérifiée pendant ${Math.round(tot / 60)} min, aucune absence ni personne supplémentaire.`);
     }
   }
   if (I.copiesTest) sig.push(`Texte d’une question du test copié ${I.copiesTest} fois.`);
@@ -5135,7 +5198,7 @@ async function printReport(c){
   if (I.collages) sig.push(`Texte collé ${I.collages} fois (${I.collageCar || 0} caractères)`);
   if (I.copiesQuestion || I.copiesTest) sig.push(`Question copiée ${(I.copiesQuestion || 0) + (I.copiesTest || 0)} fois`);
   if (I.insertions) sig.push(`Texte inséré sans frappe ${I.insertions} fois (${I.insertionCar || 0} caractères)`);
-  if (I.camera) { const K = I.camera; sig.push(K.etat === "active" ? `Caméra : visage absent ${K.secondesSansVisage || 0} s (${K.absences || 0} absence(s)), plusieurs visages ${K.plusieurs || 0} fois` : K.etat === "refusee" ? "Caméra refusée" : "Présence non vérifiée (caméra ou détection indisponible)"); }
+  if (I.camera) { const K = I.camera; if (K.secondesImageNoire || K.secondesImageFigee) sig.push(`Caméra masquée ou image anormale : image noire ${K.secondesImageNoire || 0} s, image figée ${K.secondesImageFigee || 0} s`); sig.push(K.etat === "active" ? `Caméra : visage absent ${K.secondesSansVisage || 0} s (${K.absences || 0} absence(s)), plusieurs visages ${K.plusieurs || 0} fois` : K.etat === "refusee" ? "Caméra refusée" : "Présence non vérifiée (caméra ou détection indisponible)"); }
   if (I.questionsInterrompues) sig.push(`${I.questionsInterrompues} question(s) du test interrompue(s)`);
   const ii = sec("Intégrité et identité");
   ii.append(sig.length ? list(sig) : el("p",null,"Aucun signal relevé."), el("p",null,"Vérification d’identité : " + (idStatusFr(c) || "non prévue") + "."));

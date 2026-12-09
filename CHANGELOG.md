@@ -18,6 +18,18 @@
 - **Onglet « Contacts prioritaires » :** classement par score préliminaire ; filtres offre, statut, origine (Odoo ou plateforme), dossiers actifs ou archivés ; archivage en lot.
 - **Archivage :** « Archiver » ou « Désarchiver » sur la fiche et en lot. Un dossier archivé disparaît des listes par défaut (filtre « Archivés »), n'est jamais supprimé, et l'action est notée au journal. Rien n'est reporté dans Odoo : l'écriture vers Odoo n'est pas active (lot 9).
 - **Pondérations retirées de l'interface des campagnes :** les poids sont fixes ; chaque campagne garde ceux avec lesquels elle a été enregistrée, et aucun score existant ne change.
+- **Faille caméra corrigée :**
+  - une caméra masquée ou une image noire passait pour « OK ». L'image est maintenant contrôlée chaque seconde, dans le navigateur, sur une vignette de 32 × 24 pixels jamais enregistrée ni envoyée ;
+  - « image noire ou masquée » : sombre et uniforme, ou parfaitement uniforme ;
+  - « image figée » : identique pendant 15 secondes ou plus, ce qui évoque une photo ou une caméra virtuelle ;
+  - le test « caméra » refuse une image noire ;
+  - le candidat est prévenu pendant l'entretien ;
+  - sur la fiche, une alerte « Caméra masquée ou image anormale » apparaît en tête du paragraphe des signaux, avec la durée, le pourcentage et le nombre d'épisodes. Elle ne dit plus « présence vérifiée » dans ce cas.
+- **Présentation de Lina :** nouveau texte, en français puis en anglais.
+- **Une seule voix féminine du début à la fin :**
+  - une voix féminine multilingue, quand le navigateur en a une, sert pour le français et l'anglais (la même voix) ;
+  - sinon, une voix féminine par langue ;
+  - jamais une voix connue comme masculine.
 - Migration 015 : deux nouvelles tables, `score_cv` et `archives`. Rien d'existant n'est modifié.
 - Tests : `lot-ae` (37), `lot-z` mis à jour (absence du PFE Book).
 

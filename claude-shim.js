@@ -156,6 +156,27 @@
     },
   };
 
+
+  /* ---- Lina's voice: female, the same from the first to the last sentence (French and English) */
+  const FEM = /\b(denise|vivienne|eloise|julie|hortense|brigitte|coralie|jacqueline|yvette|celeste|josephine|charline|sylvie|amelie|aurelie|audrey|marie|virginie|amandine|jenny|aria|ava|emma|michelle|ana|sonia|libby|maisie|zira|hazel|susan|samantha|karen|moira|tessa|serena|victoria|allison|nova|sara|seraphina|catherine|natasha|clara|female|femme)\b/i;
+  const MASC = /\b(henri|paul|claude|remy|rémy|jerome|jérôme|alain|guy|david|mark|andrew|brian|christopher|eric|roger|steffan|ryan|thomas|george|daniel|thierry|antoine|jean|fabrice|gerard|gérard|yves|maurice|florian|liam|davis|tony|jason|male|homme|alex|fred|arthur|oliver)\b/i;
+  const norm2 = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  function femaleVoice(voices, lang){
+    const pre = String(lang || "fr").slice(0, 2).toLowerCase(), fem = (v) => FEM.test(norm2(v.name)) && !MASC.test(norm2(v.name));
+    const rank = (v) => (v.localService === false ? 0 : 2) + (/natural|neural|premium|enhanced|online/i.test(v.name) ? 1 : 0);
+    // 1. one multilingual female voice speaks both languages: the same timbre when Lina switches to English
+    const multi = voices.filter(v => /multilingual/i.test(v.name) && fem(v)).sort((a, b) => /^fr/i.test(b.lang) - /^fr/i.test(a.lang) || rank(b) - rank(a))[0];
+    if (multi) return multi;
+    // 2. a female voice of the language, the closest variant first (fr-FR, en-GB / en-US)
+    const L = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith(pre));
+    const exact = (v) => v.lang.toLowerCase() === String(lang || "").toLowerCase() ? 4 : 0; // en-GB asked: an en-GB voice first
+    const F = L.filter(fem).sort((a, b) => exact(b) + rank(b) - exact(a) - rank(a));
+    if (F.length) return F[0];
+    // 3. no named female voice: any voice that is not known as male
+    return L.filter(v => !MASC.test(norm2(v.name))).sort((a, b) => rank(b) - rank(a))[0] || L[0] || null;
+  }
+  window.__linaVoice = (lang) => femaleVoice(window.speechSynthesis ? window.speechSynthesis.getVoices() : [], lang);
+
   /* ------------------------------------------- tts: browser speech synthesis */
   const LANG = (l) => !l ? null : l === "fr" ? "fr-FR" : l === "en" ? "en-US" : l;
   function makeTts() {
@@ -165,13 +186,8 @@
     let voices = S.getVoices(); S.addEventListener?.("voiceschanged", () => { voices = S.getVoices(); });
     // voices that run on the device first: "online" voices send the text to the browser vendor's servers
     const GOOD = /natural|neural|premium|enhanced/i;
-    function pickVoice(lang) {
-      const pre = (lang || "fr").slice(0, 2).toLowerCase();
-      const L = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith(pre));
-      const exact = L.filter(v => v.lang.toLowerCase() === (lang || "").toLowerCase());
-      const rank = (v) => (v.localService === false ? 0 : 2) + (GOOD.test(v.name) ? 1 : 0);
-      return [...exact, ...L].sort((a, b) => rank(b) - rank(a))[0] || null;
-    }
+    // Lina is a woman, with the same voice in French and in English (femaleVoice above)
+    function pickVoice(lang) { return femaleVoice(voices, lang); }
     // speech is split into sentences: some engines cut long utterances short
     const chunks = (t) => (t.match(/[^.!?…]+[.!?…]*\s*/g) || [t]).map(x => x.trim()).filter(Boolean);
     function stopCurrent(reason) { if (current) { const c = current; current = null; c.cancelled = reason; S.cancel(); c.reject(Object.assign(err("stopped"), { reason })); emit("idle", reason); } }
