@@ -22,6 +22,8 @@ import { routeOdoo } from "./routes/odoo.js";
 import { routeAvis } from "./routes/avis.js";
 import { routeSuppression } from "./routes/suppression.js";
 import { routeQuestions } from "./routes/questions.js";
+import { routeContacts } from "./routes/contacts.js";
+import { makeScoreStore } from "./score-store.js";
 import { makeAvisStore } from "./avis-store.js";
 import { makeParcours } from "./parcours.js";
 import { routeLina } from "./routes/lina.js";
@@ -48,9 +50,6 @@ const INTERVIEWERS_ON = /\S/.test(process.env.INTERVIEWERS_ENABLED || "") ? FLAG
 // password reset refused; existing accounts disabled, dossiers kept) and no self-service deletion, replaced by a
 // « demande de suppression » handled by a recruiter. Off by default.
 const LIEN_SEUL = FLAG(process.env.CANDIDAT_LIEN_SEUL_ENABLED);
-// the PFE Book (subjects as cards) is shown to everyone, with one « Postuler au programme PFE » button (mymatine.com);
-// the subject is assigned internally by the recruiter. Off by default: #postuler leads straight to mymatine.com.
-const PFE_BOOK = FLAG(process.env.PFE_BOOK_ENABLED);
 // the oral interview in any browser with speech recognition (Microsoft Edge…): without a local model, the browser's own
 // voice service transcribes (the sound goes to Microsoft or Google during the answer; the platform records none).
 // Off by default: on-device recognition only, as before.
@@ -701,12 +700,14 @@ const APP_KEY_RE = /^([a-f0-9]{32})__([A-Za-z0-9_-]{1,64})$/; // « uid__campaig
 // opinion on the CV (lot 2): proposed by the platform (avis-cv.js, referentiels/), validated by the recruiter
 const AVIS = makeAvisStore({ db, docData, dataDir: DATA_DIR, journal: (...a) => journal(...a), opaque: (k) => opaqueId(k, ADMIN_PASSWORD),
   onValide: (key, vers) => { if (vers === "eligible") PARCOURS.lienPour(key); } }); // an eligible candidate gets a personal link at once
+// preliminary CV score (rules, no AI) and archiving by the recruiter: score-store.js, routes/contacts.js
+const SCORES = makeScoreStore({ db, docData, dataDir: DATA_DIR, journal: (...a) => journal(...a), opaque: (k) => opaqueId(k, ADMIN_PASSWORD) });
 // lot 4: personal link (no account) and booking of the interview with Lina, for the candidates received from Odoo
 const PARCOURS = makeParcours({ db, docData, now: () => nowMs(), journal: (...a) => journal(...a), opaque: (k) => opaqueId(k, ADMIN_PASSWORD),
   publicBase: () => PUBLIC_URL || (() => { try { return db.prepare("SELECT v FROM settings WHERE k = 'public_base'").get()?.v || ""; } catch { return ""; } })(),
   oralCap: () => setting("oral_interviews_max_per_day") });
 const ODOO_SYNC = ODOO ? makeOdooSync({ db, docData, putDoc: (p, data) => q.put.run(p, p.split("/").slice(0, -1).join("/"), data, Date.now()), bump: () => bump(),
-  journal: (...a) => journal(...a), opaque: (k) => opaqueId(k, ADMIN_PASSWORD), uploadsDir: UPLOADS, onDossier: (k, o) => { try { AVIS.proposer(k, o); } catch {} }, maxCvBytes: (Number(setting("cv_max_mb")) || 5) * 1048576, log: (e, f) => LOG.log("error", e, f),
+  journal: (...a) => journal(...a), opaque: (k) => opaqueId(k, ADMIN_PASSWORD), uploadsDir: UPLOADS, onDossier: (k, o) => { try { AVIS.proposer(k, o); } catch {} try { SCORES.calculer(k, o); } catch {} }, maxCvBytes: (Number(setting("cv_max_mb")) || 5) * 1048576, log: (e, f) => LOG.log("error", e, f),
   cfg: { url: process.env.ODOO_URL || "", db: process.env.ODOO_DB || "", user: process.env.ODOO_USER || "", password: process.env.ODOO_PASSWORD || "",
     enabled: ODOO_SYNC_ON, autoCampagne: !/^(0|false|no|non)$/i.test(String(process.env.ODOO_AUTO_CAMPAGNE || "").trim()), since: /^\d{4}-\d{2}-\d{2}/.test(ODOO_SINCE) ? String(ODOO_SINCE).slice(0, 10) + " 00:00:00" : "",
     pollMin: Math.min(60, Math.max(1, Number(process.env.ODOO_SYNC_MINUTES || process.env.ODOO_TOUTES_LES_MINUTES) || 5)) } }) : null;
@@ -819,7 +820,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, dbOk ? 200 : 503, { ok: dbOk, version: VERSION, uptimeSec: Math.round((Date.now() - STARTED) / 1000), db: dbOk ? "ok" : "erreur" });
     }
     if (req.method === "GET" && p === "/api/config/public") return json(res, 200, { cv_max_mb: setting("cv_max_mb"), retention_months: setting("retention_months"), retention_months_vivier: setting("retention_months_vivier"), avatar: avatarFile()?.v || null, pipelineV2: PIPELINE_V2, odoo: ODOO, intervieweurs: PIPELINE_V2 && INTERVIEWERS_ON, kanban: PIPELINE_V2 && !/^(0|false|no|non)$/i.test(String(process.env.KANBAN_ENABLED || "").trim()), postulerUrl: /^https:\/\/[^\s"<>]+$/.test(process.env.POSTULER_URL || "") ? process.env.POSTULER_URL : "",
-      stageUrl: /^https:\/\/[^\s"<>]+$/.test(process.env.STAGE_URL || "") ? process.env.STAGE_URL : "https://mymatine.com/jobs/detail/intern-41", lienSeul: LIEN_SEUL, pfeBook: PFE_BOOK, dicteeCloud: DICTEE_CLOUD, questionsPerso: QUESTIONS_PERSO });
+      stageUrl: /^https:\/\/[^\s"<>]+$/.test(process.env.STAGE_URL || "") ? process.env.STAGE_URL : "https://mymatine.com/jobs/detail/intern-41", lienSeul: LIEN_SEUL, dicteeCloud: DICTEE_CLOUD, questionsPerso: QUESTIONS_PERSO });
     /* portrait of Lina (a real, consenting person) shown instead of the drawn avatar until the videos are filmed */
     if (req.method === "GET" && p === "/avatar") {
       const a = avatarFile(); if (!a) { res.writeHead(404, SEC_HEADERS); return res.end("Not found"); }
@@ -905,6 +906,7 @@ const server = http.createServer(async (req, res) => {
     /* erasure on request (CANDIDAT_LIEN_SEUL_ENABLED): routes/suppression.js */
     if (p === "/api/cand/demande-suppression" || p === "/api/admin/suppressions" || p.startsWith("/api/admin/suppressions/")) { await routeSuppression(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
 
+    if (p === "/api/admin/contacts" || p === "/api/admin/contacts/corriger" || p === "/api/admin/archiver") { await routeContacts(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
     if (p === "/api/cand/questions-perso" || p === "/api/admin/questions-perso") { await routeQuestions(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
     if (p.startsWith("/api/admin/")) { await routeRecruteur(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
 
@@ -967,4 +969,4 @@ setInterval(() => {
 server.listen(PORT, process.env.HOST || process.env.IP || undefined, () => console.log(`Recrutement IA : http://localhost:${PORT}  (modèle ${MODEL}${MODEL_INTERVIEW !== MODEL ? ", entretien : " + MODEL_INTERVIEW : ""})${HAS_KEY ? "" : "  [IA NON CONFIGURÉE : ajoutez ANTHROPIC_API_KEY dans .env]"}`));
 
 /* the shared helpers handed to the route modules of each actor (routes/*.js) */
-CTX = { LIEN_SEUL, QUESTIONS_PERSO, DATA_DIR, ADMIN_PASSWORD, ADMIN_USER, APP_KEY_RE, AVATAR_DIR, BACKUP_DIR, DECISIONS, EMAIL_RE, HERE, IMAGE, IV_GRACE_MS, KEY_RE, LOG, MAIL_ON, AVIS, PARCOURS, autresDossiers, INTERVIEWERS_ON, ODOO, ODOO_SYNC, ODOO_SYNC_ON, ORIGINES, PIPELINE_V2, PL, SETTINGS, STARTED, TEST_CLOCK, TZ_REF, VERSION, WEBHOOK_EVENTS, allSettings, anonymisedDossier, avatarFile, bump, candidateView, checkPath, cookies, crypto, dayOf, db, deleteAssetsOf, deleteCandidate, detectEvents, docData, drawTest, emit, fail, fs, getSetting, gridOf, ipOf, ivStamp, journal, json, limited, listBackups, monthOf, newToken, nowMs, opaqueId, passHash, passOk, path, photoReveals, plDecide, plDecision, plDossier, plFeedback, plMove, plSaveFeedback, plState, plTemplates, publicBase, q, qa, qo, qp, readBody, readJson, realImageType, releaseOral, rememberBase, replaceable, reserveOral, retentionScan, runBackup, runRetention, scoreLogic, scoreValidated, sendMail, sendVerify, servedItems, setClockOffset, setCookie, setting, sha, storage, sweepOral, toStoredEval, validWebhookUrl, validateEvaluation, SEC_HEADERS, verifyQuotes };
+CTX = { LIEN_SEUL, QUESTIONS_PERSO, DATA_DIR, SCORES, ADMIN_PASSWORD, ADMIN_USER, APP_KEY_RE, AVATAR_DIR, BACKUP_DIR, DECISIONS, EMAIL_RE, HERE, IMAGE, IV_GRACE_MS, KEY_RE, LOG, MAIL_ON, AVIS, PARCOURS, autresDossiers, INTERVIEWERS_ON, ODOO, ODOO_SYNC, ODOO_SYNC_ON, ORIGINES, PIPELINE_V2, PL, SETTINGS, STARTED, TEST_CLOCK, TZ_REF, VERSION, WEBHOOK_EVENTS, allSettings, anonymisedDossier, avatarFile, bump, candidateView, checkPath, cookies, crypto, dayOf, db, deleteAssetsOf, deleteCandidate, detectEvents, docData, drawTest, emit, fail, fs, getSetting, gridOf, ipOf, ivStamp, journal, json, limited, listBackups, monthOf, newToken, nowMs, opaqueId, passHash, passOk, path, photoReveals, plDecide, plDecision, plDossier, plFeedback, plMove, plSaveFeedback, plState, plTemplates, publicBase, q, qa, qo, qp, readBody, readJson, realImageType, releaseOral, rememberBase, replaceable, reserveOral, retentionScan, runBackup, runRetention, scoreLogic, scoreValidated, sendMail, sendVerify, servedItems, setClockOffset, setCookie, setting, sha, storage, sweepOral, toStoredEval, validWebhookUrl, validateEvaluation, SEC_HEADERS, verifyQuotes };

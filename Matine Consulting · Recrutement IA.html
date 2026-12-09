@@ -590,6 +590,17 @@ table.t.compact{min-width:0}
 .player .prog i{display:block;height:100%;width:0;background:var(--m-primary);transition:width .4s}
 #av-home{overflow:hidden}
 .ext-offers{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.offre-head{all:unset;box-sizing:border-box;width:100%;display:flex;justify-content:space-between;gap:12px;align-items:flex-start;cursor:pointer}
+.offre-head:focus-visible{outline:3px solid var(--m-yellow);outline-offset:4px;border-radius:8px}
+.offre-chev{font-size:28px;line-height:1;color:var(--m-primary);transition:transform .2s}
+.offre.open .offre-chev{transform:rotate(90deg)}
+.offre-resume{margin:10px 0 0}
+.offre.open .offre-resume{display:none}
+.offre-detail{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+.offre-detail h4{margin:14px 0 6px}
+.score-big{font-size:26px;color:var(--m-primary)}
+.score-detail td{vertical-align:top}
+#contacts-box>*,#avis-box>*,#av-zone>*{min-width:0} /* grid items: a wide table scrolls inside its frame instead of widening the page */
 .card.ext{display:block;text-decoration:none;color:inherit;transition:transform .15s}
 .card.ext:hover{transform:translateY(-2px)}
 .card.ext h3{margin:10px 0 6px}
@@ -642,7 +653,6 @@ table.t.compact{min-width:0}
     <a class="logo-chip" href="#accueil"><img id="logo" alt="Matine Consulting"><span>Recrutement</span></a>
     <nav aria-label="Navigation">
       <a class="opt" href="#accueil" data-nav="accueil">Accueil</a>
-      <a href="https://mymatine.com/jobs/detail/intern-41" data-stage="nav">Stages PFE</a>
       <a href="#offres" data-nav="offres">Toutes les offres</a>
     </nav>
   </div>
@@ -653,11 +663,10 @@ table.t.compact{min-width:0}
   <section class="hero">
     <div class="wrap">
       <div>
-        <h1>Une seule plateforme pour recruter <em>tous vos talents</em>.</h1>
-        <p class="lede">Stages, Junior Analysts, Analysts, consultants expérimentés. Choisissez votre offre, envoyez votre CV sur le site de Matine Consulting, puis passez votre entretien avec Lina, l’assistante d’entretien de notre équipe RH, et un test de raisonnement adapté au poste.</p>
+        <h1>Plateforme de recrutement <em>Matine Consulting</em></h1>
+        <p class="lede">Stages, postes d’Analyst et de consultant. Choisissez une offre, déposez votre CV, puis passez un entretien avec Lina et un test de raisonnement.</p>
         <div class="cta">
-          <a class="btn yellow lg" href="https://mymatine.com/jobs/detail/intern-41" data-stage>Postuler à un stage PFE</a>
-          <a class="btn light lg" href="#offres">Découvrir toutes les offres</a>
+          <a class="btn yellow lg" href="#offres" id="cta-offres">Découvrir les offres</a>
         </div>
       </div>
       <div class="glass">
@@ -680,7 +689,7 @@ table.t.compact{min-width:0}
           <div class="prog" aria-hidden="true"><i id="p-prog"></i></div>
         </div>
         <div class="subs" id="p-subs-box" aria-live="polite"></div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><a class="btn yellow" href="https://mymatine.com/jobs/detail/intern-41" data-stage>Postuler à un stage PFE</a><a class="btn ghost" href="#offres">Découvrir toutes les offres</a></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><a class="btn yellow" href="#offres">Découvrir les offres</a></div>
       </div>
     </div>
   </section>
@@ -688,7 +697,6 @@ table.t.compact{min-width:0}
   <section class="band" style="padding-top:0">
     <div class="wrap">
       <h2>Un parcours candidat simple, en trois étapes</h2>
-      <p class="muted" style="max-width:44em;margin:10px 0 0">Vous avancez depuis votre lien personnel, reçu par e-mail, sans créer de compte. L’entretien et le test de raisonnement s’adaptent au poste choisi.</p>
       <div class="journey j3">
         <div class="card"><span class="n">1</span><span class="dur">5 min</span><h3>Candidature</h3><p>Sur le site de Matine Consulting : vos coordonnées et votre CV en PDF. Si votre profil correspond, vous recevez votre lien personnel.</p></div>
         <div class="card"><span class="n">2</span><span class="dur">20 min</span><h3>Entretien avec Lina</h3><p>Tout de suite, ou sur rendez-vous au créneau de votre choix. En français puis en anglais. Vos réponses sont ensuite étudiées par l’équipe RH.</p></div>
@@ -699,80 +707,22 @@ table.t.compact{min-width:0}
 
   <section class="band" style="background:var(--surface);border-top:1px solid var(--line)">
     <div class="wrap">
-      <h2>Offres ouvertes chez Matine Consulting</h2>
-      <p class="muted" style="margin:10px 0 18px">Retrouvez aussi nos offres publiées sur notre site carrières.</p>
+      <h2 style="margin-bottom:18px">Offres d’emploi</h2>
       <div class="ext-offers" id="ext-offers"></div>
-    </div>
-  </section>
-  <section class="band" style="border-top:1px solid var(--line)">
-    <div class="wrap split">
-      <div>
-        <h2>Une note sur 100, pondérée par poste</h2>
-        <p class="muted">Chaque étape de votre parcours compte. Pondération par défaut :</p>
-        <div class="weights" id="vit-weights"></div>
-      </div>
-      <div>
-        <h2>Trois issues possibles</h2>
-        <p class="muted">À la fin de votre parcours, l’équipe Matine Consulting étudie votre dossier et décide de la suite ; vous suivez l’avancement sur votre lien personnel. Les seuils peuvent varier selon le poste.</p>
-        <div class="tiers">
-          <div class="tier"><b>80–100</b><span class="pill rec">Shortlist · entretien avec un Manager</span></div>
-          <div class="tier"><b>60–79</b><span class="pill rev">En attente · opportunités futures</span></div>
-          <div class="tier"><b>&lt; 60</b><span class="pill np">Non retenu</span></div>
-        </div>
-        <p class="small muted" style="margin-top:18px">L’analyse porte uniquement sur le contenu de vos réponses (clarté, structure, raisonnement). La plateforme ne déduit ni émotion, ni personnalité à partir du visage ou de la voix ; aucune image ni aucun son n’est enregistré, et un recruteur prend toujours la décision.</p>
-      </div>
     </div>
   </section>
   <footer class="foot"><div class="wrap">Matine Consulting · متين · Recrutement. Vos données sont utilisées uniquement pour votre candidature ; vous pouvez demander une revue humaine de votre dossier. <a href="#espace" style="color:inherit">Mon espace candidat</a> <span id="foot-esp">(candidatures avec compte)</span>.</div></footer>
 </main>
 
-<!-- ======================= PFE BOOK 2027 (sujets + offres) ======================= -->
-<main id="v-postuler" class="view">
-  <div class="cj-head pfe-head"><div class="wrap">
-    <div class="pfe-kicker">Explore. Innovate. Make an impact.</div>
-    <h2>PFE Book 2027</h2>
-    <p style="color:rgba(255,255,255,.82);margin:8px 0 0;max-width:40em">De l’université à votre premier impact : 5 domaines, 8 sujets de projet de fin d’études au sein des équipes de conseil de Matine Consulting.</p>
-  </div></div>
-  <div class="wrap cj-body">
-    <section class="card pfe-intro">
-      <blockquote class="pfe-quote">Chaque année, nous ouvrons nos missions à de jeunes talents, pas pour observer, mais pour contribuer. Intégrés à nos équipes en tant qu’analystes, nos stagiaires participent à des missions réelles, au contact direct de consultants expérimentés. Faites de votre PFE votre premier impact.<cite>— L’équipe Matine Consulting</cite></blockquote>
-      <div class="pfe-stats"><div><b>4</b><span>métiers : stratégie, management, investissement, services professionnels</span></div><div><b>11</b><span>secteurs d’intervention</span></div><div><b>5</b><span>zones : Afrique du Nord, de l’Ouest et centrale, Moyen-Orient, France</span></div></div>
-    </section>
-    <div class="pfe-why">
-      <div class="card"><span class="n">1</span><h3>Des enjeux réels</h3><p>Des missions conduites pour de vrais clients, publics et privés.</p></div>
-      <div class="card"><span class="n">2</span><h3>Des mentors expérimentés</h3><p>Un encadrement rapproché par des consultants de haut niveau.</p></div>
-      <div class="card"><span class="n">3</span><h3>Des missions multidisciplinaires</h3><p>Stratégie, finance, impact, data, digital : une grande diversité de sujets.</p></div>
-      <div class="card"><span class="n">4</span><h3>Un stage pré-embauche</h3><p>Une possibilité d’embauche à l’issue d’un stage réussi.</p></div>
-    </div>
 
-    <div class="pfe-section-head" id="pfe-sujets">
-      <div><h2>Les sujets de PFE 2027</h2><p class="muted" style="margin:6px 0 0">Cliquez sur un sujet pour lire sa description complète.</p></div>
-      <div class="choices" id="pfe-filters" role="group" aria-label="Filtrer par domaine"></div>
-    </div>
-    <div class="pfe-grid" id="pfe-grid"></div>
-    <p class="small muted" style="margin:14px 0 0">Sujets indicatifs : en rejoignant Matine Consulting, vous intégrerez une équipe de conseil et pourrez contribuer à différentes missions du cabinet, selon les besoins des projets et les opportunités d’apprentissage.</p>
-
-    <div class="pfe-section-head"><div><h2>Comment postuler ?</h2></div></div>
-    <div class="pfe-steps">
-      <div class="card"><span class="n">1</span><h3>Découvrez les sujets</h3><p>Ils montrent la diversité de nos missions. Vous n’avez pas à en choisir : l’équipe attribue le sujet selon votre profil et les besoins des projets.</p></div>
-      <div class="card"><span class="n">2</span><h3>Postulez au programme</h3><p>Déposez votre CV sur mymatine.com. Si votre candidature est retenue, vous recevez un lien personnel pour l’entretien avec Lina et un court test de raisonnement.</p></div>
-      <div class="card pfe-note"><h3>À ne pas oublier</h3><p><b>Une seule candidature par étudiant.</b> Les demandes multiples ne seront pas prises en compte.</p></div>
-    </div>
-    <div id="pfe-apply" style="margin-top:18px"></div>
-    <div id="offers" style="margin-top:28px"></div>
-  </div>
-</main>
-
-<!-- ======================= OFFRES D'EMPLOI (CDI…) ======================= -->
+<!-- ======================= TOUTES LES OFFRES ======================= -->
 <main id="v-offres" class="view">
   <div class="cj-head pfe-head"><div class="wrap">
     <div class="pfe-kicker">Rejoindre Matine Consulting</div>
-    <h2>Offres d’emploi</h2>
-    <p style="color:rgba(255,255,255,.82);margin:8px 0 0;max-width:40em">Nos postes ouverts aux professionnels. Le parcours de candidature dure environ 40 minutes : candidature, présélection, entretien avec Lina, court test de raisonnement.</p>
+    <h2>Toutes les offres</h2>
   </div></div>
   <div class="wrap cj-body">
     <div id="jobs"></div>
-    <p class="small muted" style="margin:18px 0 0">Vous êtes étudiant en dernière année ? Postulez plutôt à un <a href="https://mymatine.com/jobs/detail/intern-41" data-stage="txt">stage PFE sur mymatine.com</a>.</p>
   </div>
 </main>
 
@@ -823,7 +773,7 @@ table.t.compact{min-width:0}
   </div>
 </main>
 
-<dialog id="pfe-dlg" class="pfe-dlg" aria-labelledby="pfe-dlg-title"><div id="pfe-dlg-body"></div></dialog>
+
 
 <!-- ======================= PARCOURS CANDIDAT ======================= -->
 <main id="v-parcours" class="view">
@@ -1033,6 +983,7 @@ table.t.compact{min-width:0}
       <a data-tab="pipeline" class="pipe-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>Pipeline</a>
       <a data-tab="emails" class="pipe-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>E-mails à envoyer <span id="em-count" class="chip" style="margin-left:auto;padding:1px 8px"></span></a>
       <a data-tab="avis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>Avis CV <span id="av-count" class="chip" style="margin-left:auto;padding:1px 8px"></span></a>
+      <a data-tab="contacts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18"/><path d="M6 16V9M11 16V5M16 16v-4M21 16V8"/></svg>Contacts prioritaires</a>
       <a data-tab="odoo" class="odoo-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="12" r="3"/><circle cx="17" cy="12" r="3"/><path d="M10 12h4"/></svg>Odoo <span id="od-count" class="chip" style="margin-left:auto;padding:1px 8px"></span></a>
       <a data-tab="camps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Campagnes</a>
       <a data-tab="audit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M5 7h14M7 7l-3 7h6zM17 7l-3 7h6z"/></svg>Audit et contrôles</a>
@@ -1084,6 +1035,7 @@ table.t.compact{min-width:0}
           <select id="f-reco"><option value="">Toutes recommandations</option><option value="rec">Entretien manager recommandé</option><option value="rev">À examiner</option><option value="np">Non prioritaire</option><option value="na">Évaluation incomplète</option></select>
           <select id="f-dec"><option value="">Toutes décisions</option></select>
           <select id="f-sujet" aria-label="Filtrer par sujet de PFE"><option value="">Tous les sujets</option></select>
+          <select id="f-arch" aria-label="Dossiers actifs ou archivés"><option value="">Dossiers actifs</option><option value="1">Archivés</option></select>
           <select id="f-eval" aria-label="Filtrer par évaluation"><option value="">Toutes évaluations</option><option value="todo">À évaluer</option><option value="avalider">À valider</option><option value="validee">Évaluation validée</option></select>
           <input type="text" id="f-q" placeholder="Rechercher un nom, une école…">
           <span class="pill" id="eval-count" title="Dossiers terminés sans évaluation"></span>
@@ -1140,6 +1092,10 @@ table.t.compact{min-width:0}
       </section>
 
       <!-- opinion on the CV (lot 2): proposed by the platform, validated by the recruiter -->
+<section id="tab-contacts" class="hidden">
+<div class="main-head"><div><h2>Contacts prioritaires</h2></div></div>
+<div id="contacts-box" style="display:grid;gap:16px"></div>
+</section>
 <section id="tab-avis" class="hidden">
 <div class="main-head"><div><h2>Avis sur le CV</h2><p class="muted small" style="margin:4px 0 0">La plateforme propose un avis à partir du CV (école, expérience en conseil ou en fonds d’investissement, école étrangère), avec sa raison et l’extrait du CV. Vous confirmez ou corrigez, un par un ou par lot. Le candidat ne voit jamais cet avis.</p></div></div>
 <div id="avis-box" style="display:grid;gap:16px"></div>
@@ -1611,13 +1567,9 @@ function route(){
   document.body.classList.toggle("rec-page", REC_PAGE);
   let v = "accueil";
   if (h === "admin") v = "admin";
-  else if (h === "postuler" || h === "stages-pfe") {
-    // PFE_BOOK_ENABLED: the PFE Book is shown (one « Postuler au programme PFE » button); otherwise straight to mymatine.com
-    if (!STAGE.book) { if (STAGE.cfgLoaded) { location.replace(STAGE.url); return; } PUBLIC_CFG.then(() => route()); return; }
-    v = "postuler";
-  }
+  else if (h === "postuler" || h === "stages-pfe") { window.history.replaceState(null, "", location.pathname + location.search + "#offres"); v = "offres"; } // the PFE Book is gone: PFE internships are offers like the others
   else if (h === "espace") v = "espace";
-  else if (h === "offres") v = "offres";
+  else if (h === "offres" || h.startsWith("offres/")) { v = "offres"; OFFRE.open = h.slice(7) || null; }
   else if (h === "intervieweur") v = "intervieweur";
   else if (h.startsWith("c-") || h.startsWith("e-") || h.startsWith("lien-")) v = "parcours";
   // the browser « Back » during the interview or the test: the candidate is asked first, and stays by default
@@ -1632,7 +1584,6 @@ function route(){
   document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === v));
   if (curView !== v || v === "parcours") window.scrollTo(0, 0);
   curView = v;
-  if (v === "postuler") renderOffers();
   if (v === "espace") renderEspace();
   if (v === "offres") renderJobs();
   if (v === "parcours") openJourney(h);
@@ -1780,7 +1731,7 @@ async function renderEspace(){
     $("esp-login").classList.remove("hidden");
     $("esp-login").querySelector("h3").textContent = "Se connecter";
     empty.textContent = "";
-    const a = el("a",null,"Postuler à un stage PFE sur mymatine.com"); a.href = STAGE.url;
+    const a = el("a",null,"Voir toutes les offres"); a.href = "#offres";
     empty.append("Pas encore candidat ? ", a, ". Vous pourrez créer votre compte après l’envoi de votre candidature.");
   }
 }
@@ -1830,26 +1781,29 @@ $("esp-reset-f").addEventListener("submit", async (e) => {
 });
 
 /* =================== vitrine =================== */
-(function vitrine(){
-  COMPS.forEach(c => { const d = el("div"); d.append(el("span",null,c.label), el("b",null,DEF_W[c.k] + " %")); const t = el("span","t"); const i = el("i"); i.style.width = DEF_W[c.k] * 2.5 + "%"; t.append(i); d.append(t); $("vit-weights").append(d); });
-})();
 /* the open offers on the home page, as in the proposed application: in the hero, and as cards « Voir l'offre sur
    mymatine.com ↗ » (the CV is deposited on the Matine Consulting site, so in Odoo) */
 const OFFRES_SITE = [
   { cat:"Analyst", titre:"Analyst 1 (Analyste 1)", texte:"Apprendre les fondamentaux du conseil en stratégie et contribuer aux analyses quantitatives et qualitatives. Master ou MBA (école de commerce ou d’ingénieurs), 0 à 4 ans d’expérience, français et anglais (C1).", url:"https://mymatine.com/jobs/detail/analyste-1-35" },
   { cat:"Stage", titre:"Stagiaire (Intern) · Tunis", texte:"Découvrir le conseil en stratégie auprès d’équipes expérimentées et contribuer aux analyses pour les clients. Master ou MBA, solides capacités d’analyse, français et anglais (C1).", url:"https://mymatine.com/jobs/detail/intern-41" },
 ];
-async function renderHomeOffers(){
+// every open offer: the platform's open campaigns (internships included), then the offers of the careers site not covered
+async function offresOuvertes(){
   await ready; await PUBLIC_CFG;
   let list = [];
   if (db) { try { const s = await db.collection("campagnes").get(); list = s.docs.map(d => ({ id:d.id, ...d.data() })).filter(c => c.visibilite !== "privee" && c.active !== false && TYPE(c).actif && !c.demo); } catch {} }
+  list.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+  const items = list.map(o => ({ key:"c-" + o.id, camp:o, titre:o.titre, cat:TYPE(o).embauche ? TYPE(o).label : "Stage", url:applyUrl(o), texte:o.description || "", lieu:o.lieu, experience:o.experienceRequise, missions:o.missions, profil:o.profil || o.exigences }));
+  OFFRES_SITE.forEach((s, i) => { if (!items.some(o => o.url === s.url)) items.push({ key:"s-" + i, ...s }); });
+  return items;
+}
+async function renderHomeOffers(){
+  const items = await offresOuvertes();
   const hero = $("hero-offers"); hero.innerHTML = "";
-  const items = list.length ? list.map(o => ({ titre:o.titre, cat:TYPE(o).embauche ? TYPE(o).label : "Stage", url:applyUrl(o), hash:"#c-" + o.id, texte:o.description || "" })) : OFFRES_SITE.map(o => ({ ...o }));
-  items.slice(0, 4).forEach(o => { const a = el("a"); a.href = o.url || o.hash; if (o.url) { a.target = "_blank"; a.rel = "noopener"; } a.append(el("span",null,o.titre), el("b",null,o.cat)); hero.append(a); });
+  items.slice(0, 4).forEach(o => { const a = el("a"); a.href = "#offres/" + o.key; a.append(el("span",null,o.titre), el("b",null,o.cat)); hero.append(a); });
   if (!items.length) hero.append(el("span",null,"Aucune offre ouverte pour le moment."));
   const ext = $("ext-offers"); ext.innerHTML = "";
-  const cards = [...items.filter(o => o.url && o.url !== APPLY.url), ...OFFRES_SITE.filter(s => !items.some(o => o.url === s.url))];
-  cards.forEach(o => { const a = el("a","card ext"); a.href = o.url; a.target = "_blank"; a.rel = "noopener"; a.append(el("span","pill cat",o.cat), el("h3",null,o.titre)); if (o.texte) a.append(el("p","muted",o.texte)); a.append(el("b",null,"Voir l’offre sur mymatine.com ↗")); ext.append(a); });
+  items.forEach(o => { const a = el("a","card ext"); a.href = "#offres/" + o.key; a.append(el("span","pill cat",o.cat), el("h3",null,o.titre)); if (o.texte) a.append(el("p","muted",o.texte)); a.append(el("b",null,"Voir l’offre")); ext.append(a); });
 }
 /* « Rencontrez Lina »: her presentation read by the browser voice (nothing sent anywhere), with pause, replay, progress
    and subtitles, as in the proposed application */
@@ -1946,61 +1900,42 @@ const pfeLabel = (id) => { const s = pfeById(id); return s ? s.ref + " · " + s.
 const pfeBrief = (ids) => (ids || []).length ? "Sujets de PFE souhaités, par priorité (sujets indicatifs) :\n" + ids.map((id, i) => { const s = pfeById(id); return s ? `${i + 1}. ${s.ref} ${s.fr} : ${s.pitch} Formation attendue : ${s.formation}. Compétences : ${s.competences}. Outils : ${s.outils.join(", ")}.` : `${i + 1}. ${id}`; }).join("\n") : "Sujets de PFE souhaités : non précisés.";
 const PFEV = { filter:"", camp:null };
 
-/* =================== job offers (contract types for experienced hires) =================== */
+/* =================== « Toutes les offres »: every open offer; a click opens its detailed card =================== */
+const OFFRE = { open:null };
 async function renderJobs(){
-  await ready;
-  const box = $("jobs"); box.innerHTML = "";
-  let list = [];
-  if (db) { try { const s = await db.collection("campagnes").get(); list = s.docs.map(d => ({ id:d.id, ...d.data() })).filter(c => c.visibilite !== "privee" && c.active !== false && TYPE(c).embauche && TYPE(c).actif); } catch {} }
-  list.sort((a, b) => (a.demo ? 1 : 0) - (b.demo ? 1 : 0) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
-  if (!list.length) { const c = el("div","card"); c.append(el("h3",null,"Aucune offre ouverte pour le moment"), el("p","muted","Revenez bientôt : nos prochains postes seront publiés ici.")); box.append(c); return; }
-  list.forEach(o => {
-    const card = el("article","card job"); card.style.marginBottom = "14px"; card.id = "job-" + o.id;
-    const h = el("div"); h.style.cssText = "display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap";
+  const box = $("jobs"); box.innerHTML = ""; box.append(el("p","muted","Chargement…"));
+  const items = await offresOuvertes(); box.innerHTML = "";
+  if (!items.length) { const c = el("div","card"); c.append(el("h3",null,"Aucune offre ouverte pour le moment"), el("p","muted","Revenez bientôt : nos prochaines offres seront publiées ici.")); box.append(c); return; }
+  items.forEach(o => {
+    const card = el("article","card job offre"); card.style.marginBottom = "14px"; card.id = "offre-" + o.key; card.dataset.offre = o.key;
+    const h = el("button","offre-head"); h.type = "button"; h.setAttribute("aria-expanded","false"); h.setAttribute("aria-controls","offre-d-" + o.key);
     const tt = el("div"); tt.append(el("h3",null,o.titre));
-    const meta = el("div","choices"); [TYPE(o).label, o.lieu, o.experienceRequise].filter(Boolean).forEach(t => meta.append(el("span","chip",t))); if (o.demo) meta.append(el("span","pill demo","DÉMO"));
-    tt.append(meta);
-    const go = applyBtn(o, "btn", "Postuler"); h.append(tt, go); card.append(h);
-    if (o.description) { const p = el("p","muted",o.description); p.style.margin = "10px 0 0"; card.append(p); }
-    const d = el("details"); d.append(el("summary",null,"Voir la fiche du poste"));
-    const kv = el("dl","kv"); [["Type de contrat", TYPE(o).label], ["Lieu", o.lieu], ["Expérience demandée", o.experienceRequise]].forEach(([k, v]) => v && kv.append(el("dt",null,k), el("dd",null,v)));
-    d.append(kv);
+    const meta = el("div","choices"); [o.cat, o.lieu, o.experience].filter(Boolean).forEach(x => meta.append(el("span","chip",x))); tt.append(meta);
+    h.append(tt, el("span","offre-chev","›"));
+    card.append(h);
+    if (o.texte) card.append(el("p","muted offre-resume",o.texte));
+    // the detailed card
+    const d = el("div","offre-detail hidden"); d.id = "offre-d-" + o.key;
+    if (o.texte) d.append(el("p",null,o.texte)); // the full description (the summary is hidden when the card is open)
+    const kv = el("dl","kv"); [["Type", o.cat], ["Lieu", o.lieu], ["Expérience demandée", o.experience]].forEach(([k, v]) => v && kv.append(el("dt",null,k), el("dd",null,v))); d.append(kv);
     const bloc = (titre, txt) => { if (!txt) return; d.append(el("h4",null,titre)); const ul = el("ul"); String(txt).split(/\n+/).map(x => x.replace(/^[-•*]\s*/, "").trim()).filter(Boolean).forEach(x => ul.append(el("li",null,x))); d.append(ul); };
-    bloc("Missions", o.missions); bloc("Profil recherché", o.profil || o.exigences);
-    card.append(d); box.append(card);
+    bloc("Missions", o.missions); bloc("Profil recherché", o.profil);
+    const go = o.camp ? applyBtn(o.camp, "btn yellow", "Postuler") : Object.assign(el("a","btn yellow","Postuler sur mymatine.com ↗"), { href:o.url, target:"_blank", rel:"noopener" });
+    go.classList.add("offre-postuler"); const row = el("div"); row.style.marginTop = "14px"; row.append(go); d.append(row);
+    card.append(d);
+    h.onclick = () => offreToggle(o.key);
+    box.append(card);
   });
+  if (OFFRE.open) offreToggle(OFFRE.open, true);
+}
+function offreToggle(key, open){
+  const card = document.querySelector('[data-offre="' + key + '"]'); if (!card) return;
+  const d = card.querySelector(".offre-detail"), on = open ?? d.classList.contains("hidden");
+  d.classList.toggle("hidden", !on); card.classList.toggle("open", on); card.querySelector(".offre-head").setAttribute("aria-expanded", String(on));
+  OFFRE.open = on ? key : null;
+  if (open) card.scrollIntoView({ block:"start", behavior: REDUCED ? "auto" : "smooth" });
 }
 
-/* =================== PFE Book page (subjects as cards) + other offers =================== */
-// the one way to apply from the PFE Book: the PFE programme offer on mymatine.com (no subject chosen by the candidate)
-function pfeApplyBtn(cls){
-  const a = el("a", cls, "Postuler au programme PFE ↗"); a.href = STAGE.url; a.target = "_blank"; a.rel = "noopener"; a.dataset.pfeApply = "";
-  a.title = "Votre CV est déposé sur le site de Matine Consulting ; si votre candidature est retenue, vous recevez un lien personnel pour la suite.";
-  return a;
-}
-async function renderOffers(){
-  renderPfeFilters(); renderPfeGrid();
-  const box = $("offers"), cta = $("pfe-apply"); box.innerHTML = ""; cta.innerHTML = "";
-  const c = el("div","card pfe-cta"), t = el("div");
-  t.append(el("h3",null,"Prêt à faire de votre PFE votre premier impact ?"), el("p",null,"Une seule candidature au programme PFE 2027 : le sujet vous est attribué ensuite par l’équipe, selon votre profil et les besoins des missions."));
-  c.append(t, pfeApplyBtn("btn yellow lg")); cta.append(c);
-}
-function renderPfeFilters(){
-  const f = $("pfe-filters"); f.innerHTML = "";
-  [{ id:"", label:"Tous les domaines" }, ...PFE_DOMAINS].forEach(d => {
-    const n = PFE.filter(s => !d.id || s.dom === d.id).length;
-    const b = el("button",null, d.label + " (" + n + ")"); b.type = "button"; b.setAttribute("aria-pressed", String(PFEV.filter === d.id));
-    b.onclick = () => { PFEV.filter = d.id; renderPfeFilters(); renderPfeGrid(); };
-    f.append(b);
-  });
-}
-function applyToSubject(id){
-  if (!PFEV.camp) return;
-  try { sessionStorage.setItem("mc_sujet", id); } catch {}
-  if ($("pfe-dlg").open) $("pfe-dlg").close();
-  const ext = applyUrl(PFEV.camp); if (ext) { window.open(ext, "_blank", "noopener"); return; } // CV deposited on mymatine.com (Odoo)
-  location.hash = "#c-" + PFEV.camp.id;
-}
 /* Where a candidate applies: on mymatine.com (the CV goes into Odoo, then the synchronisation brings it here) when the
    offer has its Odoo page (urlPostuler, read from Odoo) or when the server sets POSTULER_URL; otherwise on this platform. */
 function applyUrl(o){ const u = String(o?.urlPostuler || APPLY.url || ""); return /^https:\/\//.test(u) ? u : ""; }
@@ -2010,46 +1945,6 @@ function applyBtn(o, cls, label){
   else a.href = "#c-" + o.id;
   return a;
 }
-function renderPfeGrid(){
-  const g = $("pfe-grid"); g.innerHTML = "";
-  PFE.filter(s => !PFEV.filter || s.dom === PFEV.filter).forEach(s => {
-    const d = pfeDom(s);
-    const a = el("article","pfe-card"); a.style.setProperty("--dom", d.color);
-    const ref = el("div","pfe-ref"); ref.append(el("span",null,s.ref), el("span",null,d.label));
-    const tags = el("div","pfe-tags"); s.outils.slice(0, 4).forEach(o => tags.append(el("span",null,o)));
-    const act = el("div","pfe-actions");
-    const more = el("button","btn ghost sm","Voir le sujet"); more.type = "button"; more.onclick = () => openPfe(s.id);
-    act.append(more); // no « apply to this subject »: one application to the programme, the subject is assigned internally
-    a.append(ref, el("h3",null,s.fr), el("div","en",s.en), el("p",null,s.pitch), el("div","small muted", PFE_NIVEAU + " · " + PFE_DUREE.toLowerCase()), tags, act);
-    g.append(a);
-  });
-}
-function openPfe(id){
-  const s = pfeById(id); if (!s) return;
-  const d = pfeDom(s), dlg = $("pfe-dlg"), body = $("pfe-dlg-body"); body.innerHTML = "";
-  const head = el("div","dlg-head"); head.style.setProperty("--dom", d.color);
-  const ref = el("div","pfe-ref"); ref.append(el("span",null,"Référence " + s.ref), el("span",null,d.label));
-  const h = el("h2",null,s.fr); h.id = "pfe-dlg-title";
-  const x = el("button","dlg-close","×"); x.type = "button"; x.setAttribute("aria-label","Fermer"); x.onclick = () => dlg.close();
-  head.append(ref, h, el("div","en",s.en), x);
-  const blk = (title, node) => { const b = el("div","blk"); b.append(el("h4",null,title), node); return b; };
-  const ul = (items) => { const u = el("ul"); items.forEach(i => u.append(el("li",null,i))); return u; };
-  const left = el("div");
-  left.append(blk("Le sujet", el("p",null,s.pitch)), blk("Les défis que vous apprendrez à relever", ul(s.defis)), blk("Ce que vous ferez", ul(s.missions)));
-  const right = el("div","side-box");
-  const prof = el("dl","kv"); [["Niveau", PFE_NIVEAU], ["Durée", PFE_DUREE]].forEach(([k, v]) => prof.append(el("dt",null,k), el("dd",null,v)));
-  const tools = el("div","pfe-tags"); s.outils.forEach(o => tools.append(el("span",null,o)));
-  right.append(blk("Profil du candidat", prof), blk("Formation", el("p",null,s.formation)), blk("Domaines d’expertise mobilisés", el("p",null,s.expertise)), blk("Compétences développées", el("p",null,s.competences)), blk("Méthodes & outils", tools));
-  const bodyGrid = el("div","dlg-body"); bodyGrid.append(left, right);
-  const foot = el("div","dlg-foot");
-  foot.append(el("span","small muted","Sujet proposé à titre indicatif : le sujet est attribué par l’équipe, et les stagiaires peuvent contribuer à différentes missions du cabinet."));
-  foot.append(pfeApplyBtn("btn"));
-  body.append(head, bodyGrid, foot);
-  if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
-  x.focus();
-}
-$("pfe-dlg").addEventListener("click", (e) => { if (e.target === $("pfe-dlg")) $("pfe-dlg").close(); }); // click on the backdrop closes
-
 /* =================== candidate journey =================== */
 const STEPS = [["apply","Candidature"],["quest","Présélection"],["iv","Entretien vidéo"],["lt","Raisonnement"]];
 const J = { campId:null, camp:null, ref:null, invite:null, C:null, step:"welcome", cvText:"", video:false, saving:Promise.resolve(), hidden:0, hiddenMs:0, hiddenAt:0, collages:0, collageCar:0, copies:0, pasteNow:0, inserts:0, insertCar:0, insertNow:0, typedPrev:0 };
@@ -2319,15 +2214,7 @@ const PUBLIC_CFG = window.__SELF_HOSTED ? fetch("/api/config/public").then(r => 
 // recruitment pipeline v2 and Odoo (switches of the server, off by default)
 const PIPE = { on:false, odoo:false, iv:false, kanban:true, data:null, ivs:[] };
 const APPLY = { url:"" }; // lot 4: apply on mymatine.com (server setting POSTULER_URL)
-// PFE internships: one offer on mymatine.com (server setting STAGE_URL). With PFE_BOOK_ENABLED the PFE Book is shown to
-// everyone (subjects to read, no subject to choose) with one « Postuler au programme PFE » button; the subject is assigned internally.
-const STAGE = { url:"https://mymatine.com/jobs/detail/intern-41", book:false, cfgLoaded:false };
-PUBLIC_CFG.then(c => {
-  if (/^https:\/\//.test(c.stageUrl || "")) STAGE.url = c.stageUrl;
-  STAGE.book = !!c.pfeBook; STAGE.cfgLoaded = true; document.body.classList.toggle("pfe-book", STAGE.book);
-  document.querySelectorAll("a[data-stage]").forEach(a => { a.href = STAGE.url; if (STAGE.book && a.dataset.stage !== "txt") a.textContent = a.dataset.stage === "nav" ? "PFE Book 2027" : "Postuler au programme PFE"; });
-  if (STAGE.book) { const nav = document.querySelector('a[data-stage="nav"]'); if (nav) { nav.href = "#postuler"; nav.dataset.nav = "postuler"; } }
-});
+// PFE internships are offers like the others (« Toutes les offres »); the PFE Book was removed (9 December 2026)
 PUBLIC_CFG.then(() => renderHomeOffers()).catch(() => {});
 // personal link only (CANDIDAT_LIEN_SEUL_ENABLED): no account, erasure on request; the texts that promised them change
 PUBLIC_CFG.then(c => {
@@ -3662,7 +3549,7 @@ function parseEval(r, camp){
 let ADM = { init:false, camps:[], cands:[], dossiers:{}, evals:{}, invites:[], legacy:[], cles:null, clesLoaded:false, pending:new Set(), tab:"overview", sheet:null, sel:new Set(), sortKey:"global", sortDir:-1 };
 const campOf = (c) => ADM.camps.find(x => x.id === c.campagneId) || null;
 const showDemo = () => $("show-demo").checked;
-const visibleCands = () => ADM.cands.filter(c => showDemo() || !c.demo);
+const visibleCands = () => ADM.cands.filter(c => (showDemo() || !c.demo) && (ADM.showArch ? !!ADM.archives?.has(c.key) : !ADM.archives?.has(c.key)));
 const visibleCamps = () => ADM.camps.filter(c => showDemo() || !c.demo);
 
 /* One in-memory object per candidate = raw dossier (written by the candidate) + evaluation (written by editors).
@@ -3699,11 +3586,11 @@ function doublonCard(c){
   }
   return k;
 }
-/* PFE programme (PFE_BOOK_ENABLED): the candidate applies to the programme, the recruiter assigns the subject here.
+/* PFE internship: the candidate applies to the offer, the recruiter assigns the subject here (internal).
    Saved in the evaluation (recruiters only), never in the dossier the candidate can read. */
 const isPfeCamp = (camp) => !!camp && (typeOf(camp) === "stage_pfe" || /intern|stage|pfe/i.test(String(camp.urlPostuler || "")));
 function sujetCard(c, camp){
-  if (!STAGE.book || !c.key || c.legacy || c.demo || !isPfeCamp(camp)) return null;
+  if (!c.key || c.legacy || c.demo || !isPfeCamp(camp)) return null;
   const k = card("Sujet PFE attribué"); k.id = "sujet-card"; k.style.marginBottom = "16px";
   const cur = ADM.evals[c.key]?.sujetAttribue || null;
   k.append(el("p","small muted","Information interne, non visible par le candidat. Le candidat postule au programme ; le sujet est attribué par l’équipe."));
@@ -3776,6 +3663,113 @@ function questionsCard(c){
   adminApi("/api/admin/questions-perso?key=" + encodeURIComponent(c.key)).then(render).catch(() => { body.innerHTML = ""; body.append(el("p","small muted","Questions personnalisées indisponibles.")); });
   return k;
 }
+/* ---- preliminary CV score (rules, no AI) and archiving: routes/contacts.js. The score ranks the « Contacts
+   prioritaires »; it is distinct from the final score and never rejects anyone. */
+async function loadContacts(){
+  const r = await adminApi("/api/admin/contacts");
+  ADM.scores = new Map(r.items.map(x => [x.key, x])); ADM.archives = new Set(r.items.filter(x => x.archive).map(x => x.key)); ADM.bareme = r.bareme;
+  return r;
+}
+async function archiver(keys, archive){
+  await adminApi("/api/admin/archiver", "POST", { keys, archive });
+  await loadContacts();
+}
+const scoreColor = (s) => s >= 70 ? "var(--ok, #1f7a4d)" : s >= 40 ? "#C99400" : "#8a8a8a";
+function scoreDetail(x){
+  const t = el("table","t compact score-detail"); const hr = el("tr"); ["Critère","Points","Motif"].forEach(h => hr.append(el("th",null,h))); t.append(hr);
+  (x.criteres || []).forEach(k => { const tr = el("tr"); const m = el("td","small",k.motif); if (k.extrait) m.append(el("div","av-ex","« " + k.extrait + " »")); tr.append(el("td","small",k.libelle), el("td","small",k.points + " / " + k.max), m); t.append(tr); });
+  return t;
+}
+function scoreCard(c){
+  if (!c.key || c.legacy || c.demo || c.inviteId || !window.__SELF_HOSTED) return null;
+  const k = card("Score préliminaire du CV"); k.id = "score-card"; k.style.marginBottom = "16px";
+  const x = ADM.scores?.get(c.key);
+  if (!x) { k.append(el("p","small muted","Score en cours de calcul…")); return k; } // rebuild() loads the scores and replaces this card
+  const head = el("p"); head.innerHTML = ""; head.append(el("b","score-big",x.score + " / 100"), " ", el("span","small muted", x.corrige != null ? "corrigé par " + (x.correction?.par || "le recruteur") + " le " + fmtDate(new Date(x.correction?.at).toISOString()) + " (calculé : " + x.calcule + ") · motif : " + (x.correction?.motif || "—") : "calculé par règles, sans IA"));
+  k.append(head, el("p","small muted","Score préliminaire, distinct de la note finale (après l’entretien et le test). Il classe les contacts prioritaires et ne rejette jamais un dossier automatiquement."), scoreDetail(x));
+  // correction (journaled)
+  const row = el("div"); row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px";
+  const v = el("input"); v.type = "number"; v.min = 0; v.max = 100; v.id = "score-val"; v.value = x.score; v.style.width = "90px"; v.setAttribute("aria-label","Score corrigé");
+  const m = el("input"); m.type = "text"; m.id = "score-motif"; m.placeholder = "Motif de la correction (gardé au journal)"; m.style.cssText = "flex:1;min-width:220px";
+  const msg = el("span","small muted"); msg.id = "score-msg";
+  const b = el("button","btn sm","Corriger le score"); b.id = "score-corriger";
+  b.onclick = async () => { b.disabled = true; try { await adminApi("/api/admin/contacts/corriger", "POST", { key:c.key, score:Number(v.value), motif:m.value }); await loadContacts(); reloadSheet(c); } catch (e) { msg.textContent = e.message || "Échec."; } b.disabled = false; };
+  row.append(v, m, b);
+  if (x.corrige != null) { const u = el("button","link","Revenir au score calculé"); u.id = "score-retirer"; u.onclick = async () => { await adminApi("/api/admin/contacts/corriger", "POST", { key:c.key, score:null }); await loadContacts(); reloadSheet(c); }; row.append(u); }
+  row.append(msg); k.append(row);
+  // archiving
+  const arch = !!x.archive, ar = el("div"); ar.style.cssText = "display:flex;gap:8px;align-items:center;margin-top:14px;border-top:1px solid var(--line);padding-top:12px";
+  const ba = el("button","btn ghost sm", arch ? "Désarchiver" : "Archiver"); ba.id = "sheet-archiver";
+  ba.onclick = async () => { ba.disabled = true; try { await archiver([c.key], !arch); reloadSheet(c); renderAdmin(); } catch (e) { alert(e.message); } ba.disabled = false; };
+  ar.append(ba, el("span","small muted", arch ? "Dossier archivé le " + fmtDate(new Date(x.archive.at).toISOString()) + " : masqué des listes, rien n’est supprimé." : "Archiver masque le dossier des listes (filtre « Archivés »), sans rien supprimer."));
+  k.append(ar);
+  return k;
+}
+function reloadSheet(c){ if (ADM.tab === "sheet" && ADM.sheet === c.id) renderAdmin(); }
+/* « Contacts prioritaires »: every application ranked by preliminary score, with filters (offer, status, Odoo origin,
+   archived) and batch archiving */
+const CTF = { camp:"", statut:"", origine:"", arch:"", page:1 };
+let CT_ATTENTE = 0;
+async function renderContacts(){
+  const box = $("contacts-box"); box.innerHTML = ""; box.append(el("p","muted","Chargement…"));
+  // opened directly (reload, link): wait for the dossiers instead of showing an empty list
+  if (!ADM.dossiersLoaded && CT_ATTENTE < 30) { CT_ATTENTE++; setTimeout(() => { if (ADM.tab === "contacts") renderContacts(); }, 500); return; }
+  CT_ATTENTE = 0;
+  try { await loadContacts(); } catch (e) { box.innerHTML = ""; box.append(el("p","muted","Contacts indisponibles : " + e.message)); return; }
+  if (ADM.tab !== "contacts") return;
+  const byKey = new Map(ADM.cands.filter(c => c.key).map(c => [c.key, c]));
+  const all = [...ADM.scores.values()].map(x => ({ ...x, c:byKey.get(x.key) })).filter(x => x.c && !x.c.demo);
+  box.innerHTML = "";
+  const top = card("Classement par score préliminaire du CV"); top.id = "ct-top";
+  top.append(el("p","small muted","Score sur 100 calculé par règles à l’arrivée de chaque dossier : école éligible (30), conseil ou fonds d’investissement (25), diplôme (15), mots-clés de l’offre (20), langues (10). Distinct de la note finale ; aucun rejet automatique."));
+  // filters
+  const f = el("div","toolbar"); f.style.marginBottom = "10px";
+  const sCamp = el("select"); sCamp.id = "ct-camp"; sCamp.setAttribute("aria-label","Offre"); sCamp.append(new Option("Toutes les offres", "")); [...new Set(all.map(x => x.c.campagneId))].forEach(id => sCamp.append(new Option(campTitre(all.find(x => x.c.campagneId === id).c), id)));
+  const sSt = el("select"); sSt.id = "ct-statut"; sSt.setAttribute("aria-label","Statut"); sSt.append(new Option("Tous les statuts", "")); [...new Set(all.map(x => x.c.statut || "invite"))].forEach(s => sSt.append(new Option(STATUT_FR[s] || s, s)));
+  const sOr = el("select"); sOr.id = "ct-origine"; sOr.setAttribute("aria-label","Origine"); [["","Toutes origines"],["odoo","Reçus d’Odoo"],["plateforme","Plateforme"]].forEach(([v, l]) => sOr.append(new Option(l, v)));
+  const sAr = el("select"); sAr.id = "ct-arch"; sAr.setAttribute("aria-label","Dossiers actifs ou archivés"); [["","Dossiers actifs"],["1","Archivés"]].forEach(([v, l]) => sAr.append(new Option(l, v)));
+  [[sCamp,"camp"],[sSt,"statut"],[sOr,"origine"],[sAr,"arch"]].forEach(([s, k]) => { s.value = CTF[k]; s.onchange = () => { CTF[k] = s.value; CTF.page = 1; renderContacts(); }; f.append(s); });
+  top.append(f);
+  const L = all.filter(x => (!CTF.camp || x.c.campagneId === CTF.camp) && (!CTF.statut || (x.c.statut || "invite") === CTF.statut)
+    && (!CTF.origine || (CTF.origine === "odoo" ? x.c.source === "odoo" : x.c.source !== "odoo")) && (CTF.arch ? !!x.archive : !x.archive))
+    .sort((a, b) => b.score - a.score || String(b.c.createdAt || "").localeCompare(String(a.c.createdAt || "")));
+  // batch archiving
+  const sel = new Set();
+  const acts = el("div"); acts.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px";
+  const cnt = el("span","small muted","0 sélectionné");
+  const bA = el("button","btn ghost sm", CTF.arch ? "Désarchiver la sélection" : "Archiver la sélection"); bA.id = "ct-archiver"; bA.disabled = true;
+  bA.onclick = async () => { if (!sel.size) return; if (!CTF.arch && !confirm(sel.size + " dossier(s) archivé(s) : ils disparaissent des listes (filtre « Archivés »), rien n’est supprimé. Continuer ?")) return; bA.disabled = true; try { await archiver([...sel], !CTF.arch); } catch (e) { alert(e.message); } renderContacts(); renderAdmin(); };
+  const upd = () => { cnt.textContent = sel.size + " sélectionné" + (sel.size > 1 ? "s" : ""); bA.disabled = !sel.size; };
+  acts.append(cnt, bA, el("span","small muted", L.length + " dossier" + (L.length > 1 ? "s" : ""))); top.append(acts);
+  if (!L.length) { top.append(el("p","muted","Aucun dossier dans cette liste.")); box.append(top); return; }
+  const PER = 25, pages = Math.max(1, Math.ceil(L.length / PER)); CTF.page = Math.min(CTF.page, pages);
+  const t = el("table","t compact"); t.id = "ct-table";
+  const hr = el("tr"); const allcb = el("input"); allcb.type = "checkbox"; allcb.setAttribute("aria-label","Tout sélectionner sur cette page"); const th0 = el("th"); th0.append(allcb); hr.append(th0);
+  ["#","Candidat","Offre","Statut","Origine","Score préliminaire",""].forEach(h => hr.append(el("th",null,h))); t.append(hr);
+  const cbs = [];
+  L.slice((CTF.page - 1) * PER, CTF.page * PER).forEach((x, i) => {
+    const tr = el("tr"); tr.dataset.key = x.key; tr.style.cursor = "default";
+    const cb = el("input"); cb.type = "checkbox"; cb.setAttribute("aria-label","Sélectionner " + ((x.c.prenom || "") + " " + (x.c.nom || "")).trim()); cb.onchange = () => { cb.checked ? sel.add(x.key) : sel.delete(x.key); upd(); }; cbs.push(cb);
+    const td0 = el("td"); td0.append(cb);
+    const who = el("td"); const nm = el("div"); nm.style.fontWeight = "600"; nm.textContent = ((x.c.prenom || "—") + " " + (x.c.nom || "")).trim();
+    if (ADM.doublons?.get(x.key)?.length) nm.append(" ", el("span","chip doublon-chip","Déjà candidat"));
+    who.append(nm); const mb = mailBtn(x.c); if (mb) { const w = el("div"); w.style.marginTop = "4px"; w.append(mb); who.append(w); }
+    const sc = el("td"); const gb = el("div","gbar"); const tt = el("span","t"); const ii = el("i"); ii.style.width = x.score + "%"; ii.style.background = scoreColor(x.score); tt.append(ii); gb.append(tt, el("b",null,String(x.score))); sc.append(gb);
+    if (x.corrige != null) sc.append(el("div","small muted","corrigé (calculé : " + x.calcule + ")"));
+    if (!x.lisible) sc.append(el("div","small muted","CV illisible"));
+    const det = el("details","small"); det.append(el("summary",null,"Détail du calcul"), scoreDetail(x)); sc.append(det);
+    const act = el("td"); act.style.whiteSpace = "nowrap"; const o = el("button","link","Ouvrir la fiche"); o.onclick = () => openSheet(x.c.id); act.append(o);
+    tr.append(td0, el("td","small",String((CTF.page - 1) * PER + i + 1)), who, el("td","small",campTitre(x.c)), el("td","small",STATUT_FR[x.c.statut] || x.c.statut || "Invité"), el("td","small",x.c.source === "odoo" ? "Odoo" : "Plateforme"), sc, act);
+    t.append(tr);
+  });
+  allcb.onchange = () => { cbs.forEach(cb => { cb.checked = allcb.checked; cb.onchange(); }); };
+  const w = el("div","tablewrap"); w.append(t); top.append(w);
+  if (pages > 1) { const pg = el("div"); pg.style.cssText = "display:flex;gap:6px;align-items:center;margin-top:10px";
+    const prev = el("button","btn ghost sm","‹ Précédent"); prev.disabled = CTF.page === 1; prev.onclick = () => { CTF.page--; renderContacts(); };
+    const next = el("button","btn ghost sm","Suivant ›"); next.disabled = CTF.page === pages; next.onclick = () => { CTF.page++; renderContacts(); };
+    pg.append(prev, el("span","small muted","Page " + CTF.page + " / " + pages), next); top.append(pg); }
+  box.append(top);
+}
 function rebuild(){
   const out = Object.entries(ADM.dossiers).map(([key, d]) => mergeC(key, d, ADM.evals[key] || {}));
   ADM.legacy.forEach(c => out.push({ ...c, id:"L:" + c.id, legacyId:c.id, legacy:true }));
@@ -3783,6 +3777,8 @@ function rebuild(){
     .forEach(i => out.push({ ...i, id:"I:" + i.id, inviteId:i.id, invitation:i.id, statut:"invite" }));
   ADM.cands = out;
   ADM.doublons = doublonsOf(out);
+  // scores and archives: the lists are redrawn once they arrive; an open sheet is left as it is (its score card loads them itself)
+  if (!ADM.contactsAsked && window.__SELF_HOSTED) { ADM.contactsAsked = true; loadContacts().then(() => { if (ADM.tab !== "sheet") renderAdmin(); else { const k = $("score-card"); if (k && /en cours de calcul/.test(k.textContent)) { const c = ADM.cands.find(x => x.id === ADM.sheet); if (c) k.replaceWith(scoreCard(c)); } } }).catch(() => {}); }
   renderAdmin(); runQueue(); autoEvalRegles(); dossiersCharges();
 }
 const DLOAD = {};
@@ -4052,7 +4048,7 @@ $("show-demo").addEventListener("change", renderAdmin);
 /* the recruiter space keeps its place in the address (/recruteur#admin/<tab>, #admin/fiche/<id>): the browser « Back »
    and « Forward » move between tabs and sheets, and a reload keeps the tab open */
 let ADM_ROUTE = "";
-const ADM_TABS = ["overview","cands","pipeline","emails","avis","odoo","camps","audit","integ","systeme"];
+const ADM_TABS = ["overview","cands","pipeline","emails","avis","contacts","odoo","camps","audit","integ","systeme"];
 function applyAdminRoute(){
   if (!window.__SELF_HOSTED || !REC_PAGE) return;
   const r = ADM_ROUTE;
@@ -4068,7 +4064,8 @@ function setTab(t, opts = {}){
     if (location.hash !== want) window.history.pushState(null, "", location.pathname + location.search + want);
   } if (t !== "sheet") ADM.sheet = null;
   document.querySelectorAll(".side a[data-tab]").forEach(a => a.classList.toggle("on", a.dataset.tab === (t === "sheet" ? "cands" : t)));
-  ["overview","cands","sheet","pipeline","emails","avis","odoo","camps","audit","integ","systeme"].forEach(x => $("tab-" + x).classList.toggle("hidden", x !== t));
+  ["overview","cands","sheet","pipeline","emails","avis","contacts","odoo","camps","audit","integ","systeme"].forEach(x => $("tab-" + x).classList.toggle("hidden", x !== t));
+  if (t === "contacts") renderContacts();
   if (t === "pipeline") renderPipeline();
   if (t === "emails") renderEmails();
   if (t === "odoo") renderOdoo();
@@ -4110,6 +4107,7 @@ function renderAdmin(){
 ["ov-camp"].forEach(id => $(id).addEventListener("change", renderOverview));
 $("au-camp").addEventListener("change", renderAudit);
 ["f-camp","f-type","f-reco","f-dec","f-sujet","f-eval"].forEach(id => $(id).addEventListener("change", renderTable));
+$("f-arch").addEventListener("change", () => { ADM.showArch = $("f-arch").value === "1"; renderAdmin(); });
 // evaluation state of a candidate: to evaluate (finished, no evaluation), AI to validate, validated
 const evalState = (c) => !c.eval ? (c.statut === "termine" ? "todo" : "") : c.eval.statutValidation === "a_valider" ? "avalider" : "validee";
 Object.entries(TYPES).filter(([, t]) => t.actif).forEach(([k, t]) => $("f-type").append(new Option(t.label, k)));
@@ -4355,7 +4353,7 @@ function renderSheet(id, silent){
   sel.onchange = async () => { try { await saveDecision(c, { ...(c.decision || {}), statut:sel.value, at:nowIso() }); } catch { sel.value = c.decision?.statut || "En attente"; } };
   right.append(lab, sel, el("div","small muted",c.decision?.at ? "Mise à jour le " + fmtDate(c.decision.at) : "Aucune décision enregistrée"));
   hero.append(mid, right); box.append(hero);
-  { const sc = suppCard(c); if (sc) box.append(sc); const dc = doublonCard(c); if (dc) box.append(dc); const sj = sujetCard(c, camp); if (sj) box.append(sj); const qc = questionsCard(c); if (qc) box.append(qc); }
+  { const sc = suppCard(c); if (sc) box.append(sc); const dc = doublonCard(c); if (dc) box.append(dc); const sj = sujetCard(c, camp); if (sj) box.append(sj); const qc = questionsCard(c); if (qc) box.append(qc); const sc2 = scoreCard(c); if (sc2) box.append(sc2); }
   if (c.key && c.source === "odoo" && (c.transcript?.length || ["entretien","termine"].includes(c.statut))) box.append(etape2Card(c, camp, g, reco, s));
   if (c.key && !c.legacy && !c.demo) box.append(avisCard(c));
   if (c.key && c.odooId && PIPE.odoo) box.append(odooCard(c));
@@ -5536,7 +5534,7 @@ async function renderAvis(cache){
   if (tok !== RENDU.avis) return;
   box.innerHTML = "";
   const byKey = new Map(ADM.cands.filter(c => c.key).map(c => [c.key, c]));
-  const items = R.items.map(a => ({ ...a, c:byKey.get(a.key) })).filter(a => a.c && !a.c.demo);
+  const items = R.items.map(a => ({ ...a, c:byKey.get(a.key) })).filter(a => a.c && !a.c.demo && !ADM.archives?.has(a.key));
   avCount(items);
   // filters
   const top = card("Avis à valider"); top.id = "av-top";
@@ -6047,7 +6045,7 @@ function renderCamps(){
     left.append(el("div","muted small","Modèle : " + modeleOf(c).nom + (c.modele ? "" : " (par défaut)")));
     const n = ADM.cands.filter(x => x.campagneId === c.id); const done = n.filter(x => x.statut === "termine").length; const rec = n.filter(x => recoOf(x, c) === "rec").length;
     left.append(el("div","muted small",`${c.visibilite === "privee" ? "Privée (sur invitation)" : "Publique"} · ${n.length} candidat${n.length > 1 ? "s" : ""} · ${done} parcours terminé${done > 1 ? "s" : ""} · ${rec} recommandé${rec > 1 ? "s" : ""}`));
-    const w = W(c), t = T(c); left.append(el("div","small",`Pondération : ${COMPS.map(k => k.label.split(" ")[0] + " " + w[k.k] + " %").join(" · ")} — seuils ${t.moyen} / ${t.haut}`));
+    const w = W(c), t = T(c); left.append(el("div","small",`Seuils de recommandation : ${t.moyen} / ${t.haut}`));
     const link = ART_URL + "#c-" + c.id; left.append(linkBox(link, null, c));
     const li = el("a","btn ghost sm","LinkedIn"); li.href = "https://www.linkedin.com/sharing/share-offsite/?url=" + encodeURIComponent(link); li.target = "_blank"; li.rel = "noopener"; li.style.marginTop = "8px";
     const ed = el("button","btn sm","Modifier"); ed.style.margin = "8px 0 0 8px"; ed.onclick = () => openCampEditor(c);
@@ -6141,11 +6139,8 @@ function openCampEditor(c){
   const g4 = el("div","grid3"); g4.append(f("ce-nq","Questions du test (4 à 12)",nq), f("ce-sq","Secondes par question",sq), f("ce-dm","Durée maximale de l’entretien (minutes)",dm)); box.append(g4);
   const sp = el("div","speccheck"); Object.entries(SPECS).forEach(([k, s]) => { const l = el("label"); const i = el("input"); i.type = "checkbox"; i.value = k; i.checked = (v.specialites || []).includes(k); l.append(i, document.createTextNode(s.label)); sp.append(l); });
   const spf = el("div","field"); spf.append(el("span","lbl","Spécialités"), sp); box.append(spf);
-  box.append(el("h3",null,"Pondération du score global"));
-  const sum = el("p","small muted"); const sliders = {};
-  const upd = () => { const tot = Object.values(sliders).reduce((a, s_) => a + +s_.value, 0); sum.textContent = "Total : " + tot + " % " + (tot === 100 ? "✓" : "(sera ramené à 100 % à l’enregistrement)"); };
-  COMPS.forEach(k => { const r = el("div","slider-row"); const s_ = el("input"); s_.type = "range"; s_.min = 0; s_.max = 60; s_.step = 5; s_.value = (v.poids || DEF_W)[k.k] ?? DEF_W[k.k]; s_.setAttribute("aria-label", k.label); const b = el("b",null,s_.value + " %"); s_.oninput = () => { b.textContent = s_.value + " %"; upd(); }; sliders[k.k] = s_; r.append(el("span",null,k.label), s_, b); box.append(r); });
-  box.append(sum); upd();
+  // the weights of the global score are fixed in the configuration (DEF_W): not editable any more; a campaign keeps the
+  // weights it was saved with, so that no existing score changes
   box.append(el("h3",null,"Seuils de recommandation"));
   const g3 = el("div","grid2"); g3.style.marginTop = "10px";
   const th = el("input"); th.type = "number"; th.min = 1; th.max = 100; th.value = (v.seuils || DEF_T).haut;
@@ -6160,12 +6155,7 @@ function openCampEditor(c){
     if (!ti.value.trim()) { err.textContent = "Donnez un titre."; err.classList.remove("hidden"); return; }
     if (!specs.length) { err.textContent = "Choisissez au moins une spécialité."; err.classList.remove("hidden"); return; }
     if (!(mi < hi)) { err.textContent = "Le seuil « À examiner » doit être inférieur au seuil « Entretien manager recommandé »."; err.classList.remove("hidden"); return; }
-    let tot = Object.values(sliders).reduce((a, s_) => a + +s_.value, 0); if (!tot) { err.textContent = "Au moins une pondération doit être supérieure à zéro."; err.classList.remove("hidden"); return; }
-    // normalise to exactly 100 % (largest-remainder rounding)
-    const raw = COMPS.map(k => { const v = +sliders[k.k].value / tot * 100; return { k:k.k, v, f:Math.floor(v) }; });
-    let rest = 100 - raw.reduce((a, r) => a + r.f, 0);
-    [...raw].sort((a, b) => (b.v - b.f) - (a.v - a.f)).forEach(r => { if (rest > 0) { r.f++; rest--; } });
-    const poids = {}; raw.forEach(r => poids[r.k] = r.f);
+    const poids = { ...W(v) }; // fixed: the campaign's saved weights, or the default ones for a new campaign
     const data = { titre:ti.value.trim(), description:de.value.trim(), exigences:ex.value.trim(), visibilite:vi.value, niveauTest:nt.value, modeEntretien:me.value, dateDebut:dd.value || "", specialites:specs, poids, seuils:{ haut:hi, moyen:mi },
       nbQuestionsTest:cfg("nbQuestionsTest", { nbQuestionsTest:nq.value }), secParQuestion:cfg("secParQuestion", { secParQuestion:sq.value }), dureeMaxEntretienMin:cfg("dureeMaxEntretienMin", { dureeMaxEntretienMin:dm.value }),
       relanceMinMots:Math.min(120, Math.max(5, Math.round(+mm.value) || 25)),

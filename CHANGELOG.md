@@ -1,5 +1,24 @@
 # Journal des modifications
 
+## 4.9.0 (9 décembre 2026) : accueil, toutes les offres, score préliminaire du CV, contacts prioritaires, archivage
+
+- **Accueil :**
+  - titre « Plateforme de recrutement Matine Consulting » et nouveau sous-titre ;
+  - plus de sous-titres sous les titres de section, plus rien sous « Offres d'emploi » (pondération, seuils) ;
+  - un seul bouton, « Découvrir les offres », qui mène à « Toutes les offres ».
+- **« Toutes les offres » :** toutes les offres ouvertes, stages compris. Un clic sur une offre ouvre sa carte détaillée (description, missions, profil, « Postuler »). Une offre cliquée sur l'accueil s'ouvre directement.
+- **PFE Book supprimé :** page, menu, liens, fiche des sujets et interrupteur `PFE_BOOK_ENABLED`. `#postuler` et `#stages-pfe` mènent à « Toutes les offres ». Les données restent en base ; la carte interne « Sujet PFE attribué » reste sur la fiche des stages PFE.
+- **Score préliminaire du CV sur 100,** calculé par règles et sans IA à l'arrivée de chaque dossier :
+  - barème : école éligible (30), stage ou expérience en conseil ou en fonds d'investissement (25), diplôme (15), mots-clés de l'offre (20), langues (10) ;
+  - détail affiché : points, motif et extrait du CV pour chaque critère ;
+  - correction possible par le recruteur, avec un motif obligatoire, notée au journal ;
+  - distinct de la note finale, il ne rejette jamais un dossier.
+- **Onglet « Contacts prioritaires » :** classement par score préliminaire ; filtres offre, statut, origine (Odoo ou plateforme), dossiers actifs ou archivés ; archivage en lot.
+- **Archivage :** « Archiver » ou « Désarchiver » sur la fiche et en lot. Un dossier archivé disparaît des listes par défaut (filtre « Archivés »), n'est jamais supprimé, et l'action est notée au journal. Rien n'est reporté dans Odoo : l'écriture vers Odoo n'est pas active (lot 9).
+- **Pondérations retirées de l'interface des campagnes :** les poids sont fixes ; chaque campagne garde ceux avec lesquels elle a été enregistrée, et aucun score existant ne change.
+- Migration 015 : deux nouvelles tables, `score_cv` et `archives`. Rien d'existant n'est modifié.
+- Tests : `lot-ae` (37), `lot-z` mis à jour (absence du PFE Book).
+
 ## 4.8.0 (9 décembre 2026) : lot 8, questions personnalisées de l'entretien
 
 Interrupteur `QUESTIONS_PERSO_ENABLED`, désactivé par défaut. Aucune IA pendant l'entretien.

@@ -52,12 +52,13 @@ const imp = (f) => import(require("url").pathToFileURL(path.join(APP, f)).href);
     /* ---- switch off (default): as in production today */
     {
       const A = await start(3151, false);
-      ok("interrupteur absent : pfeBook désactivé dans la configuration publique", (await A.api("/api/config/public")).j.pfeBook === false);
       const pc = await page(await browser.createBrowserContext());
       await pc.goto(A.BASE + "/#accueil");
-      ok("désactivé : le menu « Stages PFE » mène à mymatine.com, libellés inchangés", await waitFor(pc, (u) => { const a = document.querySelector('a[data-stage="nav"]'); return a.href === u && a.textContent === "Stages PFE" && [...document.querySelectorAll('a[data-stage=""]')].every(x => x.textContent === "Postuler à un stage PFE"); }, 8000, STAGE));
+      ok("PFE Book retiré : ni menu « Stages PFE », ni lien vers le PFE Book, ni page", await waitFor(pc, () => !document.querySelector("a[data-stage]") && !document.getElementById("v-postuler") && !document.getElementById("pfe-dlg") && !/PFE Book/.test(document.body.innerText)));
       await pc.evaluate(() => { location.hash = "#postuler"; });
-      ok("désactivé : #postuler renvoie vers l'offre PFE de mymatine.com", await (async () => { for (let i = 0; i < 40; i++) { if (pc.ext.some(u => u === STAGE)) return true; await sleep(150); } return false; })(), pc.ext.join(" "));
+      ok("PFE Book retiré : #postuler mène à « Toutes les offres », sans quitter le site", await waitFor(pc, () => location.hash === "#offres" && document.getElementById("v-offres").classList.contains("on")) && pc.ext.length === 0, await pc.evaluate(() => location.hash));
+      await pc.evaluate(() => { location.hash = "#stages-pfe"; });
+      ok("PFE Book retiré : #stages-pfe aussi", await waitFor(pc, () => location.hash === "#offres"));
       // the dossier received from Odoo: « Mon espace candidat » steps
       await A.api("/api/admin/odoo/sync", "POST", { limite: 2 });
       const d = new DatabaseSync(path.join(A.DATA, "recrutement.sqlite"), { readOnly: true });
@@ -87,21 +88,9 @@ const imp = (f) => import(require("url").pathToFileURL(path.join(APP, f)).href);
     /* ---- switch on */
     {
       const B = await start(3153, true);
-      ok("PFE_BOOK_ENABLED=true : pfeBook activé", (await B.api("/api/config/public")).j.pfeBook === true);
       const pc = await page(await browser.createBrowserContext()); await pc.setViewport({ width: 1280, height: 900 });
-      await pc.goto(B.BASE + "/#accueil");
-      ok("activé : menu « PFE Book 2027 » vers #postuler ; boutons « Postuler au programme PFE » vers mymatine.com", await waitFor(pc, (u) => { const a = document.querySelector('a[data-stage="nav"]'); return a.getAttribute("href") === "#postuler" && a.textContent === "PFE Book 2027" && [...document.querySelectorAll('a[data-stage=""]')].every(x => x.textContent === "Postuler au programme PFE" && x.href === u); }, 8000, STAGE));
-      await pc.evaluate(() => document.querySelector('a[data-stage="nav"]').click());
-      ok("activé : le PFE Book s'affiche à tous (8 sujets, filtres), sans quitter le site", await waitFor(pc, () => document.getElementById("v-postuler").classList.contains("on") && document.querySelectorAll("#pfe-grid > *").length === 8 && document.querySelectorAll("#pfe-filters button").length >= 5) && pc.ext.length === 0);
-      ok("activé : plus de « Postuler à ce sujet » ; chaque carte a « Voir le sujet »", await pc.evaluate(() => !/Postuler à ce sujet/.test(document.getElementById("v-postuler").textContent) && [...document.querySelectorAll("#pfe-grid .pfe-card")].every(c => c.querySelectorAll(".pfe-actions button").length === 1)));
-      ok("activé : un seul bouton « Postuler au programme PFE » sur la page, vers l'offre mymatine.com", await pc.evaluate((u) => { const b = [...document.querySelectorAll("#v-postuler [data-pfe-apply]")]; return b.length === 1 && b[0].href === u && /Postuler au programme PFE/.test(b[0].textContent) && b[0].target === "_blank"; }, STAGE));
-      ok("activé : « le sujet est attribué par l'équipe » expliqué, pas de choix de sujets", await pc.evaluate(() => /attribue le sujet/.test(document.getElementById("v-postuler").textContent) && !/Sélectionnez jusqu’à 3 sujets/.test(document.getElementById("v-postuler").textContent)));
-      await pc.evaluate(() => document.querySelector("#pfe-grid .pfe-card .pfe-actions button").click());
-      ok("fiche d'un sujet : bouton « Postuler au programme PFE » (pas de sujet choisi)", await waitFor(pc, (u) => { const b = document.querySelector("#pfe-dlg [data-pfe-apply]"); return document.getElementById("pfe-dlg").open && b && b.href === u; }, 5000, STAGE));
-      await pc.evaluate(() => document.getElementById("pfe-dlg").close());
-      const pm = await page(await browser.createBrowserContext()); await pm.setViewport({ width: 390, height: 844, isMobile: true });
-      await pm.goto(B.BASE + "/#postuler");
-      ok("téléphone : PFE Book lisible, pas de défilement horizontal", await waitFor(pm, () => document.querySelectorAll("#pfe-grid > *").length === 8) && await pm.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+      await pc.goto(B.BASE + "/#postuler");
+      ok("même avec PFE_BOOK_ENABLED=true : pas de PFE Book, « Toutes les offres »", await waitFor(pc, () => location.hash === "#offres" && !document.getElementById("v-postuler") && !document.querySelector("#pfe-grid")) && pc.ext.length === 0);
       // recruiter assigns the subject
       await B.api("/api/admin/odoo/sync", "POST", { limite: 2 });
       const d = new DatabaseSync(path.join(B.DATA, "recrutement.sqlite"), { readOnly: true });

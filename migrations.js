@@ -232,6 +232,16 @@ export const MIGRATIONS = [
         CREATE INDEX IF NOT EXISTS demandes_suppression_uid ON demandes_suppression(uid);`);
     },
   },
+  {
+    id: "015-score-cv-archives",
+    // preliminary CV score by rules (computed, then possibly corrected by the recruiter) and the recruiter's archiving.
+    // New tables only: nothing existing changes.
+    up(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS score_cv (key TEXT PRIMARY KEY, score INTEGER NOT NULL, detail TEXT NOT NULL, sig TEXT, calcule_at INTEGER NOT NULL,
+        corrige INTEGER, corrige_par TEXT, corrige_at INTEGER, motif TEXT);
+        CREATE TABLE IF NOT EXISTS archives (key TEXT PRIMARY KEY, at INTEGER NOT NULL, par TEXT);`);
+    },
+  },
 ];
 
 export function migrate(db, { log = () => {}, list = MIGRATIONS } = {}) {
