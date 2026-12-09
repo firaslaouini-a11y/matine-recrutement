@@ -1800,10 +1800,12 @@ async function offresOuvertes(){
 async function renderHomeOffers(){
   const items = await offresOuvertes();
   const hero = $("hero-offers"); hero.innerHTML = "";
-  items.slice(0, 4).forEach(o => { const a = el("a"); a.href = "#offres/" + o.key; a.append(el("span",null,o.titre), el("b",null,o.cat)); hero.append(a); });
+  // home page: an offer leads straight to its page on the careers site (mymatine.com); without one, to its detailed card
+  const go = (a, o) => { if (o.url) { a.href = o.url; a.target = "_blank"; a.rel = "noopener"; } else a.href = "#offres/" + o.key; };
+  items.slice(0, 4).forEach(o => { const a = el("a"); go(a, o); a.append(el("span",null,o.titre), el("b",null,o.cat)); hero.append(a); });
   if (!items.length) hero.append(el("span",null,"Aucune offre ouverte pour le moment."));
   const ext = $("ext-offers"); ext.innerHTML = "";
-  items.forEach(o => { const a = el("a","card ext"); a.href = "#offres/" + o.key; a.append(el("span","pill cat",o.cat), el("h3",null,o.titre)); if (o.texte) a.append(el("p","muted",o.texte)); a.append(el("b",null,"Voir l’offre")); ext.append(a); });
+  items.forEach(o => { const a = el("a","card ext"); go(a, o); a.append(el("span","pill cat",o.cat), el("h3",null,o.titre)); if (o.texte) a.append(el("p","muted",o.texte)); a.append(el("b",null, o.url ? "Voir l’offre sur mymatine.com ↗" : "Voir l’offre")); ext.append(a); });
 }
 /* « Rencontrez Lina »: her presentation read by the browser voice (nothing sent anywhere), with pause, replay, progress
    and subtitles, as in the proposed application */

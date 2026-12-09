@@ -90,9 +90,8 @@ const CVS = {
     ok("clic sur une offre : sa carte détaillée s'ouvre, avec « Postuler »", await waitFor(pc, () => { const c = document.querySelector("#jobs .offre"); return c.classList.contains("open") && !c.querySelector(".offre-detail").classList.contains("hidden") && !!c.querySelector(".offre-postuler"); }));
     await shot(pc, "2-toutes-les-offres-ordinateur");
     await pc.goto(BASE + "/#accueil"); await waitFor(pc, () => document.querySelectorAll("#ext-offers a").length > 0);
-    const href = await pc.evaluate(() => document.querySelector("#ext-offers a").getAttribute("href"));
-    await pc.evaluate(() => document.querySelector("#ext-offers a").click());
-    ok("une offre de l'accueil ouvre directement sa carte détaillée", /^#offres\//.test(href) && await waitFor(pc, (h) => { const c = document.querySelector('[data-offre="' + h.slice(8) + '"]'); return c && c.classList.contains("open"); }, 8000, href), href);
+    // the home page leads straight to the offer on the careers site (Analyst included); « Toutes les offres » keeps the detailed cards
+    ok("accueil : chaque offre (Analyst, stage) mène directement à sa page sur mymatine.com", await pc.evaluate(() => { const A = [...document.querySelectorAll("#hero-offers a, #ext-offers a")]; return A.length >= 4 && A.every(a => a.href.startsWith("https://mymatine.com/jobs/detail/") && a.target === "_blank") && A.some(a => /Analyst/.test(a.textContent) && a.href === "https://mymatine.com/jobs/detail/analyste-1-35"); }), await pc.evaluate(() => [...document.querySelectorAll("#hero-offers a, #ext-offers a")].map(a => a.getAttribute("href")).join(" ")));
     // phone
     const pm = await (await browser.createBrowserContext()).newPage(); pm.on("pageerror", e => errors.push(e.message)); await pm.setViewport({ width: 390, height: 844, isMobile: true });
     await pm.goto(BASE + "/#accueil"); await waitFor(pm, () => document.querySelectorAll("#hero-offers a").length > 0);
