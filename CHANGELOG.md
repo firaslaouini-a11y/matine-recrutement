@@ -10,6 +10,7 @@
 - **PFE Book supprimé :** page, menu, liens, fiche des sujets et interrupteur `PFE_BOOK_ENABLED`. `#postuler` et `#stages-pfe` mènent à « Toutes les offres ». Les données restent en base ; la carte interne « Sujet PFE attribué » reste sur la fiche des stages PFE.
 - **Score préliminaire du CV sur 100,** calculé par règles et sans IA à l'arrivée de chaque dossier :
   - barème : école éligible (30), stage ou expérience en conseil ou en fonds d'investissement (25), diplôme (15), mots-clés de l'offre (20), langues (10) ;
+  - critère « école » par paliers : IHEC Carthage, TBS et ENIT 30 ; autres écoles « cœur de cible » 24 ; autres écoles d'ingénieurs publiques 18 ; école étrangère 15 ; école à confirmer 8 ;
   - détail affiché : points, motif et extrait du CV pour chaque critère ;
   - correction possible par le recruteur, avec un motif obligatoire, notée au journal ;
   - distinct de la note finale, il ne rejette jamais un dossier.

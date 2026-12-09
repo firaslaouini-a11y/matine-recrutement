@@ -65,6 +65,12 @@ const CVS = {
     C = (await api("/api/admin/contacts")).j;
     ok("correction : score 55 (calculé gardé), notée au journal", r.status === 200 && sc(902).score === 55 && sc(902).calcule < 40 && (() => { const d = dbw(); const n = d.prepare("SELECT COUNT(*) AS n FROM journal_ecritures WHERE outil = 'score_cv' AND resume LIKE '%→ 55/100%'").get().n; d.close(); return n === 1; })());
 
+    // school tiers (9 December 2026): IHEC Carthage, TBS, ENIT 30; other core-target schools 24
+    { const { scoreCv } = await imp("score-cv.js"), { loadReferentiels } = await imp("avis-cv.js"), REF = loadReferentiels(null);
+      const tail = "\nStage de 3 mois en entreprise industrielle, analyse des coûts.\nCompétences : Excel, PowerPoint.\nLangues : français courant, anglais courant.\nProjet de fin d'études sur la logistique et l'optimisation des flux.";
+      const pts = (l) => scoreCv({ texte: l + tail }, REF).criteres[0].points;
+      ok("école : IHEC Carthage, TBS et ENIT 30/30 ; INSAT et SUP'COM (cœur de cible) 24/30", pts("Diplômé de l'IHEC Carthage, master.") === 30 && pts("Étudiant à TBS (Tunis Business School).") === 30 && pts("Élève ingénieur à l'ENIT.") === 30 && pts("Élève ingénieur à l'INSAT.") === 24 && pts("Élève ingénieur à SUP COM.") === 24); }
+
     /* ---- the pages */
     browser = await puppeteer.launch({ executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", headless: "new", args: ["--no-sandbox"] });
     const waitFor = async (page, fn, ms = 10000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn, arg).catch(() => false)) return true; await sleep(120); } return false; };

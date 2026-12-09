@@ -9,8 +9,11 @@
    The recruiter may correct the total (journaled); the computed detail stays visible. */
 import { avisCv, reperesCv, norm } from "./avis-cv.js";
 
-export const SCORE_VERSION = 1;
+export const SCORE_VERSION = 2; // 2: IHEC Carthage, TBS, ENIT above the other core-target schools
 export const BAREME = { ecole: 30, conseil: 25, diplome: 15, offre: 20, langues: 10 };
+// the school criterion (30 points), by tier
+export const ECOLE_PTS = { prioritaire: 30, coeur: 24, publique: 18, etrangere: 15, aConfirmer: 8 };
+const PRIORITAIRES = /^(IHEC Carthage|TBS|ENIT)\b/; // names of the referential (referentiels/ecoles.json)
 const LIB = { ecole: "École éligible", conseil: "Stage ou expérience en conseil ou en fonds d’investissement", diplome: "Niveau de diplôme", offre: "Correspondance avec les mots-clés de l’offre", langues: "Langues" };
 
 // words of the offer that carry its meaning (title, description, requirements, missions, profile, expected keywords)
@@ -39,9 +42,12 @@ export function scoreCv({ texte, odoo = {}, camp = null }, ref) {
   const A = avisCv({ texte: text, odoo }, ref), R = reperesCv(text, ref), C = (id) => A.criteres.find(c => c.id === id) || {};
   // 1. school
   const ce = C("ecole"), et = C("etranger");
-  if (ce.etat === "oui") { const coeur = R.ecoles.some(e => e.coeur); add("ecole", coeur ? 30 : 22, (coeur ? "École « cœur de cible » : " : "Autre école d’ingénieurs publique reconnue : ") + ce.detail, ce.extrait); }
-  else if (et.etat === "oui") add("ecole", 18, "École étrangère : " + et.detail, et.extrait);
-  else if (ce.etat === "a_verifier") add("ecole", 10, "École " + ce.detail, ce.extrait);
+  // decided on 9 December 2026: IHEC Carthage, TBS and ENIT weigh more than the other core-target schools
+  const prio = R.ecoles.find(e => PRIORITAIRES.test(e.nom));
+  if (ce.etat === "oui" && prio) add("ecole", ECOLE_PTS.prioritaire, "École prioritaire (IHEC Carthage, TBS, ENIT) : " + prio.nom, ce.extrait);
+  else if (ce.etat === "oui") { const coeur = R.ecoles.some(e => e.coeur); add("ecole", coeur ? ECOLE_PTS.coeur : ECOLE_PTS.publique, (coeur ? "École « cœur de cible » : " : "Autre école d’ingénieurs publique reconnue : ") + ce.detail, ce.extrait); }
+  else if (et.etat === "oui") add("ecole", ECOLE_PTS.etrangere, "École étrangère : " + et.detail, et.extrait);
+  else if (ce.etat === "a_verifier") add("ecole", ECOLE_PTS.aConfirmer, "École " + ce.detail, ce.extrait);
   else add("ecole", 0, ce.detail ? ce.detail.charAt(0).toUpperCase() + ce.detail.slice(1) : "Aucune école reconnue trouvée", ce.extrait || "");
   // 2. consulting / investment fund
   const cc = C("conseil");
