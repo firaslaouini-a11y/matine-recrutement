@@ -41,7 +41,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     await C.goto(BASE + "#accueil");
     // PFE internships: no subject catalogue any more, « Stages PFE » and « Postuler à un stage PFE » go to the offer on mymatine.com
     // 4.9.0: no PFE Book and no « Stages PFE » entry; internships are offers like the others in « Toutes les offres »
-    ok("home: no PFE entry, « Découvrir les offres » leads to « Toutes les offres »", await waitFor(C, () => !document.querySelector("a[data-stage]") && !document.querySelector('a[href="#postuler"],a[href="#stages-pfe"]') && document.getElementById("cta-offres")?.getAttribute("href") === "#offres"));
+    ok("home: no PFE entry, « Découvrir les offres » leads to the offers of the home page", await waitFor(C, () => !document.querySelector("a[data-stage]") && !document.querySelector('a[href="#postuler"],a[href="#stages-pfe"]') && document.getElementById("cta-offres")?.getAttribute("href") === "#offres"));
     await C.setViewport({ width: 1280, height: 900 });
     // the platform form is still reachable by a campaign's direct link (legacy); a subject pre-chosen earlier is kept
     await C.evaluate(() => sessionStorage.setItem("mc_sujet", "FIN02"));

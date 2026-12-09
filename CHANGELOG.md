@@ -5,8 +5,9 @@
 - **Accueil :**
   - titre « Plateforme de recrutement Matine Consulting » et nouveau sous-titre ;
   - plus de sous-titres sous les titres de section, plus rien sous « Offres d'emploi » (pondération, seuils) ;
-  - un seul bouton, « Découvrir les offres », qui mène à « Toutes les offres ».
-- **« Toutes les offres » :** toutes les offres ouvertes, stages compris. Un clic sur une offre ouvre sa carte détaillée (description, missions, profil, « Postuler »). Une offre cliquée sur l'accueil s'ouvre directement.
+  - un seul bouton, « Découvrir les offres », qui descend à la section « Offres d'emploi » de l'accueil ;
+  - chaque offre (Analyst, stage…) mène directement à sa page sur mymatine.com.
+- **Page « Toutes les offres » désactivée** (ni page ni menu) : les offres sont sur l'accueil. Les anciennes adresses `#offres`, `#postuler` et `#stages-pfe` mènent à la section « Offres d'emploi ».
 - **PFE Book supprimé :** page, menu, liens, fiche des sujets et interrupteur `PFE_BOOK_ENABLED`. `#postuler` et `#stages-pfe` mènent à « Toutes les offres ». Les données restent en base ; la carte interne « Sujet PFE attribué » reste sur la fiche des stages PFE.
 - **Score préliminaire du CV sur 100,** calculé par règles et sans IA à l'arrivée de chaque dossier :
   - barème : école éligible (30), stage ou expérience en conseil ou en fonds d'investissement (25), diplôme (15), mots-clés de l'offre (20), langues (10) ;

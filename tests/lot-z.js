@@ -56,9 +56,9 @@ const imp = (f) => import(require("url").pathToFileURL(path.join(APP, f)).href);
       await pc.goto(A.BASE + "/#accueil");
       ok("PFE Book retiré : ni menu « Stages PFE », ni lien vers le PFE Book, ni page", await waitFor(pc, () => !document.querySelector("a[data-stage]") && !document.getElementById("v-postuler") && !document.getElementById("pfe-dlg") && !/PFE Book/.test(document.body.innerText)));
       await pc.evaluate(() => { location.hash = "#postuler"; });
-      ok("PFE Book retiré : #postuler mène à « Toutes les offres », sans quitter le site", await waitFor(pc, () => location.hash === "#offres" && document.getElementById("v-offres").classList.contains("on")) && pc.ext.length === 0, await pc.evaluate(() => location.hash));
+      ok("PFE Book retiré : #postuler mène à l'accueil (section « Offres d'emploi »), sans quitter le site", await waitFor(pc, () => location.hash === "#accueil" && document.getElementById("v-accueil").classList.contains("on")) && pc.ext.length === 0, await pc.evaluate(() => location.hash));
       await pc.evaluate(() => { location.hash = "#stages-pfe"; });
-      ok("PFE Book retiré : #stages-pfe aussi", await waitFor(pc, () => location.hash === "#offres"));
+      ok("PFE Book retiré : #stages-pfe aussi", await waitFor(pc, () => location.hash === "#accueil"));
       // the dossier received from Odoo: « Mon espace candidat » steps
       await A.api("/api/admin/odoo/sync", "POST", { limite: 2 });
       const d = new DatabaseSync(path.join(A.DATA, "recrutement.sqlite"), { readOnly: true });
@@ -90,7 +90,7 @@ const imp = (f) => import(require("url").pathToFileURL(path.join(APP, f)).href);
       const B = await start(3153, true);
       const pc = await page(await browser.createBrowserContext()); await pc.setViewport({ width: 1280, height: 900 });
       await pc.goto(B.BASE + "/#postuler");
-      ok("même avec PFE_BOOK_ENABLED=true : pas de PFE Book, « Toutes les offres »", await waitFor(pc, () => location.hash === "#offres" && !document.getElementById("v-postuler") && !document.querySelector("#pfe-grid")) && pc.ext.length === 0);
+      ok("même avec PFE_BOOK_ENABLED=true : pas de PFE Book, l'accueil", await waitFor(pc, () => location.hash === "#accueil" && !document.getElementById("v-postuler") && !document.querySelector("#pfe-grid")) && pc.ext.length === 0);
       // recruiter assigns the subject
       await B.api("/api/admin/odoo/sync", "POST", { limite: 2 });
       const d = new DatabaseSync(path.join(B.DATA, "recrutement.sqlite"), { readOnly: true });

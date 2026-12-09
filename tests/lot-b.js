@@ -73,8 +73,9 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     await C.goto(BASE + "?candidat#accueil"); await sleep(400);
     ok("home: one entry « Découvrir les offres » (4.9.0: no separate PFE button)", await C.evaluate(() => document.querySelectorAll(".cta a").length === 1 && !!document.querySelector('.cta a[href="#offres"]')));
     await C.goto(BASE + "#offres");
-    ok("job offers list the CDI with its sheet", await waitFor(C, () => /Consultant\(e\) senior stratégie/.test(document.getElementById("jobs").textContent) && /Tunis \(hybride\)/.test(document.getElementById("jobs").textContent) && /Animer des ateliers clients/.test(document.getElementById("jobs").textContent), 6000));
-    ok("« Toutes les offres » lists the internship too (4.9.0)", await waitFor(C, () => /Stage PFE 2027/.test(document.getElementById("jobs").textContent), 6000));
+    // 4.9.0: « Toutes les offres » disabled; the home page lists every open offer (jobs and internships)
+    ok("home « Offres d'emploi » lists the CDI", await waitFor(C, () => /Consultant\(e\) senior stratégie/.test(document.getElementById("ext-offers").textContent), 6000), await C.evaluate(() => document.getElementById("ext-offers").textContent.slice(0, 200)));
+    ok("home « Offres d'emploi » lists the internship too", await waitFor(C, () => /Stage PFE 2027/.test(document.getElementById("ext-offers").textContent), 6000));
     ok("the PFE subjects are no longer shown anywhere on the site", await C.evaluate(() => !document.querySelector('a[href="#postuler"],a[href="#stages-pfe"]') && !document.getElementById("v-postuler"))); // 4.9.0: the page itself is gone
 
     /* apply to the CDI */

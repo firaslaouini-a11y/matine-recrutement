@@ -84,23 +84,19 @@ const CVS = {
     ok("accueil : plus de PFE Book ni de bouton « Postuler à un stage PFE »", await pc.evaluate(() => !/PFE Book|Postuler à un stage PFE/.test(document.body.innerText)));
     await shot(pc, "1-accueil-ordinateur");
     await pc.evaluate(() => document.getElementById("cta-offres").click());
-    ok("« Découvrir les offres » mène à « Toutes les offres »", await waitFor(pc, () => location.hash === "#offres" && document.getElementById("v-offres").classList.contains("on") && /Toutes les offres/.test(document.querySelector("#v-offres h2").textContent)));
-    ok("« Toutes les offres » : les offres de stage et d'emploi, cartes repliées", await waitFor(pc, () => { const c = [...document.querySelectorAll("#jobs .offre")]; return c.length >= 2 && c.some(x => /Stage/.test(x.textContent)) && c.every(x => x.querySelector(".offre-detail").classList.contains("hidden")); }), await pc.evaluate(() => document.getElementById("jobs").innerText.slice(0, 300)));
-    await pc.evaluate(() => document.querySelector("#jobs .offre .offre-head").click());
-    ok("clic sur une offre : sa carte détaillée s'ouvre, avec « Postuler »", await waitFor(pc, () => { const c = document.querySelector("#jobs .offre"); return c.classList.contains("open") && !c.querySelector(".offre-detail").classList.contains("hidden") && !!c.querySelector(".offre-postuler"); }));
-    await shot(pc, "2-toutes-les-offres-ordinateur");
+    // « Toutes les offres » disabled: the button goes down to the « Offres d'emploi » section of the home page
+    ok("« Découvrir les offres » descend à la section « Offres d'emploi » de l'accueil", await waitFor(pc, () => location.hash === "#accueil" && document.getElementById("v-accueil").classList.contains("on") && scrollY > 300 && document.getElementById("offres-emploi").getBoundingClientRect().top < innerHeight / 2)); // the section is the last of the page: it stops lower than the top
+    ok("page « Toutes les offres » désactivée : ni page, ni menu", await pc.evaluate(() => !document.getElementById("v-offres") && !document.getElementById("jobs") && /^\s*Accueil\s*$/.test(document.querySelector("header nav").textContent.replace(/\s+/g, " "))));
+    await pc.goto(BASE + "/#offres");
+    ok("ancienne adresse #offres : l'accueil, section « Offres d'emploi »", await waitFor(pc, () => location.hash === "#accueil" && document.getElementById("v-accueil").classList.contains("on")));
     await pc.goto(BASE + "/#accueil"); await waitFor(pc, () => document.querySelectorAll("#ext-offers a").length > 0);
-    // the home page leads straight to the offer on the careers site (Analyst included); « Toutes les offres » keeps the detailed cards
+    // the home page leads straight to the offer on the careers site (Analyst included)
     ok("accueil : chaque offre (Analyst, stage) mène directement à sa page sur mymatine.com", await pc.evaluate(() => { const A = [...document.querySelectorAll("#hero-offers a, #ext-offers a")]; return A.length >= 4 && A.every(a => a.href.startsWith("https://mymatine.com/jobs/detail/") && a.target === "_blank") && A.some(a => /Analyst/.test(a.textContent) && a.href === "https://mymatine.com/jobs/detail/analyste-1-35"); }), await pc.evaluate(() => [...document.querySelectorAll("#hero-offers a, #ext-offers a")].map(a => a.getAttribute("href")).join(" ")));
     // phone
     const pm = await (await browser.createBrowserContext()).newPage(); pm.on("pageerror", e => errors.push(e.message)); await pm.setViewport({ width: 390, height: 844, isMobile: true });
     await pm.goto(BASE + "/#accueil"); await waitFor(pm, () => document.querySelectorAll("#hero-offers a").length > 0);
     ok("téléphone : accueil sans défilement horizontal", await pm.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
     await shot(pm, "3-accueil-telephone");
-    await pm.goto(BASE + "/#offres"); await waitFor(pm, () => document.querySelectorAll("#jobs .offre").length > 0);
-    await pm.evaluate(() => document.querySelector("#jobs .offre .offre-head").click()); await sleep(300);
-    ok("téléphone : « Toutes les offres » sans défilement horizontal", await pm.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
-    await shot(pm, "4-toutes-les-offres-telephone");
 
     /* recruiter */
     const pg = await (await browser.createBrowserContext()).newPage(); pg.on("pageerror", e => errors.push(e.message)); pg.on("dialog", d => d.accept()); await pg.setViewport({ width: 1366, height: 900 });

@@ -653,7 +653,6 @@ table.t.compact{min-width:0}
     <a class="logo-chip" href="#accueil"><img id="logo" alt="Matine Consulting"><span>Recrutement</span></a>
     <nav aria-label="Navigation">
       <a class="opt" href="#accueil" data-nav="accueil">Accueil</a>
-      <a href="#offres" data-nav="offres">Toutes les offres</a>
     </nav>
   </div>
 </header>
@@ -705,7 +704,7 @@ table.t.compact{min-width:0}
     </div>
   </section>
 
-  <section class="band" style="background:var(--surface);border-top:1px solid var(--line)">
+  <section class="band" id="offres-emploi" style="background:var(--surface);border-top:1px solid var(--line)">
     <div class="wrap">
       <h2 style="margin-bottom:18px">Offres d’emploi</h2>
       <div class="ext-offers" id="ext-offers"></div>
@@ -715,16 +714,6 @@ table.t.compact{min-width:0}
 </main>
 
 
-<!-- ======================= TOUTES LES OFFRES ======================= -->
-<main id="v-offres" class="view">
-  <div class="cj-head pfe-head"><div class="wrap">
-    <div class="pfe-kicker">Rejoindre Matine Consulting</div>
-    <h2>Toutes les offres</h2>
-  </div></div>
-  <div class="wrap cj-body">
-    <div id="jobs"></div>
-  </div>
-</main>
 
 <!-- ======================= MON ESPACE CANDIDAT ======================= -->
 <!-- interviewer (manager, partner) space: their assigned dossiers and their own feedback only -->
@@ -1556,7 +1545,7 @@ function endMicTest(reason){
 const micLabel = (code) => ({ not_granted:"Refusé", dismissed:"Non autorisé", unavailable:"Réessayez", rate_limited:"Occupé", no_gesture:"Réessayez" }[code] || "Indisponible");
 
 /* =================== routing =================== */
-let curView = "";
+let curView = "", OFFRES_SCROLL = false;
 function route(){
   let h = (location.hash || "#accueil").slice(1);
   // the recruiter space opens only at /recruteur; on the candidate site its addresses lead to the home page
@@ -1567,9 +1556,10 @@ function route(){
   document.body.classList.toggle("rec-page", REC_PAGE);
   let v = "accueil";
   if (h === "admin") v = "admin";
-  else if (h === "postuler" || h === "stages-pfe") { window.history.replaceState(null, "", location.pathname + location.search + "#offres"); v = "offres"; } // the PFE Book is gone: PFE internships are offers like the others
+
   else if (h === "espace") v = "espace";
-  else if (h === "offres" || h.startsWith("offres/")) { v = "offres"; OFFRE.open = h.slice(7) || null; }
+  // « Toutes les offres » and the PFE Book are gone: their addresses lead to the « Offres d'emploi » section of the home page
+  else if (h === "offres" || h.startsWith("offres/") || h === "postuler" || h === "stages-pfe") { window.history.replaceState(null, "", location.pathname + location.search + "#accueil"); v = "accueil"; OFFRES_SCROLL = true; }
   else if (h === "intervieweur") v = "intervieweur";
   else if (h.startsWith("c-") || h.startsWith("e-") || h.startsWith("lien-")) v = "parcours";
   // the browser « Back » during the interview or the test: the candidate is asked first, and stays by default
@@ -1585,7 +1575,7 @@ function route(){
   if (curView !== v || v === "parcours") window.scrollTo(0, 0);
   curView = v;
   if (v === "espace") renderEspace();
-  if (v === "offres") renderJobs();
+  if (v === "accueil" && OFFRES_SCROLL) { OFFRES_SCROLL = false; requestAnimationFrame(() => $("offres-emploi")?.scrollIntoView({ block:"start", behavior: REDUCED ? "auto" : "smooth" })); }
   if (v === "parcours") openJourney(h);
   if (v === "admin") { initAdmin(); applyAdminRoute(); }
   if (v === "intervieweur") renderIntervieweur();
@@ -1902,41 +1892,6 @@ const pfeLabel = (id) => { const s = pfeById(id); return s ? s.ref + " · " + s.
 const pfeBrief = (ids) => (ids || []).length ? "Sujets de PFE souhaités, par priorité (sujets indicatifs) :\n" + ids.map((id, i) => { const s = pfeById(id); return s ? `${i + 1}. ${s.ref} ${s.fr} : ${s.pitch} Formation attendue : ${s.formation}. Compétences : ${s.competences}. Outils : ${s.outils.join(", ")}.` : `${i + 1}. ${id}`; }).join("\n") : "Sujets de PFE souhaités : non précisés.";
 const PFEV = { filter:"", camp:null };
 
-/* =================== « Toutes les offres »: every open offer; a click opens its detailed card =================== */
-const OFFRE = { open:null };
-async function renderJobs(){
-  const box = $("jobs"); box.innerHTML = ""; box.append(el("p","muted","Chargement…"));
-  const items = await offresOuvertes(); box.innerHTML = "";
-  if (!items.length) { const c = el("div","card"); c.append(el("h3",null,"Aucune offre ouverte pour le moment"), el("p","muted","Revenez bientôt : nos prochaines offres seront publiées ici.")); box.append(c); return; }
-  items.forEach(o => {
-    const card = el("article","card job offre"); card.style.marginBottom = "14px"; card.id = "offre-" + o.key; card.dataset.offre = o.key;
-    const h = el("button","offre-head"); h.type = "button"; h.setAttribute("aria-expanded","false"); h.setAttribute("aria-controls","offre-d-" + o.key);
-    const tt = el("div"); tt.append(el("h3",null,o.titre));
-    const meta = el("div","choices"); [o.cat, o.lieu, o.experience].filter(Boolean).forEach(x => meta.append(el("span","chip",x))); tt.append(meta);
-    h.append(tt, el("span","offre-chev","›"));
-    card.append(h);
-    if (o.texte) card.append(el("p","muted offre-resume",o.texte));
-    // the detailed card
-    const d = el("div","offre-detail hidden"); d.id = "offre-d-" + o.key;
-    if (o.texte) d.append(el("p",null,o.texte)); // the full description (the summary is hidden when the card is open)
-    const kv = el("dl","kv"); [["Type", o.cat], ["Lieu", o.lieu], ["Expérience demandée", o.experience]].forEach(([k, v]) => v && kv.append(el("dt",null,k), el("dd",null,v))); d.append(kv);
-    const bloc = (titre, txt) => { if (!txt) return; d.append(el("h4",null,titre)); const ul = el("ul"); String(txt).split(/\n+/).map(x => x.replace(/^[-•*]\s*/, "").trim()).filter(Boolean).forEach(x => ul.append(el("li",null,x))); d.append(ul); };
-    bloc("Missions", o.missions); bloc("Profil recherché", o.profil);
-    const go = o.camp ? applyBtn(o.camp, "btn yellow", "Postuler") : Object.assign(el("a","btn yellow","Postuler sur mymatine.com ↗"), { href:o.url, target:"_blank", rel:"noopener" });
-    go.classList.add("offre-postuler"); const row = el("div"); row.style.marginTop = "14px"; row.append(go); d.append(row);
-    card.append(d);
-    h.onclick = () => offreToggle(o.key);
-    box.append(card);
-  });
-  if (OFFRE.open) offreToggle(OFFRE.open, true);
-}
-function offreToggle(key, open){
-  const card = document.querySelector('[data-offre="' + key + '"]'); if (!card) return;
-  const d = card.querySelector(".offre-detail"), on = open ?? d.classList.contains("hidden");
-  d.classList.toggle("hidden", !on); card.classList.toggle("open", on); card.querySelector(".offre-head").setAttribute("aria-expanded", String(on));
-  OFFRE.open = on ? key : null;
-  if (open) card.scrollIntoView({ block:"start", behavior: REDUCED ? "auto" : "smooth" });
-}
 
 /* Where a candidate applies: on mymatine.com (the CV goes into Odoo, then the synchronisation brings it here) when the
    offer has its Odoo page (urlPostuler, read from Odoo) or when the server sets POSTULER_URL; otherwise on this platform. */
