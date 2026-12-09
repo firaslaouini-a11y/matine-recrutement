@@ -84,6 +84,12 @@ Tout ce qui est décrit dans `ETAT-ET-PROMPTS.txt` (partie 1) doit fonctionner �
 
 **Règle** : aucune migration ne supprime ni ne renomme une colonne ou un champ existant.
 
+## Mise en production 4.8.0 (9 décembre 2026), avec 4.7.3 et 4.7.4
+
+- Tag `v5.8.0-questions-perso` (commit `b0f3917`). Tests avant envoi : 1 094/1 094. Aucune migration ; 417/417 documents. Test et production alignés.
+- Interrupteurs activés : `PFE_BOOK_ENABLED`, `DICTEE_CLOUD_ENABLED`, `QUESTIONS_PERSO_ENABLED` (en plus de `CANDIDAT_LIEN_SEUL_ENABLED` et Odoo).
+- Retour arrière : mettre l'interrupteur concerné à `false` et redéployer ; ou redéployer `v5.7.2-pfe-book`.
+
 ## Mise en production 4.7.2 (8 décembre 2026)
 
 - Tag `v5.7.2-pfe-book` (commit `f9133a9`). Tests avant envoi : 1 042/1 042. Aucune migration ; 317/317 documents. Test et production alignés.
