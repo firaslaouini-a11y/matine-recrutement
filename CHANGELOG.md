@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 4.7.4 (9 décembre 2026) : script de Lina, validation humaine rappelée, e-mail sur chaque ligne
+
+- **Script de Lina :** « Je suis Lina, l'assistante d'entretien de l'équipe Ressources humaines de Matine Consulting ». Le mot « virtuelle » disparaît du site, des textes lus et des e-mails. La transparence reste exacte : l'entretien est guidé et automatisé, personne n'écoute en direct, un membre de l'équipe RH décide.
+- **Validation humaine rappelée à chaque étape :** accueil, consentement, réservation, suivi, écran de l'entretien et écrans de fin : « Chaque étape est revue et validée par un membre de l'équipe RH de Matine Consulting : aucune décision n'est prise automatiquement. »
+- **« ✉ E-mail » sur chaque ligne qui montre un candidat :** liste des candidats (déjà présent), Avis CV, Odoo, classement de la Vue d'ensemble, Pipeline, Vivier et en-tête de la fiche. Le bouton ouvre la messagerie du recruteur ; la plateforme n'envoie rien.
+- Tests : `lot-ac` (12) ; `lot-d` mis à jour.
+
 ## 4.7.3 (9 décembre 2026) : Microsoft Edge accepté pour l'entretien oral
 
 - **Test du micro dans tous les navigateurs.** Le bouton « tester » demande l'autorisation du micro (`getUserMedia`) et mesure le son pendant 4 secondes, même sans moteur de dictée ; en cas de refus, aide pas à pas (Edge, Windows). Rien n'est enregistré. Avant, sur Edge, le clic ne faisait rien.

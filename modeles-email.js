@@ -27,7 +27,7 @@ export const MODELES_DEFAUT = {
   confirmation: {
     titre: "Confirmation du créneau (après réservation)",
     objet: "Ton entretien avec Lina : {date_entretien}",
-    corps: "Bonjour {prenom},\n\nNous te confirmons ton entretien virtuel avec Lina le {date_entretien} (heure de Tunis), pour le poste « {poste} ».\n\nLe jour J, ouvre ton lien personnel, 10 minutes avant l’heure au plus tôt, puis clique sur « Commencer mon entretien » :\n\n{lien}\n\nL’entretien dure environ 20 minutes. Prévois un ordinateur avec Chrome ou Edge, un micro et un endroit calme. Tu peux aussi changer de créneau depuis ce même lien.\n\nÀ très bientôt,\n{signature}",
+    corps: "Bonjour {prenom},\n\nNous te confirmons ton entretien avec Lina le {date_entretien} (heure de Tunis), pour le poste « {poste} ».\n\nLe jour J, ouvre ton lien personnel, 10 minutes avant l’heure au plus tôt, puis clique sur « Commencer mon entretien » :\n\n{lien}\n\nL’entretien dure environ 20 minutes. Prévois un ordinateur avec Chrome ou Edge, un micro et un endroit calme. Tu peux aussi changer de créneau depuis ce même lien.\n\nÀ très bientôt,\n{signature}",
   },
 };
 const TYPES = ["invitation", "refus", "confirmation"];

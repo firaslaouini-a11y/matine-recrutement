@@ -52,7 +52,7 @@ async function cleanup() {
     await C.evaluate(() => { location.hash = "#postuler"; }); await sleep(800);
     await C.evaluate((c) => { location.hash = "#c-" + c; }, CAMP);
     ok("2. Accueil de la candidature : photo réelle de Lina", await waitFor(C, () => !document.getElementById("s-welcome").classList.contains("hidden") && [...document.querySelectorAll("img.avatar")].some(i => /\/avatar\?v=/.test(i.src))));
-    ok("2. Transparence : avatar virtuel, recruteur humain", /avatar virtuel/.test(await txt(C, "#lina-transparence")) && /recruteur humain/.test(await txt(C, "#lina-transparence")));
+    ok("2. Transparence : avatar virtuel, recruteur humain", /entretien guidé et automatisé/.test(await txt(C, "#lina-transparence")) && /équipe RH/.test(await txt(C, "#lina-transparence")));
     ok("2. Consentement : loi 2004-63, INPDP, durées 12/24 mois", await waitFor(C, () => /2004-63/.test(document.getElementById("k-info").textContent) && /INPDP/.test(document.getElementById("k-info").textContent) && document.querySelector(".ret-m").textContent === "12"));
     await C.click("#b-begin");
     ok("2. Consentement obligatoire (refus si cases non cochées)", await waitFor(C, () => /Cochez/.test(document.getElementById("w-err").textContent), 4000));
