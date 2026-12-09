@@ -21,6 +21,7 @@ import { routeRecruteur, routeRecruteurPipeline } from "./routes/recruteur.js";
 import { routeOdoo } from "./routes/odoo.js";
 import { routeAvis } from "./routes/avis.js";
 import { routeSuppression } from "./routes/suppression.js";
+import { routeQuestions } from "./routes/questions.js";
 import { makeAvisStore } from "./avis-store.js";
 import { makeParcours } from "./parcours.js";
 import { routeLina } from "./routes/lina.js";
@@ -54,6 +55,9 @@ const PFE_BOOK = FLAG(process.env.PFE_BOOK_ENABLED);
 // voice service transcribes (the sound goes to Microsoft or Google during the answer; the platform records none).
 // Off by default: on-device recognition only, as before.
 const DICTEE_CLOUD = FLAG(process.env.DICTEE_CLOUD_ENABLED);
+// personalised interview questions without AI during the interview (CV, questions prepared with Claude Code and
+// validated by the recruiter, keyword tree): routes/questions.js, questions-perso.js. Off by default.
+const QUESTIONS_PERSO = FLAG(process.env.QUESTIONS_PERSO_ENABLED);
 const ODOO = FLAG(process.env.ODOO_ENABLED) || ODOO_SYNC_SET, ODOO_SYNC_ON = ODOO_SYNC_SET ? FLAG(process.env.ODOO_SYNC_ENABLED) : FLAG(process.env.ODOO_ENABLED);
 const MODEL = process.env.CLAUDE_MODEL || "claude-opus-5-5";
 const USE_FALLBACKS = process.env.CLAUDE_FALLBACKS !== "off";
@@ -815,7 +819,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, dbOk ? 200 : 503, { ok: dbOk, version: VERSION, uptimeSec: Math.round((Date.now() - STARTED) / 1000), db: dbOk ? "ok" : "erreur" });
     }
     if (req.method === "GET" && p === "/api/config/public") return json(res, 200, { cv_max_mb: setting("cv_max_mb"), retention_months: setting("retention_months"), retention_months_vivier: setting("retention_months_vivier"), avatar: avatarFile()?.v || null, pipelineV2: PIPELINE_V2, odoo: ODOO, intervieweurs: PIPELINE_V2 && INTERVIEWERS_ON, kanban: PIPELINE_V2 && !/^(0|false|no|non)$/i.test(String(process.env.KANBAN_ENABLED || "").trim()), postulerUrl: /^https:\/\/[^\s"<>]+$/.test(process.env.POSTULER_URL || "") ? process.env.POSTULER_URL : "",
-      stageUrl: /^https:\/\/[^\s"<>]+$/.test(process.env.STAGE_URL || "") ? process.env.STAGE_URL : "https://mymatine.com/jobs/detail/intern-41", lienSeul: LIEN_SEUL, pfeBook: PFE_BOOK, dicteeCloud: DICTEE_CLOUD });
+      stageUrl: /^https:\/\/[^\s"<>]+$/.test(process.env.STAGE_URL || "") ? process.env.STAGE_URL : "https://mymatine.com/jobs/detail/intern-41", lienSeul: LIEN_SEUL, pfeBook: PFE_BOOK, dicteeCloud: DICTEE_CLOUD, questionsPerso: QUESTIONS_PERSO });
     /* portrait of Lina (a real, consenting person) shown instead of the drawn avatar until the videos are filmed */
     if (req.method === "GET" && p === "/avatar") {
       const a = avatarFile(); if (!a) { res.writeHead(404, SEC_HEADERS); return res.end("Not found"); }
@@ -901,7 +905,7 @@ const server = http.createServer(async (req, res) => {
     /* erasure on request (CANDIDAT_LIEN_SEUL_ENABLED): routes/suppression.js */
     if (p === "/api/cand/demande-suppression" || p === "/api/admin/suppressions" || p.startsWith("/api/admin/suppressions/")) { await routeSuppression(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
 
-    /* recruiter space: routes/recruteur.js */
+    if (p === "/api/cand/questions-perso" || p === "/api/admin/questions-perso") { await routeQuestions(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
     if (p.startsWith("/api/admin/")) { await routeRecruteur(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
 
     await routeCandidat(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; // routes/candidat.js
@@ -963,4 +967,4 @@ setInterval(() => {
 server.listen(PORT, process.env.HOST || process.env.IP || undefined, () => console.log(`Recrutement IA : http://localhost:${PORT}  (modèle ${MODEL}${MODEL_INTERVIEW !== MODEL ? ", entretien : " + MODEL_INTERVIEW : ""})${HAS_KEY ? "" : "  [IA NON CONFIGURÉE : ajoutez ANTHROPIC_API_KEY dans .env]"}`));
 
 /* the shared helpers handed to the route modules of each actor (routes/*.js) */
-CTX = { LIEN_SEUL, ADMIN_PASSWORD, ADMIN_USER, APP_KEY_RE, AVATAR_DIR, BACKUP_DIR, DECISIONS, EMAIL_RE, HERE, IMAGE, IV_GRACE_MS, KEY_RE, LOG, MAIL_ON, AVIS, PARCOURS, autresDossiers, INTERVIEWERS_ON, ODOO, ODOO_SYNC, ODOO_SYNC_ON, ORIGINES, PIPELINE_V2, PL, SETTINGS, STARTED, TEST_CLOCK, TZ_REF, VERSION, WEBHOOK_EVENTS, allSettings, anonymisedDossier, avatarFile, bump, candidateView, checkPath, cookies, crypto, dayOf, db, deleteAssetsOf, deleteCandidate, detectEvents, docData, drawTest, emit, fail, fs, getSetting, gridOf, ipOf, ivStamp, journal, json, limited, listBackups, monthOf, newToken, nowMs, opaqueId, passHash, passOk, path, photoReveals, plDecide, plDecision, plDossier, plFeedback, plMove, plSaveFeedback, plState, plTemplates, publicBase, q, qa, qo, qp, readBody, readJson, realImageType, releaseOral, rememberBase, replaceable, reserveOral, retentionScan, runBackup, runRetention, scoreLogic, scoreValidated, sendMail, sendVerify, servedItems, setClockOffset, setCookie, setting, sha, storage, sweepOral, toStoredEval, validWebhookUrl, validateEvaluation, SEC_HEADERS, verifyQuotes };
+CTX = { LIEN_SEUL, QUESTIONS_PERSO, DATA_DIR, ADMIN_PASSWORD, ADMIN_USER, APP_KEY_RE, AVATAR_DIR, BACKUP_DIR, DECISIONS, EMAIL_RE, HERE, IMAGE, IV_GRACE_MS, KEY_RE, LOG, MAIL_ON, AVIS, PARCOURS, autresDossiers, INTERVIEWERS_ON, ODOO, ODOO_SYNC, ODOO_SYNC_ON, ORIGINES, PIPELINE_V2, PL, SETTINGS, STARTED, TEST_CLOCK, TZ_REF, VERSION, WEBHOOK_EVENTS, allSettings, anonymisedDossier, avatarFile, bump, candidateView, checkPath, cookies, crypto, dayOf, db, deleteAssetsOf, deleteCandidate, detectEvents, docData, drawTest, emit, fail, fs, getSetting, gridOf, ipOf, ivStamp, journal, json, limited, listBackups, monthOf, newToken, nowMs, opaqueId, passHash, passOk, path, photoReveals, plDecide, plDecision, plDossier, plFeedback, plMove, plSaveFeedback, plState, plTemplates, publicBase, q, qa, qo, qp, readBody, readJson, realImageType, releaseOral, rememberBase, replaceable, reserveOral, retentionScan, runBackup, runRetention, scoreLogic, scoreValidated, sendMail, sendVerify, servedItems, setClockOffset, setCookie, setting, sha, storage, sweepOral, toStoredEval, validWebhookUrl, validateEvaluation, SEC_HEADERS, verifyQuotes };

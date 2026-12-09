@@ -21,7 +21,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HOST = process.env.MATINE_SSH_HOST || "matine-prod", APP = process.env.MATINE_APP_DIR || "recrutement";
 const LOCAL = process.env.MATINE_MCP_LOCAL_APP || "";
 const { validateEvaluation, verifyQuotes } = await import(pathToFileURL(path.join(ROOT, "evaluation.js")).href);
-const VERSION = "1.3.0", PROTOCOL = "2025-06-18";
+const VERSION = "1.4.0", PROTOCOL = "2025-06-18";
 
 // runs one platform script on the server (or locally in tests); arguments are validated before, never free text
 // a value coming from Claude (campaign id, opaque id…) must start with a letter or a digit: never read as an option
@@ -107,6 +107,19 @@ const TOOLS = [
       decision: { type: "string", enum: ["passe", "ne_passe_pas", "en_attente"] }, motif: { type: "string", maxLength: 500 } } },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     run: ({ id, ...f }) => asJson(remote("mcp-remote.js", ["feedback-draft", id], JSON.stringify(f))) },
+  /* ---- v1.4 (lot 8): personalised interview questions prepared BEFORE the interview, validated by the recruiter */
+  { name: "list_questions_to_prepare", title: "Dossiers dont l’entretien est à préparer",
+    description: "Candidatures dont l’entretien avec Lina n’a pas commencé (reçues d’Odoo : avis « éligible » validé), ANONYMISÉES (identifiant opaque d_…) : CV anonymisé, questionnaire, profil, questions que Lina pose déjà, questions tirées du CV prévues par défaut. Pour la commande /preparer-questions. Exige QUESTIONS_PERSO_ENABLED.",
+    inputSchema: { type: "object", properties: { campaign: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 20, default: 10 }, inclure_brouillons: { type: "boolean", default: false, description: "inclure les dossiers qui ont déjà un brouillon à valider (pour le remplacer)" } }, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: ({ campaign, limit = 10, inclure_brouillons }) => asJson(remote("mcp-remote.js", ["questions-list", "--limit", Math.min(20, Math.max(1, limit | 0)), ...(campaign ? ["--campaign", campaign] : []), ...(inclure_brouillons ? ["--force"] : [])])) },
+  { name: "submit_questions_draft", title: "Proposer des questions personnalisées",
+    description: "Enregistre un BROUILLON de 3 à 5 questions personnalisées pour l’entretien d’UN candidat (identifiant opaque). Rien n’est posé au candidat tant que le recruteur ne l’a pas validé sur la fiche (carte « Questions personnalisées de l’entretien »). Chaque question : q (15 à 300 caractères, en français, ouverte, liée à un élément précis du CV ou du questionnaire), mots (3 à 6 mots-clés attendus dans une bonne réponse), relance (facultative). Refusé si le texte contient le nom ou les coordonnées du candidat, si l’entretien a commencé ou si le recruteur a déjà validé ou retiré les questions.",
+    inputSchema: { type: "object", required: ["id", "items"], additionalProperties: false, properties: {
+      id: { type: "string", pattern: "^d_[a-f0-9]{20}$" },
+      items: { type: "array", minItems: 3, maxItems: 5, items: { type: "object", required: ["q"], additionalProperties: false, properties: { q: { type: "string", minLength: 15, maxLength: 300 }, mots: { type: "array", maxItems: 12, items: { type: "string", maxLength: 40 } }, relance: { type: "string", maxLength: 250 } } } } } },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    run: ({ id, items }) => { if (!/^d_[a-f0-9]{20}$/.test(id || "")) return { ok: false, error: "identifiant invalide" }; return asJson(remote("mcp-remote.js", ["questions-draft", id], JSON.stringify({ items }))); } },
   /* ---- v3, lot B */
   { name: "get_dossier", title: "Dossier anonymisé",
     description: "Un dossier complet, ANONYMISÉ, désigné par son identifiant opaque : CV anonymisé (marqueurs [NOM], [EMAIL]…), réponses et transcription, test de raisonnement, signaux d’intégrité, grille de la campagne, statut, étape et évaluation existante. Aucune photo.",

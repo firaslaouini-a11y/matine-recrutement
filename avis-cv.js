@@ -51,6 +51,21 @@ function find(text, lines, e) {
   return null;
 }
 
+/* reperesCv(texte, ref) → { ecoles: [{ nom, coeur }], structures: [{ nom, type }], etrangeres: [nom] }: what the CV names,
+   found with the same lists as the opinion (no AI). Used to word personalised interview questions (questions-perso.js). */
+export function reperesCv(texte, ref) {
+  const text = String(texte || ""); if (text.replace(/\s+/g, " ").trim().length < 200) return { ecoles: [], structures: [], etrangeres: [] };
+  const lines = []; let at = 0;
+  for (const l of text.split("\n")) { lines.push({ n: norm(l), at }); at += l.length + 1; }
+  const E = compile(ref?.ecoles?.ecoles), S = compile(ref?.structures?.structures);
+  const found = E.filter(e => find(text, lines, e)), ecoles = found.filter(x => !(x.generique && found.some(y => y !== x && y.groupe && y.groupe === x.groupe)));
+  return {
+    ecoles: ecoles.filter(e => e.reconnue).map(e => ({ nom: e.nom, coeur: e.niveau === "coeur" })),
+    structures: S.filter(e => find(text, lines, e)).map(e => ({ nom: e.nom, type: e.type === "fonds" ? "fonds" : "cabinet" })),
+    etrangeres: ecoles.filter(e => e.etrangere).map(e => e.nom),
+  };
+}
+
 /* avisCv({ texte, odoo }, ref) → { statut, regle, raison, criteres: [{ id, libelle, etat, detail, extrait }], preuves, indices, version }
    The three conditions are ALWAYS examined (not only the first met), so that the recruiter sees, condition by condition,
    what was found in the CV: etat « oui », « a_verifier » (a hint to confirm), « non », or « inconnu » (CV unreadable). */

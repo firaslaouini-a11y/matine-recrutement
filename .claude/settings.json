@@ -7,6 +7,7 @@
       "mcp__matine-recrutement__system_status",
       "mcp__matine-recrutement__oral_diagnostics",
       "mcp__matine-recrutement__retention_preview",
+      "mcp__matine-recrutement__list_questions_to_prepare",
       "Bash(node scripts/eval-local.cjs fetch:*)",
       "Bash(node scripts/eval-local.cjs send:*)",
       "Bash(node scripts/eval-local.cjs clean)",

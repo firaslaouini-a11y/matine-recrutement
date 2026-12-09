@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 4.8.0 (9 décembre 2026) : lot 8, questions personnalisées de l'entretien
+
+Interrupteur `QUESTIONS_PERSO_ENABLED`, désactivé par défaut. Aucune IA pendant l'entretien.
+- **Questions tirées du CV, pour chaque candidat :** une ou deux questions rédigées à partir de ce que le CV nomme (cabinet de conseil ou fonds d'investissement, école reconnue, école étrangère), repéré avec les listes de l'avis CV. Lina les pose après « présentez-vous ».
+- **Questions préparées avec l'abonnement Claude du cabinet :** la commande `/preparer-questions` (Claude Code, lancée par le recruteur, sur une campagne entière) lit les dossiers anonymisés et dépose 3 à 5 questions par candidat en **brouillon**. Le recruteur les corrige, les valide ou les retire sur la fiche (carte « Questions personnalisées de l'entretien »). Une fois validées, elles remplacent les questions tirées du CV. Rien n'est posé avant la validation. Une question qui contient le nom ou les coordonnées du candidat est refusée. Le brouillon est refusé une fois l'entretien commencé.
+- **Arbre par mots-clés :** après une réponse en français (parties 1 et 2) qui aborde un thème (données, client, équipe, stratégie), Lina ajoute la question correspondante, deux au plus par entretien. Une campagne peut définir son propre arbre (`arbreQuestions`).
+- Chaque question personnalisée garde ses mots-clés pour les relances. Elle est marquée dans la transcription (tirée du CV, préparée, selon une réponse) et listée sur la fiche après l'entretien. Le reste de l'entretien et sa reprise après coupure sont inchangés.
+- Serveur MCP 1.4.0 : `list_questions_to_prepare` (lecture, anonymisé) et `submit_questions_draft` (brouillon, journalisé).
+- Tests : `lot-ad` (21).
+
 ## 4.7.4 (9 décembre 2026) : script de Lina, validation humaine rappelée, e-mail sur chaque ligne
 
 - **Script de Lina :** « Je suis Lina, l'assistante d'entretien de l'équipe Ressources humaines de Matine Consulting ». Le mot « virtuelle » disparaît du site, des textes lus et des e-mails. La transparence reste exacte : l'entretien est guidé et automatisé, personne n'écoute en direct, un membre de l'équipe RH décide.

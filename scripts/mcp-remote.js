@@ -30,6 +30,8 @@ import "../evaluation-regles.js"; // globalThis.EvaluationRegles.niveauLangue (s
 import { makeLogger, dirSize, listBackups, retentionScan } from "../ops.js";
 import * as PL from "../pipeline.js";
 import { makeStore } from "../pipeline-store.js";
+import * as QPM from "../questions-perso.js";
+import { loadReferentiels } from "../avis-cv.js";
 
 const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 if (fs.existsSync(path.join(HERE, ".env"))) process.loadEnvFile(path.join(HERE, ".env"));
@@ -40,7 +42,7 @@ const TZ = process.env.TZ_REF || "Africa/Tunis";
 const out = (o) => { process.stdout.write(JSON.stringify(o, null, 1) + "\n"); };
 const fail = (code, msg) => { console.error("REFUSÉ : " + msg); process.exit(code); };
 if (!SECRET) fail(2, "ADMIN_PASSWORD absent du .env");
-const write = action === "move-stage" || action === "feedback-draft" || (action === "config-update" && process.argv.includes("--apply")); // also --create --apply
+const write = action === "move-stage" || action === "feedback-draft" || action === "questions-draft" || (action === "config-update" && process.argv.includes("--apply")); // also --create --apply
 const PIPELINE_V2 = /^(1|true|yes|oui)$/i.test(String(process.env.PIPELINE_V2_ENABLED || "").trim());
 const db = new DatabaseSync(path.join(DATA, "recrutement.sqlite"), write ? {} : { readOnly: true });
 db.exec("PRAGMA busy_timeout = 5000");
@@ -75,6 +77,7 @@ const PS = makeStore({ db, docData: json, putDoc: putDocRaw, opaque: (k) => opaq
   publicUrl: () => process.env.PUBLIC_URL || (() => { try { return db.prepare("SELECT v FROM settings WHERE k = 'public_base'").get()?.v || ""; } catch { return ""; } })(),
   journal: (par, outil, cible, resume) => { try { db.prepare("INSERT INTO journal_ecritures(at, par, outil, cible, resume) VALUES(?, ?, ?, ?, ?)").run(Date.now(), String(par).slice(0, 80), outil, String(cible).slice(0, 80), String(resume).slice(0, 300)); } catch (e) { log("journal_failed", { msg: e.message }); } } });
 const stdinJson = () => { try { const s = fs.readFileSync(0, "utf8").replace(/^﻿/, "").trim(); return s ? JSON.parse(s) : {}; } catch (e) { if (e instanceof SyntaxError) fail(1, "données JSON illisibles (" + e.message + ")"); return {}; } };
+const needQP = () => { if (!/^(1|true|yes|oui)$/i.test(String(process.env.QUESTIONS_PERSO_ENABLED || "").trim())) fail(1, "les questions personnalisées ne sont pas activées sur cette plateforme (QUESTIONS_PERSO_ENABLED)"); };
 const needV2 = () => { if (!PIPELINE_V2) fail(1, "le pipeline v2 n’est pas activé sur cette plateforme (PIPELINE_V2_ENABLED)"); };
 const campArg = () => { const c = arg("campaign", null); if (!c || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(c)) fail(1, "--campaign <identifiant de campagne> requis"); const camp = json("campagnes/" + c); if (!camp) fail(2, "campagne inconnue : " + c); return [c, camp]; };
 const answersOf = (d) => (d.transcript?.length ? d.transcript : d.iv?.log || []);
@@ -430,7 +433,45 @@ if (action === "stats") {
   journal("submit_stage_feedback_draft", a1, `${PL.stageLabel(x.c, f.etape)} : brouillon du feedback de ${String(f.intervieweur).slice(0, 80)} (à valider)`);
   log("mcp_feedback_draft", {});
   out({ ok: true, id: a1, etape: PL.stageLabel(x.c, f.etape), statut: "brouillon à valider", ouEstIl: "fiche du candidat, onglet Pipeline : bouton « Valider ou corriger »" });
+} else if (action === "questions-list") {
+  // lot 8 (QUESTIONS_PERSO_ENABLED): applications whose interview has not started, ANONYMISED, for the skill
+  // /preparer-questions (Claude Code, run by the recruiter): CV, questionnaire, the template's questions (to avoid
+  // repeating them) and the questions currently planned. Received from Odoo: only once the opinion « éligible » is validated.
+  needQP();
+  const only = arg("campaign", null), limit = Math.min(20, Math.max(1, Number(arg("limit", 10)) || 10));
+  let elig = new Set(); try { elig = new Set(db.prepare("SELECT key FROM avis_cv WHERE valide = 'eligible'").all().map(r => r.key)); } catch {}
+  const REF = loadReferentiels(DATA), dossiers = [];
+  for (const x of applications(only)) {
+    if (dossiers.length >= limit) break;
+    if (x.d.ivServeur || x.d.iv?.log?.length || x.d.transcript?.length || ["entretien", "termine"].includes(x.d.statut)) continue;
+    if (x.d.source === "odoo" && !elig.has(x.key)) continue;
+    const P = x.ev.questionsPerso;
+    if (P?.statut === "validees" || P?.statut === "retirees" || (P?.statut === "a_valider" && !process.argv.includes("--force"))) continue;
+    const A = anonymisedDossier({ key: x.key, d: x.d, camp: x.c, logic: null, secret: SECRET });
+    dossiers.push({ id: A.id, campagne: A.campagne, profil: A.profil, questionnaire: A.questionnaire, cv: A.cv.slice(0, 6000),
+      questionsTireesDuCv: QPM.autoQuestions(x.d.cvTexte || "", REF).map(q => q.q), brouillonExistant: P?.statut === "a_valider" });
+  }
+  log("mcp_questions_list", { n: dossiers.length });
+  out({ genereLe: new Date().toISOString(), dossiers, questionsDejaPosees: "Lina pose déjà : présentez-vous ; pourquoi cette spécialité ; un projet universitaire ; une notion de votre domaine ; croissance ou rentabilité ; questions en anglais (présentation, projet, forces et faiblesse, pourquoi le conseil) ; un cas pratique ; motivation pour Matine Consulting ; disponibilité.", consignes: "3 à 5 questions par dossier, en français, chacune liée à un élément précis du CV ou du questionnaire (expérience, projet, compétence, motivation), ouvertes, sans question personnelle (âge, origine, religion, famille, santé), sans le nom du candidat ni d’une personne. Avec 3 à 6 mots-clés attendus et, si utile, une relance. Envoyer avec submit_questions_draft : un brouillon que le recruteur valide sur la fiche." });
+} else if (action === "questions-draft") {
+  // lot 8: a DRAFT of personalised questions (skill /preparer-questions); Lina asks nothing of it before the recruiter
+  // validates it on the sheet. Refused once the interview has started or when the recruiter already decided.
+  needQP();
+  const x = byId(a1), f = stdinJson(), v = QPM.validItems(f.items);
+  if (v.error) fail(1, "questions refusées (rien n’a été enregistré) : " + v.error);
+  if (v.items.length < 3) fail(1, "3 à 5 questions attendues (rien n’a été enregistré)");
+  if (x.d.ivServeur || x.d.iv?.log?.length || ["entretien", "termine"].includes(x.d.statut)) fail(1, "l’entretien a déjà commencé : trop tard pour des questions personnalisées");
+  const P0 = x.ev.questionsPerso; if (P0?.statut === "validees" || P0?.statut === "retirees") fail(1, "le recruteur a déjà décidé pour ce dossier (questions " + (P0.statut === "validees" ? "validées" : "retirées") + ") : rien n’a été modifié");
+  const txt = NORM(v.items.map(i => [i.q, i.relance, i.mots.join(" ")].join(" ")).join(" ")), wordsT = " " + txt.replace(/[^a-z0-9@.+]+/g, " ") + " ";
+  const names = [x.d.prenom, x.d.nom].map(s => NORM(s).replace(/[^a-z0-9]+/g, " ").trim()).filter(s => s.length >= 2);
+  const mail = NORM(x.d.email || "").trim(), digits = String(x.d.tel || x.d.telephone || "").replace(/\D/g, "").slice(-8);
+  if (names.some(n => wordsT.includes(" " + n + " ")) || (mail.length >= 5 && txt.includes(mail)) || (digits.length >= 8 && txt.replace(/\D/g, "").includes(digits))) fail(1, "une question contient le nom ou les coordonnées du candidat (rien n’a été enregistré)");
+  const pth = "evaluations/" + x.key, ev = json(pth) || {}, at = new Date().toISOString();
+  putDocRaw(pth, JSON.stringify({ ...ev, ...(ev.createdAt ? {} : { createdAt: at }), questionsPerso: { statut: "a_valider", source: "claude", items: v.items, at, par: "Claude Code (MCP)" } }));
+  journal("submit_questions_draft", a1, `${v.items.length} question(s) personnalisée(s) proposée(s) (à valider)`);
+  log("mcp_questions_draft", { n: v.items.length });
+  out({ ok: true, id: a1, questions: v.items.length, statut: "brouillon à valider", ouEstIl: "fiche du candidat, carte « Questions personnalisées de l’entretien » : le recruteur corrige, valide ou retire" });
 } else {
-  fail(1, "action inconnue. Actions : stats, status, oral-diag, retention, move-stage, dossier, agreement, vivier, integrity, grids, config-get, config-update, pipeline, feedback-draft");
+  fail(1, "action inconnue. Actions : stats, status, oral-diag, retention, move-stage, dossier, agreement, vivier, integrity, grids, config-get, config-update, pipeline, feedback-draft, questions-list, questions-draft");
 }
 db.close();

@@ -3039,6 +3039,7 @@ $("b-iv").addEventListener("click", async () => {
     J.hidden = 0; J.hiddenMs = 0; J.collages = 0; J.collageCar = 0; J.copies = 0; J.inserts = 0; J.insertCar = 0;
   }
   J.camOk = cam.ok;
+  await persoSetup(resume ? saved : null);
   Object.assign(IV, { timeUp:false, motif:null, warned:{}, maxMin:IV.clock.maxMin, reviewing:false, qReadyAt:0, firstWordAt:0, silencesAvant:resume ? (saved.silencesAvant || []) : [] });
   $("iv-time").classList.add("hidden");
   const mn = $("iv-mode"); mn.classList.toggle("hidden", !(writtenMode() && J.ivModeRaison && J.ivModeRaison !== "campagne"));
@@ -3106,9 +3107,48 @@ async function ivTimeUp(){
   await endInterview();
 }
 /* progress snapshot, so that a reload or a network cut resumes the interview where it stopped */
+/* ---- lot 8: personalised questions WITHOUT AI during the interview (QUESTIONS_PERSO_ENABLED): the questions of this
+   candidate (validated ones prepared with Claude Code before the interview, else worded from the CV) go into part 1,
+   after « présentez-vous »; a keyword tree adds a question after an answer that mentions a theme (2 at most).
+   On a resume, the questions already planned are kept as they were (saved with the interview). */
+const QP = { on:false };
+PUBLIC_CFG.then(c => { QP.on = !!c.questionsPerso; });
+const normQ = (s) => " " + String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ") + " ";
+async function persoSetup(saved){
+  Object.assign(IV, { perso:false, extra:{}, extraAsked:0, treeUsed:[], arbre:[], maxArbre:0 });
+  if (!(await PUBLIC_CFG).questionsPerso || !window.__SELF_HOSTED) return;
+  let r = null; try { r = await candApi("/api/cand/questions-perso?camp=" + encodeURIComponent(J.campId)); } catch { return; }
+  IV.perso = true; IV.arbre = r.arbre || []; IV.maxArbre = r.maxArbre ?? 2;
+  IV.parts = IV.parts.map(P => ({ ...P, core:[...P.core] })); // own copies: the template's questions are never changed
+  if (saved?.perso?.cores?.length === IV.parts.length) {
+    IV.parts.forEach((P, i) => { P.core = saved.perso.cores[i] || P.core; });
+    Object.assign(IV, { extra:saved.perso.extra || {}, extraAsked:saved.perso.extraAsked || 0, treeUsed:saved.perso.treeUsed || [] });
+  } else if (!saved) {
+    const P1 = IV.parts.find(P => P.id === 1) || IV.parts[0], items = (r.items || []).filter(x => x?.q && !P1.core.includes(x.q));
+    if (items.length) {
+      P1.core = [P1.core[0], ...items.map(x => x.q), ...P1.core.slice(1)];
+      P1.sec += 60 * items.length; // the time budget of the part grows with its questions
+      items.forEach(x => { IV.extra[x.q] = { mots:x.mots || [], relance:x.relance || null, source:x.source || "cv" }; });
+    }
+  }
+  IV.totalQ = totalQ(IV.parts);
+}
+// after an answer in French (parts 1-2) that mentions a theme of the tree: its question becomes the next one of the part
+function persoTree(){
+  if (!IV.perso || !IV.arbre.length || IV.treeUsed.length >= IV.maxArbre || !IV.lastCore) return;
+  const P = IV.parts[IV.p]; if (!P || P.langue !== "fr" || ![1, 2].includes(P.id)) return;
+  const last = [...IV.log].reverse().find(m => m.who === "cand"); if (!last?.text) return;
+  if (ivLeft() / 1000 < (IV.parts.length - IV.p) * cfg("reserveQuestionSec") + 60) return; // no time to spare
+  const t = normQ(last.text);
+  const b = IV.arbre.find(x => !IV.treeUsed.includes(x.id) && !P.core.includes(x.question) && x.si.some(k => t.includes(normQ(k))));
+  if (!b) return;
+  P.core.splice(IV.q, 0, b.question); P.sec += 60;
+  IV.extra[b.question] = { mots:b.mots || [], relance:null, source:"arbre:" + b.id }; IV.treeUsed.push(b.id); IV.totalQ = totalQ(IV.parts);
+}
 function saveIV(){
   if (!IV.running) return;
   const iv = { log:IV.log, p:IV.p, q:IV.q, relance:IV.relance, lastCore:IV.lastCore, qNum:IV.qNum, aiTurns:IV.aiTurns,
+    ...(IV.perso ? { perso:{ cores:IV.parts.map(P => P.core), extra:IV.extra, extraAsked:IV.extraAsked, treeUsed:IV.treeUsed } } : {}),
     elapsedSec:Math.round((Date.now() - IV.t0) / 1000), partSec:Math.round((Date.now() - IV.partStart) / 1000),
     silences:IV.silences || 0, reprises:IV.reprises || 0, secours:IV.fallbacks || 0, hidden:J.hidden, hiddenSec:Math.round(J.hiddenMs / 1000), collages:J.collages, collageCar:J.collageCar, copies:J.copies, inserts:J.inserts, insertCar:J.insertCar, visage:FACE.s || null, silencesAvant:IV.silencesAvant || [], at:nowIso() };
   localPut("iv", iv);
@@ -3179,6 +3219,7 @@ async function aiTurn(first){
   if (IV.timeUp || !IV.running) return;
   IV.busy = true; ctrls(); setAv("thinking"); status("");
   $("live").textContent = ""; $("typed").value = ""; $("iv-err").classList.add("hidden");
+  if (!first) persoTree(); // lot 8: a theme of the last answer may add its question to the part
   const P = IV.parts[IV.p]; const elapsed = (Date.now() - IV.partStart) / 1000;
   let next = first ? { pi:0, qi:0, newPart:false } : nextCore();
   if (IV.aiTurns >= 26) next = null;
@@ -3214,10 +3255,11 @@ Réponds UNIQUEMENT avec ce JSON : {"action":"question"|"relance"|"fin","message
     if (action === "relance" && !relanceOk) action = "question";
     if (action === "fin") { IV.log.push({ who:"ai", text:msg, part:P.id, kind:"fin", secours }); $("subtitle").textContent = msg; IV.aiTurns++; IV.busy = false; await say(msg, "fr"); return endInterview(); }
     let lang = P.langue;
-    if (action === "question") { if (next.newPart) { IV.p = next.pi; IV.partStart = Date.now(); } IV.q = next.qi + 1; IV.relance = 0; IV.lastCore = true; IV.qNum++; lang = IV.parts[IV.p].langue; }
+    if (action === "question") { if (next.newPart) { IV.p = next.pi; IV.partStart = Date.now(); } IV.q = next.qi + 1; IV.relance = 0; IV.lastCore = true; IV.qNum++; lang = IV.parts[IV.p].langue; if (IV.extra?.[IV.parts[IV.p].core[IV.q - 1]]) IV.extraAsked++; }
     else { IV.relance++; IV.lastCore = false; }
     IV.aiTurns++; IV.last = { text:msg, lang };
-    IV.log.push({ who:"ai", text:msg, part:IV.parts[IV.p].id, kind:action, secours });
+    const xq = action === "question" ? IV.extra?.[IV.parts[IV.p].core[IV.q - 1]] : null; // lot 8: where a personalised question came from
+    IV.log.push({ who:"ai", text:msg, part:IV.parts[IV.p].id, kind:action, secours, ...(xq ? { perso:xq.source } : {}) });
     saveIV();
     $("subtitle").textContent = msg; $("subtitle").lang = lang;
     $("q-num").textContent = action === "relance" ? "Relance" : "Question " + IV.qNum + " / " + IV.totalQ;
@@ -3270,7 +3312,9 @@ function localRelance(){
   }
   // v3 lot D: the campaign's keywords for this question (with their equivalents), else the bank's for this exact
   // question; follow-up texts in 2-3 variants drawn at random (template texts override the bank's)
-  const N = Relances.notionsOf(J.camp?.motsCles?.[IV.qNum] || null, BANQUES.relances.questions?.[question] || null);
+  // lot 8: a personalised question carries its own keywords; the campaign's keywords stay on the template's numbering
+  const X = IV.extra?.[question];
+  const N = X ? { mots:X.mots, relance:X.relance || null } : Relances.notionsOf(J.camp?.motsCles?.[IV.qNum - (IV.extraAsked || 0)] || null, BANQUES.relances.questions?.[question] || null);
   const r = Relances.decide({ question, reponse:last.text, langue:P.langue, motsCles:N.mots, relanceCiblee:N.relance,
     config:{ minMots:Number(J.camp?.relanceMinMots) || undefined, textes:{ ...(BANQUES.relances.textes || {}), ...(modeleOf(J.camp).relances || {}) } } });
   if (r) IV.lastRelance = r.regle;
@@ -3678,6 +3722,58 @@ function sujetCard(c, camp){
     b.disabled = false;
   };
   const row = el("div"); row.style.cssText = "display:flex;gap:10px;align-items:center;flex-wrap:wrap"; row.append(sel, b, msg); k.append(row);
+  return k;
+}
+/* lot 8 (QUESTIONS_PERSO_ENABLED): the personalised questions of the interview, on the sheet. A draft prepared with
+   Claude Code (/preparer-questions) waits here « à valider »: the recruiter corrects, validates or removes it. Without
+   validated questions, Lina asks the questions worded from the CV. After the interview: the questions actually asked. */
+function questionsCard(c){
+  if (!QP.on || !c.key || c.legacy || c.demo || c.inviteId) return null;
+  const k = card("Questions personnalisées de l’entretien"); k.id = "qperso-card"; k.style.marginBottom = "16px";
+  const body = el("div"); body.append(el("p","small muted","Chargement…")); k.append(body);
+  const asked = (c.transcript?.length ? c.transcript : c.iv?.log || []).filter(m => m.who === "ai" && m.perso);
+  const render = (r) => {
+    body.innerHTML = "";
+    const P = r.perso, started = !!(c.ivServeur || ["entretien","termine"].includes(c.statut) || asked.length);
+    if (started) {
+      body.append(el("p","small", asked.length ? "Questions personnalisées posées pendant l’entretien :" : "Aucune question personnalisée n’a été posée pendant l’entretien."));
+      const ul = el("ul","list"); asked.forEach(m => ul.append(el("li","small", m.text + " (" + (m.perso === "preparee" ? "préparée et validée" : m.perso === "cv" ? "tirée du CV" : "selon une réponse") + ")"))); if (asked.length) body.append(ul);
+      return;
+    }
+    const st = P?.statut;
+    body.append(el("p","small muted", st === "a_valider" ? "Brouillon préparé avec Claude Code, à valider : corrigez, retirez une question en vidant sa case, puis validez. Rien n’est posé au candidat avant votre validation."
+      : st === "validees" ? "Questions validées" + (P.validePar ? " par " + P.validePar : "") + (P.valideAt ? " le " + fmtDate(P.valideAt) : "") + " : Lina les pose après « présentez-vous »."
+      : st === "retirees" ? "Aucune question personnalisée pour ce candidat (retirées)."
+      : "Par défaut, Lina pose ces questions tirées du CV. Vous pouvez les remplacer par les vôtres."));
+    const list = st === "a_valider" || st === "validees" ? P.items : st === "retirees" ? [] : r.auto;
+    const edit = st === "a_valider";
+    const boxes = [];
+    const draw = (editable) => {
+      const wrap = el("div"); wrap.id = "qperso-items";
+      (editable ? [...list, ...Array(Math.max(0, (list.length ? 0 : 3))).fill({ q:"" })] : list).forEach((x, i) => {
+        if (editable) { const t = el("textarea"); t.rows = 2; t.style.width = "100%"; t.value = x.q || ""; t.dataset.mots = (x.mots || []).join(", "); t.setAttribute("aria-label","Question " + (i + 1)); boxes.push({ t, x }); wrap.append(t); }
+        else wrap.append(el("p","small","• " + x.q));
+      });
+      if (!list.length && !editable) wrap.append(el("p","small muted","Aucune question tirée du CV (CV illisible ou sans repère reconnu)."));
+      return wrap;
+    };
+    let zone = draw(edit); body.append(zone);
+    const msg = el("span","small muted"); msg.id = "qperso-msg";
+    const post = async (action, items) => { try { await adminApi("/api/admin/questions-perso", "POST", { key:c.key, action, items }); render(await adminApi("/api/admin/questions-perso?key=" + encodeURIComponent(c.key))); }
+      catch (e) { msg.textContent = "Échec : " + (e.message || "réessayez."); } };
+    const row = el("div"); row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px";
+    const bVal = el("button","btn sm","Valider ces questions"); bVal.id = "qperso-valider";
+    bVal.onclick = () => { const items = boxes.map(b => ({ q:b.t.value.trim(), mots:b.t.dataset.mots ? b.t.dataset.mots.split(",").map(s => s.trim()).filter(Boolean) : [], ...(b.x.relance ? { relance:b.x.relance } : {}) })).filter(x => x.q); if (!items.length) { msg.textContent = "Aucune question à valider : utilisez « Retirer »."; return; } post("valider", items); };
+    const bEdit = el("button","btn ghost sm", st === "validees" ? "Modifier" : "Écrire mes questions"); bEdit.id = "qperso-modifier";
+    bEdit.onclick = () => { boxes.length = 0; const z = draw(true); zone.replaceWith(z); zone = z; bEdit.remove(); row.prepend(bVal); };
+    const bRet = el("button","btn ghost sm","Retirer (aucune question personnalisée)"); bRet.id = "qperso-retirer"; bRet.onclick = () => post("retirer");
+    const bAuto = el("button","link","Revenir aux questions tirées du CV"); bAuto.id = "qperso-auto"; bAuto.onclick = () => post("auto");
+    if (edit) row.append(bVal); else row.append(bEdit);
+    if (st !== "retirees") row.append(bRet);
+    if (st) row.append(bAuto);
+    row.append(msg); body.append(row);
+  };
+  adminApi("/api/admin/questions-perso?key=" + encodeURIComponent(c.key)).then(render).catch(() => { body.innerHTML = ""; body.append(el("p","small muted","Questions personnalisées indisponibles.")); });
   return k;
 }
 function rebuild(){
@@ -4259,7 +4355,7 @@ function renderSheet(id, silent){
   sel.onchange = async () => { try { await saveDecision(c, { ...(c.decision || {}), statut:sel.value, at:nowIso() }); } catch { sel.value = c.decision?.statut || "En attente"; } };
   right.append(lab, sel, el("div","small muted",c.decision?.at ? "Mise à jour le " + fmtDate(c.decision.at) : "Aucune décision enregistrée"));
   hero.append(mid, right); box.append(hero);
-  { const sc = suppCard(c); if (sc) box.append(sc); const dc = doublonCard(c); if (dc) box.append(dc); const sj = sujetCard(c, camp); if (sj) box.append(sj); }
+  { const sc = suppCard(c); if (sc) box.append(sc); const dc = doublonCard(c); if (dc) box.append(dc); const sj = sujetCard(c, camp); if (sj) box.append(sj); const qc = questionsCard(c); if (qc) box.append(qc); }
   if (c.key && c.source === "odoo" && (c.transcript?.length || ["entretien","termine"].includes(c.statut))) box.append(etape2Card(c, camp, g, reco, s));
   if (c.key && !c.legacy && !c.demo) box.append(avisCard(c));
   if (c.key && c.odooId && PIPE.odoo) box.append(odooCard(c));
