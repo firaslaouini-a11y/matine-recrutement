@@ -36,12 +36,12 @@ export function makeReclassement({ db, docData, putDoc, delDoc, bump = () => {},
     }
     return { items: out, cible: T ? { id: T.id, titre: T.c.titre } : null, odooEcriture: !!ecriture?.actif() };
   }
-  async function reclasser(key, { par = "recruteur", simulation = false, odooAussi = true } = {}) {
+  async function reclasser(key, { par = "recruteur", simulation = false, odooAussi = true, memeCommence = false } = {}) {
     const m = KEY_RE.exec(String(key || "")); if (!m) return { key, erreur: "dossier invalide" };
     const [, uid, from] = m, path = `dossiers/${uid}/c/${from}`, d = docData(path);
     if (!d) return { key, erreur: "dossier introuvable" };
     if (d.source !== "odoo" || !Number.isInteger(d.odooId)) return { key, erreur: "dossier non reçu d’Odoo" };
-    if (commence(d)) return { key, erreur: "l’entretien a déjà commencé : reclassement refusé" };
+    if (commence(d) && !memeCommence) return { key, erreur: "l’entretien a déjà commencé : reclassement refusé" };
     const T = cible(); if (!T) return { key, erreur: "campagne Intern introuvable (poste Odoo " + jobIntern + ")" };
     if (T.id === from) return { key, erreur: "déjà dans la campagne Intern" };
     if (docData(`dossiers/${uid}/c/${T.id}`)) return { key, erreur: "un dossier existe déjà dans la campagne Intern pour cette candidature" };
@@ -97,7 +97,9 @@ export function makeReclassement({ db, docData, putDoc, delDoc, bump = () => {},
     return !!(d && d.source === "odoo" && !commence(d) && T && T.id !== m[2] && docData("campagnes/" + m[2])?.typeContrat !== "stage_pfe");
   }
   /* ODOO_TOUT_EN_INTERN: every application received from Odoo goes to the internship campaign, on the platform only (the
-     Odoo job is left as it is). The applications already received, interview not started, are regrouped here. */
+     Odoo job is left as it is). Since 4.15.0 (administrator, 10 December 2026: « nobody applied as analyst or senior »)
+     every application is regrouped, interview started or passed included: the dossier keeps its interview, evaluation and
+     pipeline step. */
   let busyTout = false;
   async function toutEnIntern({ par = "automatique (tout en Intern)" } = {}) {
     if (busyTout) return { enCours: true };
@@ -108,8 +110,7 @@ export function makeReclassement({ db, docData, putDoc, delDoc, bump = () => {},
         const [, uid, , campId] = r.path.split("/"); if (campId === T.id) continue;
         let d; try { d = JSON.parse(r.data); } catch { continue; }
         if (d.demo || d.anonymiseAt || d.source !== "odoo") continue;
-        if (commence(d)) { out.laisses++; continue; }
-        const x = await reclasser(uid + "__" + campId, { par, odooAussi: false });
+        const x = await reclasser(uid + "__" + campId, { par, odooAussi: false, memeCommence: true });
         if (x.ok) out.regroupes++; else out.laisses++;
       }
     } finally { busyTout = false; }

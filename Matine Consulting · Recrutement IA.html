@@ -3602,7 +3602,8 @@ function doublonsOf(L){
 // what the candidate sees as « Poste » (4.12.1): the platform campaign (« Stagiaire (Intern) »), never the Odoo job the
 // application was filed under: that one stays visible to the recruiter only (same rule as the e-mails since 4.11.0)
 const posteCandidat = () => String(J.camp?.titre || J.C?.campagne || "").replace(/^Odoo\s*·\s*/, "").trim();
-const campTitre = (o) => o.odooPoste || ADM.camps.find(x => x.id === o.campagneId)?.titre || o.campagneId || "—";
+// the platform campaign (« Stagiaire (Intern) »), never the Odoo job: every candidate is an intern (4.15.0)
+const campTitre = (o) => String(ADM.camps.find(x => x.id === o.campagneId)?.titre || o.campagne || o.campagneId || "—").replace(/^Odoo\s*·\s*/, "");
 function doublonCard(c){
   const others = ADM.doublons?.get(c.key) || []; if (!others.length) return null;
   const k = card("Déjà candidat"); k.id = "doublon-card"; k.style.marginBottom = "16px";
@@ -4459,7 +4460,7 @@ function renderTable(){
     const pdf = pdfLink(c); if (pdf) nm.append(" ", pdf);
     if (c.email && !c.demo) nm.append(" ", mailLink(c, av));
     const cf = !c.demo && confirmLink(c, av); if (cf) nm.append(" ", cf);
-    who.append(nm, el("div","small muted",(c.ecole || c.odooDiplome || "") + (c.niveau ? " · " + NIVEAUX[c.niveau] : "") + (c.odooPoste ? " · " + c.odooPoste : "")));
+    who.append(nm, el("div","small muted",(c.ecole || c.odooDiplome || "") + (c.niveau ? " · " + NIVEAUX[c.niveau] : "")));
     const g = el("td"); const gb = el("div","gbar"); const t = el("span","t"); const i = el("i"); i.style.width = (x.g.score ?? 0) + "%"; i.style.background = x.g.score == null ? "transparent" : zoneColor(x.g.score, x.camp); t.append(i); gb.append(t, el("b",null,x.g.score == null ? "—" : String(x.g.score))); g.append(gb);
     if (!x.g.complete && x.g.score != null) g.append(el("div","small muted","partiel"));
     const det = el("td"); const mb = el("div","minibars"); mb.title = COMPS.map(k => k.label + " : " + (comps(c)[k.k] ?? "—")).join("\n");
@@ -5923,7 +5924,7 @@ function odooCard(c){
   const k = card("Candidature reçue d’Odoo"); k.id = "odoo-card"; k.style.marginBottom = "16px";
   if (c.odooSupprime) k.append(Object.assign(el("div","alert warn"), { textContent:"Candidature supprimée dans Odoo le " + fmtDate(c.odooSupprime.slice(0,10)) + ". Le dossier est conservé ici : à vous de décider de la suite." }));
   else if (c.odooRetire) k.append(Object.assign(el("div","alert warn"), { textContent:"Candidature retirée (archivée) dans Odoo le " + fmtDate(c.odooRetire.slice(0,10)) + ". Le dossier est conservé ici : à vous de décider de la suite." }));
-  k.append(el("p",null,`Poste dans Odoo : ${c.odooPoste || "—"} · reçue le ${c.odooRecuLe ? fmtDate(c.odooRecuLe.slice(0,10)) : "—"}.`));
+  k.append(el("p",null,`Candidature de stage reçue d’Odoo le ${c.odooRecuLe ? fmtDate(c.odooRecuLe.slice(0,10)) : "—"}.`));
   const ex = [c.odooDiplome && "Diplôme : " + c.odooDiplome, c.odooProfil && "Profil : " + c.odooProfil, c.odooAnneesExp && "Expérience : " + c.odooAnneesExp + " an(s)", c.odooAnneesConseil && "dont conseil : " + c.odooAnneesConseil + " an(s)", c.odooSource && "Source : " + c.odooSource].filter(Boolean);
   if (ex.length) k.append(el("p","small muted","Selon Odoo · " + ex.join(" · ")));
   const row = el("div"); row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin:8px 0";

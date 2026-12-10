@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 4.15.0 (10 décembre 2026) : tous les candidats en stagiaire, entretien passé compris
+
+- **Regroupement complet en Stagiaire (Intern)** (`ODOO_TOUT_EN_INTERN`) : les candidatures dont l’entretien a commencé ou est passé sont aussi regroupées (avant : laissées sur leur poste). Le dossier garde son entretien, son évaluation et son étape du recrutement. Toujours sur la plateforme seulement : rien n’est écrit dans Odoo.
+- **Espace recruteur :** l’offre affichée est partout la campagne de la plateforme (« Stagiaire (Intern) »), plus le poste Odoo (Analyste, Senior…) : listes, contacts prioritaires, fiche (« Candidature de stage reçue d’Odoo le … »).
+- Envoyé sans tests, à la demande de l’administrateur.
+
 ## 4.14.0 (10 décembre 2026) : démarrage de l’entretien et chargement des dossiers plus rapides
 
 - **Espace recruteur :** les dossiers sont lus par lots (`getMany`, au plus 100 par appel, recruteur seulement, chemins vérifiés), au lieu d’une lecture par dossier ; repli dossier par dossier si la lecture groupée échoue.
