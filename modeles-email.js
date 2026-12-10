@@ -1,5 +1,6 @@
-/* E-mails prepared for the candidates (opened in the recruiter's own mail software, sent by the recruiter: the platform never
-   sends anything). The recruiter edits them in the recruiter space (onglet Avis CV, « Modèles d'e-mails »); they are kept in
+/* E-mails prepared for the candidates (opened in the recruiter's own mail software, sent by the recruiter). One exception,
+   decided by the administrator on 10 December 2026: « fin_parcours » is sent by the platform itself (server.js) when the
+   candidate completes the path (interview with Lina and reasoning test). The recruiter edits them in the recruiter space (onglet Avis CV, « Modèles d'e-mails »); they are kept in
    the setting « modeles_email ». Variables between braces are replaced when the e-mail is prepared. */
 export const VARIABLES = {
   prenom: "prénom du candidat",
@@ -29,8 +30,13 @@ export const MODELES_DEFAUT = {
     objet: "Ton entretien avec Lina : {date_entretien}",
     corps: "Bonjour {prenom},\n\nNous te confirmons ton entretien avec Lina le {date_entretien} (heure de Tunis), pour ta candidature de stage « {poste} ».\n\nLe jour J, ouvre ton lien personnel, 10 minutes avant l’heure au plus tôt, puis clique sur « Commencer mon entretien » :\n\n{lien}\n\nL’entretien dure environ 20 minutes. Prévois un ordinateur avec Chrome ou Edge, un micro et un endroit calme. Tu peux aussi changer de créneau depuis ce même lien.\n\nÀ très bientôt,\n{signature}",
   },
+  fin_parcours: {
+    titre: "Fin du parcours (envoyé automatiquement par la plateforme)",
+    objet: "Ta candidature de stage chez Matine Consulting : parcours terminé",
+    corps: "Bonjour {prenom},\n\nMerci d’avoir passé ton entretien avec Lina et le test de raisonnement pour ta candidature de stage « {poste} ».\n\nNous te confirmons que ton parcours est terminé : ton dossier est complet et a bien été transmis à l’équipe recrutement de Matine Consulting, qui l’étudie et reviendra vers toi.\n\nTu n’as rien d’autre à faire pour le moment.\n\n{signature}",
+  },
 };
-const TYPES = ["invitation", "refus", "confirmation"];
+const TYPES = ["invitation", "refus", "confirmation", "fin_parcours"];
 // the templates in use: the recruiter's version where it exists, the default otherwise
 export function modelesDe(raw) {
   let m = {}; try { m = raw ? JSON.parse(raw) : {}; } catch {}

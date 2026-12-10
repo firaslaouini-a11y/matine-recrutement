@@ -33,6 +33,7 @@ import { routeLina } from "./routes/lina.js";
 import { routeCandidat } from "./routes/candidat.js";
 import { estDocCandidat, avecNomMajuscules } from "./noms.js";
 import { makeSuivi } from "./suivi-entretiens.js";
+import { modelesDe } from "./modeles-email.js";
 import { apiV1 } from "./routes/api-externe.js";
 import { makeLogger, dirSize, backupNow, listBackups, retentionScan, anonymiseApplication, deleteCandidate, purgePipelineOfUid } from "./ops.js";
 
@@ -369,6 +370,7 @@ function freezeAnswers(log, prevAns) {
 function guardInterview(p, prev, data) {
   const m = DOSSIER_RE.exec(p); if (!m) return;
   if (prev?.ivServeur) data.ivServeur = { ...prev.ivServeur }; else delete data.ivServeur; // server-owned field
+  if (prev?.mailFinParcours) data.mailFinParcours = prev.mailFinParcours; else delete data.mailFinParcours; // server-owned (4.17.0)
   // the recruitment stage is moved by the recruiter only: a candidate's write can never change it
   if (prev?.etape) data.etape = prev.etape; else delete data.etape;
   // the questions of the reasoning test are drawn by the server (/api/lt/start): never chosen by the candidate
@@ -545,11 +547,27 @@ const RETRY_DELAYS = [30000, 300000];
 function validWebhookUrl(u) {
   try { const x = new URL(u); return x.protocol === "https:" || (process.env.WEBHOOK_ALLOW_HTTP === "true" && x.protocol === "http:"); } catch { return false; }
 }
+/* 4.17.0 (administrator, 10 December 2026): when a candidate completes the path (interview with Lina and reasoning test),
+   the platform itself e-mails a confirmation (template « fin_parcours », editable by the recruiter). Once per dossier
+   (field mailFinParcours, server-owned), never for a demo dossier; the outcome is journaled without the address. */
+async function mailFinParcours(p) {
+  const d = docData(p); if (!d || d.demo || d.mailFinParcours || !MAIL_ON || !EMAIL_RE.test(String(d.email || ""))) return;
+  const raw = db.prepare("SELECT v FROM settings WHERE k = 'modeles_email'").get()?.v || null, M = modelesDe(raw), m = M.fin_parcours;
+  const camp = docData("campagnes/" + p.split("/")[3]);
+  const v = { prenom: String(d.prenom || "").replace(/[\r\n<>]/g, " ").trim().slice(0, 60), poste: String(camp?.titre || d.campagne || "").replace(/^Odoo\s*·\s*/, ""), signature: M.signature };
+  const fill = (t) => String(t || "").replace(/\{([a-z_]+)\}/g, (x, k) => v[k] ?? "");
+  // marked before sending: a second completion event never sends twice
+  const cur = docData(p); if (!cur || cur.mailFinParcours) return;
+  q.put.run(p, p.split("/").slice(0, -1).join("/"), JSON.stringify({ ...cur, mailFinParcours: { at: new Date().toISOString(), statut: "en_cours" } }), Date.now());
+  const ok = await sendMail(String(d.email).trim(), fill(m.objet), fill(m.corps)).catch(() => false);
+  const now2 = docData(p); if (now2) { q.put.run(p, p.split("/").slice(0, -1).join("/"), JSON.stringify({ ...now2, mailFinParcours: { at: new Date().toISOString(), statut: ok ? "envoye" : "echec" } }), Date.now()); bump(); }
+  journal("plateforme", "mail_fin_parcours", opaqueId(p.split("/")[1] + "__" + p.split("/")[3], ADMIN_PASSWORD), ok ? "e-mail de fin de parcours envoyé" : "e-mail de fin de parcours : échec de l’envoi");
+}
 function detectEvents(p, prev, next) {
   const s = p.split("/");
   if (s[0] === "dossiers" && s[2] === "c" && s.length === 4) {
     const key = s[1] + "__" + s[3];
-    if (next.statut === "termine" && prev?.statut !== "termine") emit("candidate.completed", key);
+    if (next.statut === "termine" && prev?.statut !== "termine") { emit("candidate.completed", key); mailFinParcours(p).catch(() => {}); }
     if (next.rdv?.statut === "confirme" && prev?.rdv?.statut !== "confirme") emit("interview.scheduled", key);
   }
   if (s[0] === "evaluations" && s.length === 2) {

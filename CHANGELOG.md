@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 4.17.0 (10 décembre 2026) : e-mail de confirmation en fin de parcours, plus d’offre de compte
+
+- **Écran final :** le bouton « Créer mon compte pour suivre ma candidature » est retiré ; le texte annonce l’e-mail de confirmation (« Un e-mail de confirmation vous est envoyé à … »).
+- **E-mail automatique de fin de parcours** (décision de l’administrateur) : quand le candidat termine son parcours (entretien avec Lina et test de raisonnement), la plateforme lui envoie elle-même une confirmation :
+  - nouveau modèle « Fin du parcours », modifiable par le recruteur avec les autres (onglet Avis CV, « Modèles d’e-mails ») ;
+  - une seule fois par dossier (champ `mailFinParcours`, tenu par le serveur : envoyé ou échec), jamais pour un dossier de démonstration ;
+  - envoi par le relais du serveur (alwaysdata) ; chaque envoi est noté au journal, sans l’adresse.
+- Seule exception à la règle « la plateforme n’envoie rien aux candidats » : les autres e-mails restent préparés pour le recruteur.
+- Tests : `lot-aj` (9), `lot-v`.
+
 ## 4.16.0 (10 décembre 2026) : relais de la dictée quand la dictée de l’ordinateur n’entend rien
 
 - **Défaut corrigé :** dans Chrome, la dictée sur l’ordinateur se disait disponible mais ne renvoyait aucun texte, micro autorisé : « Rien entendu » au test du micro, rien de transcrit pendant l’entretien, sans issue.
