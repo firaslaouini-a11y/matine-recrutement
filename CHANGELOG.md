@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## 4.11.0 (10 décembre 2026) : tous les candidats en Intern sur la plateforme, e-mails de stage
+
+- **Interrupteur `ODOO_TOUT_EN_INTERN`** (désactivé par défaut) :
+  - chaque candidature reçue d'Odoo va dans la campagne Intern, quel que soit son poste dans Odoo (Analyste, Senior…) ;
+  - après chaque synchronisation, les dossiers déjà reçus dont l'entretien n'a pas commencé y sont regroupés ;
+  - **la plateforme seule change : rien n'est écrit dans Odoo**, qui garde le poste d'origine. Ce poste reste visible sur le dossier ;
+  - chaque regroupement est noté au journal (« regroupement_intern »).
+- **E-mails :**
+  - objet « Ta candidature de stage chez Matine Consulting » (invitation et refus) ;
+  - confirmation : « pour ta candidature de stage « {poste} » » ;
+  - refus : « pour une autre opportunité » ;
+  - `{poste}` vaut la campagne de la plateforme (« Stagiaire (Intern) ») et plus le poste Odoo, dans les e-mails de la plateforme comme dans ceux du pipeline ;
+  - un modèle déjà personnalisé par le recruteur garde sa version.
+- Tests : `lot-ag` (28).
+
 ## 4.10.6 (10 décembre 2026) : deux cases seulement, dans le cadre gris
 
 - Les deux autorisations obligatoires (« J'accepte ces conditions », « J'ai lu l'information sur mes données ») et le lien vers le détail sont dans le cadre gris, sous les quatre points.

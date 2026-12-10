@@ -14,7 +14,7 @@ const PORT = 3400, FAKE = 3401, BASE = `http://localhost:${PORT}`, PW = "Test-Ma
 const PROD = "https://matine-recrutement.alwaysdata.net";
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 // the switches copied from production (behaviour only; secrets and the Odoo access are never copied)
-const SWITCHES = ["PIPELINE_V2_ENABLED", "ODOO_SYNC_ENABLED", "ODOO_AUTO_CAMPAGNE", "INTERVIEWERS_ENABLED", "KANBAN_ENABLED", "POSTULER_URL", "STAGE_URL", "ODOO_SYNC_MINUTES", "CANDIDAT_LIEN_SEUL_ENABLED", "DICTEE_CLOUD_ENABLED", "QUESTIONS_PERSO_ENABLED", "ODOO_RECLASSEMENT_ENABLED", "ODOO_RECLASSEMENT_AUTO"];
+const SWITCHES = ["PIPELINE_V2_ENABLED", "ODOO_SYNC_ENABLED", "ODOO_AUTO_CAMPAGNE", "INTERVIEWERS_ENABLED", "KANBAN_ENABLED", "POSTULER_URL", "STAGE_URL", "ODOO_SYNC_MINUTES", "CANDIDAT_LIEN_SEUL_ENABLED", "DICTEE_CLOUD_ENABLED", "QUESTIONS_PERSO_ENABLED", "ODOO_RECLASSEMENT_ENABLED", "ODOO_RECLASSEMENT_AUTO", "ODOO_TOUT_EN_INTERN"];
 
 function prodSwitches() {
   const f = path.join(APP, ".env.production"); if (!fs.existsSync(f)) throw new Error(".env.production introuvable");

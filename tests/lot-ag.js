@@ -147,6 +147,19 @@ const CV = "Licence en gestion, Université de Sousse. Compétences : Excel, Pow
       const sansSignal = d.prepare("SELECT key FROM odoo_links WHERE odoo_id = 1008").get()?.key || "";
       ok("mode automatique : dossier en Intern ; le dossier sans signal (1008) n'est pas touché", ok3 && sansSignal.endsWith("__odoo-35") && !writes.slice(wB).some(w => w.ids.join() === "1008"), sansSignal);
       d.close(); }
+    /* ---- ODOO_TOUT_EN_INTERN: every candidate is an intern on the platform, the Odoo job is left as it is */
+    for (const a of APPS) a.job_id = [a.id === 1003 ? 41 : 35, a.id === 1003 ? "Intern" : "Analyste A1"];
+    const wT = writes.length;
+    const DT = path.join(__dirname, "lot-ag-data-3177"); fs.rmSync(DT, { recursive: true, force: true }); fs.mkdirSync(DT);
+    procs.push(spawn(process.execPath, [path.join(APP, "server.js")], { cwd: APP, env: { ...process.env, DATA_DIR: DT, ADMIN_PASSWORD: PW, ADMIN_USER: "recruteur", ANTHROPIC_API_KEY: "", COOKIE_SECURE: "false", PORT: "3177", PIPELINE_V2_ENABLED: "true", INTERVIEWERS_ENABLED: "false",
+      ODOO_ENABLED: "", ODOO_DEPUIS: "", ODOO_URL: `http://localhost:${srv.address().port}`, ODOO_DB: "matine", ODOO_USER: "tech", ODOO_PASSWORD: "x", ODOO_SYNC_SINCE: "2026-11-20", ODOO_SYNC_ENABLED: "true", KANBAN_ENABLED: "false",
+      CANDIDAT_LIEN_SEUL_ENABLED: "true", ODOO_TOUT_EN_INTERN: "true" } }));
+    let tous = null;
+    for (let i = 0; i < 80; i++) { await sleep(500); try { const d = new DatabaseSync(path.join(DT, "recrutement.sqlite"), { readOnly: true }); tous = d.prepare("SELECT path FROM docs WHERE path GLOB 'dossiers/*/c/*' AND path NOT GLOB 'dossiers/*/c/*/*'").all().map(r => r.path.split("/")[3]); d.close(); if (tous.length >= 7) break; } catch {} }
+    ok("tout en Intern : chaque candidature reçue d'Odoo (Analyste comprise) est dans la campagne Intern", !!tous && tous.length === 7 && tous.every(c => c === "odoo-41"), JSON.stringify(tous));
+    ok("tout en Intern : aucune écriture dans Odoo (le poste Odoo reste Analyste)", writes.length === wT && APPS.filter(a => a.id !== 1003).every(a => a.job_id[0] === 35));
+    { const d = new DatabaseSync(path.join(DT, "recrutement.sqlite"), { readOnly: true }); const r = d.prepare("SELECT data FROM docs WHERE path GLOB 'dossiers/*/c/odoo-41' AND json_extract(data, '$.odooId') = 1002").get(); d.close();
+      ok("tout en Intern : le poste Odoo d'origine reste visible sur le dossier", r && JSON.parse(r.data).odooPoste === "Analyste A1", r?.data?.slice(0, 200)); }
     ok("pas d'erreur JavaScript", errors.length === 0, errors.join(" | "));
   } catch (e) { results.push("CRASH " + (e.stack || e)); }
   for (const b of browsers) await b.close().catch(() => {}); procs.forEach(p => p.kill()); srv.close();

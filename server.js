@@ -719,7 +719,9 @@ const ODOO_SYNC = ODOO ? makeOdooSync({ db, docData, putDoc: (p, data) => q.put.
   journal: (...a) => journal(...a), opaque: (k) => opaqueId(k, ADMIN_PASSWORD), uploadsDir: UPLOADS, onDossier: (k, o) => { try { AVIS.proposer(k, o); } catch {} try { SCORES.calculer(k, o); } catch {} }, maxCvBytes: (Number(setting("cv_max_mb")) || 5) * 1048576, log: (e, f) => LOG.log("error", e, f),
   cfg: { url: process.env.ODOO_URL || "", db: process.env.ODOO_DB || "", user: process.env.ODOO_USER || "", password: process.env.ODOO_PASSWORD || "",
     enabled: ODOO_SYNC_ON, autoCampagne: !/^(0|false|no|non)$/i.test(String(process.env.ODOO_AUTO_CAMPAGNE || "").trim()), since: /^\d{4}-\d{2}-\d{2}/.test(ODOO_SINCE) ? String(ODOO_SINCE).slice(0, 10) + " 00:00:00" : "",
-    pollMin: Math.min(60, Math.max(1, Number(process.env.ODOO_SYNC_MINUTES || process.env.ODOO_TOUTES_LES_MINUTES) || 5)) } }) : null;
+    pollMin: Math.min(60, Math.max(1, Number(process.env.ODOO_SYNC_MINUTES || process.env.ODOO_TOUTES_LES_MINUTES) || 5)),
+    // ODOO_TOUT_EN_INTERN: every applicant received goes to the internship campaign (the Odoo job is left as it is)
+    forceCampagne: () => TOUT_INTERN ? (RECLASS?.cible()?.id || null) : null } }) : null;
 /* reclassification into the internship campaign (10 December 2026): the ONLY write in Odoo, the applicant's job
    (odoo-ecriture.js), on the recruiter's click. Switch ODOO_RECLASSEMENT_ENABLED, off by default. */
 const ODOO_ECRITURE = makeOdooEcriture({ url: process.env.ODOO_URL || "", db: process.env.ODOO_DB || "", user: process.env.ODOO_USER || "", password: process.env.ODOO_PASSWORD || "",
@@ -730,8 +732,10 @@ const RECLASS = ODOO ? makeReclassement({ db, docData, putDoc: (p, data) => q.pu
 // automatic reclassification (ODOO_RECLASSEMENT_AUTO, with ODOO_RECLASSEMENT_ENABLED): after each synchronisation, the
 // motivations not yet read are read (read only), then every application with a STRONG internship signal is reclassified
 const RECLASS_AUTO = !!RECLASS && FLAG(process.env.ODOO_RECLASSEMENT_AUTO);
+const TOUT_INTERN = ODOO && FLAG(process.env.ODOO_TOUT_EN_INTERN); // 10 December 2026: every candidate is an intern on the platform
 async function syncPuisReclasse() {
   await ODOO_SYNC.run().catch(() => {});
+  if (TOUT_INTERN) { try { const r = await RECLASS.toutEnIntern(); if (r.regroupes) LOG.log("info", "tout_en_intern", { regroupes: r.regroupes, laisses: r.laisses }); } catch (e) { LOG.log("error", "tout_en_intern", { msg: String(e.message).slice(0, 200) }); } }
   if (!RECLASS_AUTO) return;
   try { await ODOO_SYNC.lireMotivations(300); } catch {}
   try { const r = await RECLASS.auto(); if (r.reclasses || r.refuses) LOG.log("info", "reclassement_auto", { reclasses: r.reclasses, refuses: r.refuses }); } catch (e) { LOG.log("error", "reclassement_auto", { msg: String(e.message).slice(0, 200) }); }

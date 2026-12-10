@@ -33,7 +33,7 @@ export function makeStore({ db, docData, putDoc, bump = () => {}, journal = () =
     const lien = String((typeof publicUrl === "function" ? publicUrl() : publicUrl) || "").replace(/\/$/, "") + "/#espace";
     const prenom = String(x.d.prenom || "").replace(/(https?:\/\/|www\.)\S*/gi, "").replace(/[\r\n<>]/g, " ").trim().slice(0, 60);
     const dest = /^[^\s@<>,;"']{1,64}@[^\s@<>,;"']{1,190}\.[A-Za-z]{2,24}$/.test(String(x.d.email || "").trim()) ? String(x.d.email).trim() : null;
-    const f = PL.fillTemplate(t, { prenom, poste: x.c.titre || x.d.campagne || "", lien, etape: extra.etape || "", date: extra.date || "" });
+    const f = PL.fillTemplate(t, { prenom, poste: String(x.c.titre || x.d.campagne || "").replace(/^Odoo\s*·\s*/, ""), lien, etape: extra.etape || "", date: extra.date || "" });
     const r = db.prepare("INSERT INTO email_queue(key, modele, destinataire, objet, corps, statut, cree_par, cree_at, maj_at) VALUES(?, ?, ?, ?, ?, 'brouillon', ?, ?, ?)").run(x.key, modele, dest, f.objet, f.corps, par, Date.now(), Date.now());
     return Number(r.lastInsertRowid);
   }

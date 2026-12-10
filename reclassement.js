@@ -36,7 +36,7 @@ export function makeReclassement({ db, docData, putDoc, delDoc, bump = () => {},
     }
     return { items: out, cible: T ? { id: T.id, titre: T.c.titre } : null, odooEcriture: !!ecriture?.actif() };
   }
-  async function reclasser(key, { par = "recruteur", simulation = false } = {}) {
+  async function reclasser(key, { par = "recruteur", simulation = false, odooAussi = true } = {}) {
     const m = KEY_RE.exec(String(key || "")); if (!m) return { key, erreur: "dossier invalide" };
     const [, uid, from] = m, path = `dossiers/${uid}/c/${from}`, d = docData(path);
     if (!d) return { key, erreur: "dossier introuvable" };
@@ -47,28 +47,30 @@ export function makeReclassement({ db, docData, putDoc, delDoc, bump = () => {},
     if (docData(`dossiers/${uid}/c/${T.id}`)) return { key, erreur: "un dossier existe déjà dans la campagne Intern pour cette candidature" };
     const to = uid + "__" + T.id;
     if (simulation) return { key, simulation: true, de: d.odooPoste || from, vers: T.c.titre, odoo: !!ecriture?.actif() };
-    // 1. Odoo first
-    let odoo;
-    try { odoo = await ecriture.changerPoste(d.odooId, jobIntern); }
-    catch (e) { journal(par, "reclassement_refuse", opaque(key), "Odoo : " + String(e.message).slice(0, 160)); return { key, erreur: "Odoo : " + e.message }; }
+    // 1. Odoo first (unless the platform alone regroups: ODOO_TOUT_EN_INTERN keeps the Odoo job as it is)
+    let odoo = { job: d.odooPoste || null, inchange: true };
+    if (odooAussi) {
+      try { odoo = await ecriture.changerPoste(d.odooId, jobIntern); }
+      catch (e) { journal(par, "reclassement_refuse", opaque(key), "Odoo : " + String(e.message).slice(0, 160)); return { key, erreur: "Odoo : " + e.message }; }
+    }
     // 2. the platform, in one transaction
     const at = new Date(now()).toISOString();
     db.exec("BEGIN");
     try {
-      const nd = { ...d, campagneId: T.id, campagne: T.c.titre || T.id, odooPoste: odoo.job || d.odooPoste, reclasse: { de: from, dePoste: d.odooPoste || null, at, par } };
+      const nd = { ...d, campagneId: T.id, campagne: T.c.titre || T.id, odooPoste: odoo.job || d.odooPoste, reclasse: { de: from, dePoste: d.odooPoste || null, at, par, odoo: !odoo.inchange } };
       putDoc(`dossiers/${uid}/c/${T.id}`, JSON.stringify(nd)); delDoc(path);
       const ix = docData(`dossiers/${uid}`) || { createdAt: at, etats: {} }, etats = { ...(ix.etats || {}) }; etats[T.id] = etats[from] || d.statut || "invite"; delete etats[from];
       putDoc(`dossiers/${uid}`, JSON.stringify({ ...ix, etats, maj: at }));
       const ev = docData("evaluations/" + key); if (ev) { putDoc("evaluations/" + to, JSON.stringify(ev)); delDoc("evaluations/" + key); }
       for (const t of TABLES) { try { db.prepare(`UPDATE ${t} SET key = ? WHERE key = ?`).run(to, key); } catch {} }
-      try { db.prepare("UPDATE odoo_links SET job_id = ?, job_nom = ? WHERE key = ?").run(jobIntern, odoo.job || null, to); } catch {}
+      if (!odoo.inchange) { try { db.prepare("UPDATE odoo_links SET job_id = ?, job_nom = ? WHERE key = ?").run(jobIntern, odoo.job || null, to); } catch {} }
       try { db.prepare("DELETE FROM score_cv WHERE key = ?").run(key); } catch {}
       db.exec("COMMIT");
     } catch (e) { db.exec("ROLLBACK"); journal(par, "reclassement_erreur", opaque(key), "plateforme : " + String(e.message).slice(0, 160) + " (Odoo déjà modifié : à vérifier)"); return { key, erreur: "plateforme : " + e.message + " (le poste a été changé dans Odoo : à vérifier)" }; }
     try { avis?.proposer(to, { force: true }); } catch {}
     try { scores?.calculer(to, { force: true }); } catch {}
     bump();
-    journal(par, "reclassement", opaque(to), `candidature reclassée en stage : ${d.odooPoste || from} → ${T.c.titre} (poste changé dans Odoo : ${odoo.job})`);
+    journal(par, odoo.inchange ? "regroupement_intern" : "reclassement", opaque(to), odoo.inchange ? `candidature regroupée en stage sur la plateforme : ${d.odooPoste || from} → ${T.c.titre} (poste Odoo inchangé)` : `candidature reclassée en stage : ${d.odooPoste || from} → ${T.c.titre} (poste changé dans Odoo : ${odoo.job})`);
     return { key, ok: true, nouvelleCle: to, vers: T.c.titre };
   }
   /* automatic mode (decided by the administrator on 10 December 2026): every application with a STRONG signal (the
@@ -94,5 +96,24 @@ export function makeReclassement({ db, docData, putDoc, delDoc, bump = () => {},
     const d = docData(`dossiers/${m[1]}/c/${m[2]}`), T = cible();
     return !!(d && d.source === "odoo" && !commence(d) && T && T.id !== m[2] && docData("campagnes/" + m[2])?.typeContrat !== "stage_pfe");
   }
-  return { liste, reclasser, cible, auto, reclassable };
+  /* ODOO_TOUT_EN_INTERN: every application received from Odoo goes to the internship campaign, on the platform only (the
+     Odoo job is left as it is). The applications already received, interview not started, are regrouped here. */
+  let busyTout = false;
+  async function toutEnIntern({ par = "automatique (tout en Intern)" } = {}) {
+    if (busyTout) return { enCours: true };
+    const T = cible(); if (!T) return { regroupes: 0, erreur: "campagne Intern introuvable" };
+    busyTout = true; const out = { regroupes: 0, laisses: 0 };
+    try {
+      for (const r of db.prepare("SELECT path, data FROM docs WHERE path GLOB 'dossiers/*/c/*' AND path NOT GLOB 'dossiers/*/c/*/*'").all()) {
+        const [, uid, , campId] = r.path.split("/"); if (campId === T.id) continue;
+        let d; try { d = JSON.parse(r.data); } catch { continue; }
+        if (d.demo || d.anonymiseAt || d.source !== "odoo") continue;
+        if (commence(d)) { out.laisses++; continue; }
+        const x = await reclasser(uid + "__" + campId, { par, odooAussi: false });
+        if (x.ok) out.regroupes++; else out.laisses++;
+      }
+    } finally { busyTout = false; }
+    return out;
+  }
+  return { liste, reclasser, cible, auto, reclassable, toutEnIntern };
 }

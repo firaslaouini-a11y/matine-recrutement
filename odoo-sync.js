@@ -149,7 +149,8 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
       if (l?.statut !== "retire_odoo") { putLink({ odoo_id: rec.id, key: null, statut: "retire_odoo", job_id: job.id, job_nom: job.nom || "(sans poste)", cv_att: null, odoo_etape: etape, odoo_write: rec.write_date, created_at: l?.created_at || t, updated_at: t }); event("candidature", rec.id, "retire_odoo", "archivée dans Odoo avant sa réception : ignorée"); }
       return;
     }
-    let campId = postes()[jobKey(job.id)] || null;
+    // ODOO_TOUT_EN_INTERN (10 December 2026): every applicant goes to the internship campaign, whatever its Odoo job
+    let campId = (typeof cfg.forceCampagne === "function" && cfg.forceCampagne()) || postes()[jobKey(job.id)] || null;
     if (campId && !docData("campagnes/" + campId)) campId = null; // the linked campaign was deleted
     if (!campId && cfg.autoCampagne) campId = await autoCampagne(job);
     if (!campId) {
