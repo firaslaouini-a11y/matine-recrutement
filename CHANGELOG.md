@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 4.11.1 (10 décembre 2026) : point « Vos données » retiré de l'écran d'autorisations
+
+- Le cadre gris ne garde que trois points : Texte seulement, Décision humaine, Équité. Les informations sur les données (conservation, droits, INPDP) restent dans « Lire l'information sur vos données », sous la case « J'ai lu ».
+
 ## 4.11.0 (10 décembre 2026) : tous les candidats en Intern sur la plateforme, e-mails de stage
 
 - **Interrupteur `ODOO_TOUT_EN_INTERN`** (désactivé par défaut) :

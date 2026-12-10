@@ -92,7 +92,8 @@ const imp = (f) => import(require("url").pathToFileURL(path.join(APP, f)).href);
     const waitFor = async (page, fn, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn).catch(() => false)) return true; await sleep(150); } return false; };
     const ctx = await browser.createBrowserContext(); const pc = await ctx.newPage(); pc.on("pageerror", e => errors.push(e.message)); pc.on("dialog", d => d.accept());
     await pc.goto(BASE + "/l/" + await linkOf(k1));
-    ok("consentement : « en demander la suppression », traité par l'équipe recrutement", await waitFor(pc, () => /en demander la suppression/.test(document.getElementById("k-keep-droits").textContent) && /traite la demande/.test(document.getElementById("k-keep-droits").textContent)));
+    // 10 December 2026: the « Vos données » point is gone from the screen; the rights stay in the folded information
+    ok("consentement : plus de point « Vos données » ; droits (suppression sur demande, traitée par l'équipe recrutement) dans l'information", await waitFor(pc, () => !document.getElementById("k-keep-droits") && !/Vos données\./.test(document.querySelector(".consent-points").textContent) && /suppression/.test(document.getElementById("k-info-droits").textContent) && /traitée par l’équipe recrutement/.test(document.getElementById("k-info-droits").textContent)));
     ok("information : le CV PDF déposé sur mymatine.com est conservé ; droits sur demande", await pc.evaluate(() => /mymatine\.com/.test(document.getElementById("k-info-cv").textContent) && /traitée par l’équipe recrutement/.test(document.getElementById("k-info-droits").textContent)));
     ok("pied de page : « Mon espace candidat (avec votre lien personnel) »", await pc.evaluate(() => /lien personnel/.test(document.getElementById("foot-esp").textContent)));
     await pc.goto(BASE + "/#espace");

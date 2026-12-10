@@ -802,9 +802,7 @@ table.t.compact{min-width:0}
         <ul class="consent-points">
           <li><b>Texte seulement.</b> Vos réponses sont transcrites <span id="k-data-stt">sur votre ordinateur (vous voyez le texte s’afficher)</span> ; aucune vidéo ni aucun son n’est enregistré.</li>
           <li id="lina-transparence"><b>Décision humaine.</b> Lina conduit un entretien guidé et automatisé. Personne ne vous écoute en direct ; chaque étape est revue et validée par un membre de l’équipe RH, qui prend seul la décision.</li>
-          <li><b>Équité.</b> Seuls sont comptés les sorties d’onglet, les textes collés et une caméra masquée.</li>
-          <li><b>Vos données.</b> Réservées à ce recrutement, anonymisées après <span class="ret-m">12</span> mois ; <span id="k-keep-droits">accès, rectification ou suppression sur demande à l’équipe recrutement, qui traite la demande.</span></li>
-        </ul>
+          <li><b>Équité.</b> Seuls sont comptés les sorties d’onglet, les textes collés et une caméra masquée.</li>        </ul>
         <div class="consent-checks">
           <label class="check"><input type="checkbox" id="k-data"> <span><b style="color:var(--ink)">J’accepte</b> ces conditions.</span></label>
           <label class="check"><input type="checkbox" id="k-keep"> <span><b style="color:var(--ink)">J’ai lu</b> l’information sur mes données.</span></label>
@@ -2189,7 +2187,7 @@ PUBLIC_CFG.then(c => {
   if (!CAND_CFG.lienSeul) return;
   $("foot-esp").textContent = "(avec votre lien personnel)";
   $("esp-lede").textContent = "Suivez l’avancement de votre candidature avec le lien personnel reçu par e-mail.";
-  $("k-keep-droits").textContent = "vous pouvez les consulter, les rectifier ou en demander la suppression depuis « Mon espace candidat » ; l’équipe recrutement traite la demande.";
+  if ($("k-keep-droits")) $("k-keep-droits").textContent = "vous pouvez les consulter, les rectifier ou en demander la suppression depuis « Mon espace candidat » ; l’équipe recrutement traite la demande."; // the « Vos données » point was removed on 10 December 2026
   $("k-info-cv").textContent = "CV (PDF déposé sur mymatine.com et son texte)";
   $("k-info-droits").textContent = "accès, rectification, opposition, suppression, sur demande (« Mon espace candidat » ou par écrit), traitée par l’équipe recrutement";
   if (typeof curView !== "undefined" && curView === "espace") renderEspace();
