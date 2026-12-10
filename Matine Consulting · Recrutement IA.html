@@ -2000,7 +2000,7 @@ async function openJourney(h){
   J.odoo = J.C?.source === "odoo";
   if (J.odoo) {
     $("cj-title").textContent = "Bienvenue " + (J.C.prenom || "");
-    $("offer-desc").textContent = (J.C.odooPoste ? "Poste : " + J.C.odooPoste + ". " : "") + "Votre CV a bien été reçu. Il vous reste trois étapes : réserver votre entretien, passer l’entretien avec Lina (environ 20 minutes), puis un court test de raisonnement.";
+    $("offer-desc").textContent = (posteCandidat() ? "Poste : " + posteCandidat() + ". " : "") + "Votre CV a bien été reçu. Il vous reste trois étapes : réserver votre entretien, passer l’entretien avec Lina (environ 20 minutes), puis un court test de raisonnement.";
     $("w-intro").textContent = "L’assistante d’entretien de l’équipe RH de Matine Consulting. Candidature reçue : il vous reste l’entretien (20 minutes, tout de suite ou sur rendez-vous) et un court test.";
     if (["invite","ouvert","candidature"].includes(st || "invite")) {
       if (!J.C.consentement) { stepper("book"); show("s-welcome"); return; }
@@ -2095,7 +2095,7 @@ async function linaStatus(){
   $("st-text").textContent = done ? "Votre parcours est terminé. L’équipe Matine Consulting étudie votre dossier et reviendra vers vous par e-mail."
     : L.rdv ? "Votre entretien est réservé : " + rdvTxt(L.rdv) + "." : "Réservez votre entretien avec Lina pour continuer.";
   const tr = $("st-track"); tr.innerHTML = "";
-  [["Candidature reçue", "ok", J.C?.odooPoste ? "Poste : " + J.C.odooPoste : ""],
+  [["Candidature reçue", "ok", posteCandidat() ? "Poste : " + posteCandidat() : ""],
    ["Entretien avec Lina", ivDone ? "ok" : "now", ivDone ? "Terminé" : L.rdv ? (L.rdv.mode === "libre" ? "Le " + fmtJour(jourOf(L.rdv.debut)) : fmtRdv(L.rdv.debut)) : "À réserver"],
    ["Test de raisonnement", done ? "ok" : st === "entretien" ? "now" : "", done ? "Terminé" : "Après l’entretien"],
    ["Étude de votre dossier par l’équipe", done ? "now" : "", done ? "En cours" : ""]].forEach(([t, cls, sub], i) => {
@@ -3582,6 +3582,9 @@ function doublonsOf(L){
   by.forEach((g, k) => { if (k === "m:" || g.length < 2) return; g.forEach(c => { const s = out.get(c.key) || new Map(); g.filter(o => o.key !== c.key).forEach(o => s.set(o.key, o)); out.set(c.key, s); }); });
   return new Map([...out].map(([k, s]) => [k, [...s.values()]]));
 }
+// what the candidate sees as « Poste » (4.12.1): the platform campaign (« Stagiaire (Intern) »), never the Odoo job the
+// application was filed under: that one stays visible to the recruiter only (same rule as the e-mails since 4.11.0)
+const posteCandidat = () => String(J.camp?.titre || J.C?.campagne || "").replace(/^Odoo\s*·\s*/, "").trim();
 const campTitre = (o) => o.odooPoste || ADM.camps.find(x => x.id === o.campagneId)?.titre || o.campagneId || "—";
 function doublonCard(c){
   const others = ADM.doublons?.get(c.key) || []; if (!others.length) return null;

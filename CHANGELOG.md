@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## 4.12.1 (10 décembre 2026) : sur le lien du candidat, le poste affiché est la campagne de la plateforme
+
+- **Défaut corrigé :** l’accueil du lien personnel affichait le poste Odoo (« Poste : Senior Consultant A3 (copie) ») alors que la candidature est traitée comme un stage. Le candidat voit maintenant la campagne de la plateforme (« Stagiaire (Intern) »), comme dans les e-mails depuis 4.11.0 :
+  - dans l’accueil, sous l’avatar ;
+  - dans le suivi (« Candidature reçue ») ;
+  - dans le titre du fichier d’agenda (.ics).
+- Le poste Odoo d’origine reste visible du recruteur seulement, sur la fiche.
+- Tests : `lot-ah` (20).
+
 ## 4.12.0 (10 décembre 2026) : noms de famille des candidats en majuscules
 
 - **Tous les noms de famille des candidats sont en majuscules** (« Ben Salah » devient « BEN SALAH »). Les prénoms restent tels qu’ils ont été saisis, et les accents sont gardés.

@@ -4,6 +4,8 @@ export async function routeLina(ctx, req, res, url, p, who) {
   const { PARCOURS, docData, fail, json, limited, readJson, SEC_HEADERS } = ctx;
   if (!who.id) return fail(res, 401, "not_granted");
   const campOf = (v) => /^[A-Za-z0-9_-]{1,64}$/.test(String(v || "")) ? String(v) : null;
+  // the platform campaign, never the Odoo job (the candidate's « Poste » since 4.12.1)
+  const posteDe = (camp, d) => String(docData("campagnes/" + camp)?.titre || d.campagne || "").replace(/^Odoo\s*·\s*/, "").trim();
   const own = (camp) => { const d = camp && docData(`dossiers/${who.id}/c/${camp}`); return d && d.source === "odoo" ? d : null; };
   // the slots and the candidate's booking
   if (p === "/api/lina" && req.method === "GET") {
@@ -29,7 +31,7 @@ export async function routeLina(ctx, req, res, url, p, who) {
     const camp = campOf(url.searchParams.get("camp")); const d = own(camp); if (!d) return fail(res, 404, "not_found");
     const key = who.id + "__" + camp, lien = PARCOURS.lienDe(key);
     const base = ctx.publicBase ? ctx.publicBase(req).replace(/\/+$/, "") : ""; // the current link only: never a new one, never an expired one
-    const txt = PARCOURS.ics(key, { titre: "Entretien avec Lina · Matine Consulting" + (d.odooPoste ? " · " + d.odooPoste : ""), lien: lien && lien.expires_at > Date.now() && !lien.revoque_at ? base + "/l/" + lien.token : "" });
+    const txt = PARCOURS.ics(key, { titre: "Entretien avec Lina · Matine Consulting" + (posteDe(camp, d) ? " · " + posteDe(camp, d) : ""), lien: lien && lien.expires_at > Date.now() && !lien.revoque_at ? base + "/l/" + lien.token : "" });
     if (!txt) return fail(res, 404, "not_found");
     res.writeHead(200, { "content-type": "text/calendar; charset=utf-8", "content-disposition": 'attachment; filename="entretien-matine.ics"', "cache-control": "no-store", ...SEC_HEADERS });
     return res.end(txt);
