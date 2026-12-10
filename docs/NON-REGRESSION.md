@@ -84,6 +84,12 @@ Tout ce qui est décrit dans `ETAT-ET-PROMPTS.txt` (partie 1) doit fonctionner �
 
 **Règle** : aucune migration ne supprime ni ne renomme une colonne ou un champ existant.
 
+## Mise en production 4.11.1 (10 décembre 2026), avec 4.10.x
+
+- Tag `v5.11.1-tout-intern`. Envoi sans la non-régression complète, à la demande de l'administrateur ; les suites liées avaient passé. 595/595 documents, aucune migration. Test et production alignés.
+- Interrupteurs : `ODOO_RECLASSEMENT_ENABLED`, `ODOO_RECLASSEMENT_AUTO`, `ODOO_TOUT_EN_INTERN`. Après la première synchronisation, 42 dossiers ont été regroupés en Intern sur la plateforme seulement, sans aucune écriture dans Odoo. Il reste 287 dossiers en Intern, et 2 en Analyste dont l'entretien a commencé.
+- Retour arrière : retirer `ODOO_TOUT_EN_INTERN` puis redéployer. Les dossiers regroupés restent en Intern ; les nouveaux ne le seront plus.
+
 ## Mise en production 4.9.0 (10 décembre 2026)
 
 - Commit `1840ec3`. Tests avant envoi : 1 136/1 136. Migration 015 (`score_cv`, `archives`) essayée sur une copie puis appliquée ; 572/572 documents. Test et production alignés.
