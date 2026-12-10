@@ -84,6 +84,12 @@ Tout ce qui est décrit dans `ETAT-ET-PROMPTS.txt` (partie 1) doit fonctionner �
 
 **Règle** : aucune migration ne supprime ni ne renomme une colonne ou un champ existant.
 
+## Mise en production 4.12.1 (10 décembre 2026), avec 4.12.0
+
+- Tag `v5.12.1-noms-poste`. Envoi sans la non-régression complète, à la demande de l’administrateur ; `lot-ah` (20/20), `lot-r` et `phase2` avaient passé. Migration 016 (`016-noms-majuscules`) essayée sur une copie puis appliquée ; 597/597 documents.
+- Non-régression précédente (sur 4.11.1) : 1 166/1 167, seul échec `nokey` (« consent screen mentions the counters ») : le point « Équité » ne cite plus les copies des questions. Question posée à l’administrateur, non tranchée.
+- Retour arrière : redéployer le tag `v5.11.1-tout-intern`. Les noms déjà mis en majuscules le restent.
+
 ## Mise en production 4.11.1 (10 décembre 2026), avec 4.10.x
 
 - Tag `v5.11.1-tout-intern`. Envoi sans la non-régression complète, à la demande de l'administrateur ; les suites liées avaient passé. 595/595 documents, aucune migration. Test et production alignés.
