@@ -276,9 +276,10 @@ function dbOp(body, who) {
   }
   if (!canWrite(p, who)) return [403, "invalid_argument"];
   if (op === "delete") {
-    // a candidate never deletes an application document here (that would drop the server-owned stage, interview clock
-    // and test draw, then a re-created copy would start afresh): « Supprimer mes données » goes through /api/cand/delete-me
-    if (!who.admin && DOSSIER_RE.test(p)) return [403, "not_granted"];
+    // Matine policy: a candidate never deletes anything of their application (dossier, its index, any sub-document);
+    // erasure is a « demande de suppression » handled by a recruiter (routes/suppression.js). The candidate page never
+    // deletes: only the recruiter space does.
+    if (!who.admin) return [403, "not_granted"];
     q.del.run(p); bump();
     // the recruiter deletes a candidate's whole dossier (its index document): the candidate account goes with it (RGPD)
     const m = /^dossiers\/([a-f0-9]{32})$/.exec(p); if (m && who.admin) { q.accDel.run(m[1]); purgePipelineOfUid(db, m[1]); }
@@ -298,6 +299,9 @@ function dbOp(body, who) {
   if (op === "update") { if (!cur) return [400, "invalid_argument"]; data = merge(JSON.parse(cur.data), body.data); }
   else data = body.data;
   if (!who.admin && !rdvChangeAllowed(prev, data)) return [400, "invalid_argument"];
+  // the candidate's index (dossiers/<uid>) lists their applications for the recruiter: a candidate may add or update an
+  // entry, never remove one (rewriting the index empty would hide an application)
+  if (!who.admin && /^dossiers\/[a-f0-9]{32}$/.test(p) && prev?.etats) data = { ...data, etats: { ...prev.etats, ...(isPlainObject(data.etats) ? data.etats : {}) } };
   if (!who.admin) guardInterview(p, prev, data); // may restore or drop fields: before the document is serialised
   const text = JSON.stringify(data);
   if (text.length > MAX_DOC) return [400, "invalid_argument"];

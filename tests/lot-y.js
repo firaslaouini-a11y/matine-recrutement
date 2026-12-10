@@ -53,8 +53,15 @@ const imp = (f) => import(require("url").pathToFileURL(path.join(APP, f)).href);
     // accounts are gone
     for (const r of ["register", "login", "forgot", "reset", "resend", "delete-me"]) {
       const x = await api("/api/cand/" + r, "POST", { email: "rim.f@exemple.tn", password: "unmotdepasse", confirm: "SUPPRIMER" }, H1);
-      ok(`/api/cand/${r} : refusé (comptes retirés, 410)`, x.status === 410 && x.j.error.code === "comptes_retires", x.status);
+      ok(`/api/cand/${r} : refusé (410)`, x.status === 410 && x.j.error.code === (r === "delete-me" ? "suppression_par_demande" : "comptes_retires"), x.status);
     }
+    // Matine policy: the candidate deletes nothing, neither the dossier, nor its index, nor by rewriting the index empty
+    { const u1 = k1.split("__")[0], c1 = k1.split("__")[1];
+      const del = async (p) => (await api("/api/db", "POST", { op: "delete", path: p }, H1)).status;
+      ok("le candidat ne peut supprimer ni son dossier ni son index (403)", await del(`dossiers/${u1}/c/${c1}`) === 403 && await del(`dossiers/${u1}`) === 403);
+      await api("/api/db", "POST", { op: "set", path: `dossiers/${u1}`, data: { etats: {} } }, H1);
+      const ix = (await api("/api/db", "POST", { op: "get", path: `dossiers/${u1}` }, H1)).j;
+      ok("réécrire son index vide ne cache pas la candidature (l'entrée reste)", !!ix?.data?.etats?.[c1], JSON.stringify(ix)); }
     ok("lien de confirmation d'un ancien compte : renvoie à l'espace, sans rien activer", (await api("/api/cand/verify?t=abc", "GET", null, { cookie: "" })).headers.get("location") === "/#espace");
     ok("/api/cand/me : pas de compte, lien seul", (await api("/api/cand/me", "GET", null, H1)).j.lienSeul === true);
     ok("le dossier n'a pas été supprimé par delete-me", (await api("/api/lina?camp=" + k1.split("__")[1], "GET", null, H1)).status === 200);

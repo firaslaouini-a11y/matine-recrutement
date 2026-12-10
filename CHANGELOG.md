@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 4.10.1 (10 décembre 2026) : politique Matine, aucun candidat ne supprime sa candidature
+
+- `/api/cand/delete-me` est refusé dans tous les cas, quel que soit le réglage `CANDIDAT_LIEN_SEUL_ENABLED`. La suppression passe par une demande traitée par l'équipe recrutement.
+- **Faille fermée :** un candidat pouvait encore supprimer l'index de son dossier, ou le réécrire vide, et faire disparaître sa candidature des listes du recruteur. Un candidat ne peut plus rien supprimer, et une réécriture de l'index ne retire jamais une candidature.
+- « Mon espace candidat » n'affiche plus de bouton de suppression ; il explique comment demander l'accès, la rectification ou la suppression.
+- Tests : `lot-y` (+3), `lot-s` (la suppression se fait par le recruteur).
+
 ## 4.10.0 (10 décembre 2026) : candidatures de stage déposées sur un poste, reclassement en Intern
 
 - **Motivation lue dans Odoo** (lecture seule) : le texte saisi par le candidat sur mymatine.com, gardé sur le dossier.

@@ -71,7 +71,9 @@ const ENV = { ...process.env, DATA_DIR: DATA, ADMIN_PASSWORD: PW, ADMIN_USER: "r
     ok("dossier « à décider » placé avec un motif : accepté", r.status === 200, JSON.stringify(r.j));
     // 8. erasure: the pipeline rows of the candidate go
     const C1 = { cookie: "mc_id=" + U[1], "content-type": "application/json", "x-mc": "1" };
-    r = await api("/api/cand/delete-me", "POST", { confirm: "SUPPRIMER" }, C1);
+    // Matine policy: the candidate cannot delete; the erasure is done by the recruiter (deleting the whole dossier)
+    ok("le candidat ne peut pas supprimer sa candidature (politique Matine)", (await api("/api/cand/delete-me", "POST", { confirm: "SUPPRIMER" }, C1)).status === 410 && (await api("/api/db", "POST", { op: "delete", path: `dossiers/${U[1]}` }, C1)).status === 403);
+    r = await api("/api/db", "POST", { op: "delete", path: `dossiers/${U[1]}` });
     db = new DatabaseSync(path.join(DATA, "recrutement.sqlite"), { readOnly: true });
     const left = ["email_queue", "stage_feedback", "stage_decision", "pipeline_history", "pipeline_state", "stage_assignment"].map(t => db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE key = ?`).get(K[1]).n);
     ok("suppression par le candidat : plus aucune ligne du pipeline", r.status === 200 && left.every(n => n === 0), left.join(","));

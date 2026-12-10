@@ -13,7 +13,10 @@ export async function routeCandidat(ctx, req, res, url, p, who) {
     /* ---- personal link only (CANDIDAT_LIEN_SEUL_ENABLED): no candidate account any more, no self-service deletion (a
        « demande de suppression » handled by a recruiter, routes/suppression.js). Existing accounts stay in the database,
        unused: their dossiers are kept, the recruiter follows them. */
-    if (ctx.LIEN_SEUL && /^\/api\/cand\/(register|login|resend|forgot|reset|delete-me)$/.test(p))
+    // Matine policy (10 December 2026): a candidate never deletes their application, whatever the settings; erasure is a
+    // « demande de suppression » handled by a recruiter
+    if (p === "/api/cand/delete-me") return json(res, 410, { error: { code: "suppression_par_demande", message: "La suppression de vos données se fait par une demande traitée par l’équipe recrutement de Matine Consulting : utilisez « Demander la suppression de mes données » dans « Mon espace candidat », ou écrivez-nous." } });
+    if (ctx.LIEN_SEUL && /^\/api\/cand\/(register|login|resend|forgot|reset)$/.test(p))
       return json(res, 410, { error: { code: "comptes_retires", message: "Les comptes candidats sont remplacés par votre lien personnel, reçu par e-mail. Pour la suppression de vos données, utilisez « Demander la suppression de mes données »." } });
     if (ctx.LIEN_SEUL && p === "/api/cand/verify" && req.method === "GET") { res.writeHead(302, { location: "/#espace", "cache-control": "no-store", ...SEC_HEADERS }); return res.end(); }
     /* ---- the candidate deletes all their data (right to erasure, loi organique 2004-63 / RGPD): immediate */

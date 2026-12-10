@@ -1689,19 +1689,11 @@ async function renderEspace(){
     draw((await candApi("/api/cand/demande-suppression").catch(() => ({}))).demande);
     return;
   }
-  // right to erasure: everything about this candidate, at once, after a typed confirmation
+  // Matine policy: no self-service deletion; the right to erasure goes through the recruitment team
   if (dossiers.length || me.email) {
-    const del = el("section","card"); del.id = "esp-delete"; del.style.marginTop = "8px";
-    del.append(el("h3",null,"Supprimer mes données"), el("p","small muted","Toutes vos candidatures, vos réponses, vos photos et votre compte seront effacés immédiatement et définitivement. Votre candidature ne pourra plus être étudiée."));
-    const b = el("button","btn ghost sm","Supprimer toutes mes données");
-    b.onclick = async () => {
-      const t = prompt("Pour confirmer la suppression définitive, tapez SUPPRIMER :");
-      if (t !== "SUPPRIMER") return;
-      b.disabled = true;
-      try { await candApi("/api/cand/delete-me", { confirm:"SUPPRIMER" }); espMsg("Vos données ont été supprimées.", "ok"); ESP.keepMsg = true; list.innerHTML = ""; acct.innerHTML = ""; del.remove(); }
-      catch { espMsg("La suppression n’a pas pu être faite. Réessayez.", "warn"); b.disabled = false; }
-    };
-    del.append(b); list.append(del);
+    const info = el("section","card"); info.id = "esp-droits"; info.style.marginTop = "8px";
+    info.append(el("h3",null,"Mes données personnelles"), el("p","small muted","Vous pouvez demander l’accès à vos données, leur rectification ou leur suppression (loi organique n° 2004-63) en écrivant à l’équipe recrutement de Matine Consulting, qui traite la demande et vous répond. Une fois vos données supprimées, votre candidature ne pourra plus être étudiée."));
+    list.append(info);
   }
   if (me.email) {
     acct.classList.remove("hidden");
