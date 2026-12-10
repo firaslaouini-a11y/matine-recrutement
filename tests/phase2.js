@@ -63,7 +63,7 @@ const recv = http.createServer((req, res) => { let b = ""; req.on("data", c => b
     const C = await newPage(await browser.createBrowserContext());
     await C.goto(BASE + "#c-" + campId);
     await waitFor(C, () => !document.getElementById("s-welcome").classList.contains("hidden"));
-    await C.click("#k-data"); await C.click("#k-keep"); await C.click("#k-photo"); await C.click("#b-begin");
+    await C.click("#k-data"); await C.click("#k-keep"); await C.evaluate(() => { document.getElementById("k-photo").checked = true; }); /* option hidden since 10 December 2026, kept dormant */ await C.click("#b-begin");
     await waitFor(C, () => !document.getElementById("s-apply").classList.contains("hidden"));
     await C.type("#a-prenom", "Sarra"); await C.type("#a-nom", "Trabelsi"); await C.type("#a-mail", "sarra@example.com");
     await C.type("#a-ecole", '=HYPERLINK("http://x")');

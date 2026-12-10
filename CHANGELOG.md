@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 4.10.6 (10 décembre 2026) : deux cases seulement, dans le cadre gris
+
+- Les deux autorisations obligatoires (« J'accepte ces conditions », « J'ai lu l'information sur mes données ») et le lien vers le détail sont dans le cadre gris, sous les quatre points.
+- **Partie facultative retirée de l'écran** (vivier, photo d'identité). Les nouveaux candidats ne sont plus proposés au vivier, et aucune photo n'est prise : l'identité est vérifiée avec une pièce d'identité à l'entretien manager. Le code reste en sommeil (cases masquées, jamais cochées) : retirer `hidden` sur `#k-options` les propose de nouveau.
+- Tests : `phase2`, `lot-e` cochent ces options dans le code pour garder la vérification de ces fonctions.
+
 ## 4.10.5 (10 décembre 2026) : écran d'autorisations encore resserré
 
 - Quatre points d'une à deux lignes (Texte seulement, Décision humaine, Équité, Vos données). La présentation de Lina tient en une ligne ; la transparence est intégrée au point « Décision humaine ».

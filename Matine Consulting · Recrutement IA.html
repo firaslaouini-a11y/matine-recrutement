@@ -601,7 +601,10 @@ table.t.compact{min-width:0}
 .score-big{font-size:26px;color:var(--m-primary)}
 .score-detail td{vertical-align:top}
 .cam-alert{margin:0 0 12px}
-.consent-points{margin:0 0 14px;padding:14px 16px 14px 34px;background:var(--sunk);border-radius:14px;display:grid;gap:8px;font-size:15px;line-height:1.5}
+.consent-box{margin:0 0 16px;padding:16px 18px;background:var(--sunk);border-radius:14px}
+.consent-points{margin:0 0 12px;padding:0 0 0 18px;display:grid;gap:8px;font-size:15px;line-height:1.5}
+.consent-checks{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:2px}
+.consent-checks .check{margin:0}
 .consent-points b{color:var(--ink)}
 .stage-chip{background:var(--yellow-soft,#FFF4CC);color:#5A4300}
 #contacts-box>*,#avis-box>*,#av-zone>*{min-width:0} /* grid items: a wide table scrolls inside its frame instead of widening the page */
@@ -795,20 +798,24 @@ table.t.compact{min-width:0}
         </div>
         <div id="offer-desc" class="alert" style="margin-top:22px"></div>
         <h3 style="margin:22px 0 10px">Avant de commencer</h3>
+        <div class="consent-box">
         <ul class="consent-points">
           <li><b>Texte seulement.</b> Vos réponses sont transcrites <span id="k-data-stt">sur votre ordinateur (vous voyez le texte s’afficher)</span> ; aucune vidéo ni aucun son n’est enregistré.</li>
           <li id="lina-transparence"><b>Décision humaine.</b> Lina conduit un entretien guidé et automatisé. Personne ne vous écoute en direct ; chaque étape est revue et validée par un membre de l’équipe RH, qui prend seul la décision.</li>
           <li><b>Équité.</b> Seuls sont comptés les sorties d’onglet, les textes collés et une caméra masquée.</li>
           <li><b>Vos données.</b> Réservées à ce recrutement, anonymisées après <span class="ret-m">12</span> mois ; <span id="k-keep-droits">accès, rectification ou suppression sur demande à l’équipe recrutement, qui traite la demande.</span></li>
         </ul>
-        <label class="check"><input type="checkbox" id="k-data"> <span><b style="color:var(--ink)">J’accepte</b> ces conditions.</span></label>
-        <label class="check"><input type="checkbox" id="k-keep"> <span><b style="color:var(--ink)">J’ai lu</b> l’information sur mes données.</span></label>
-        <details class="small muted" id="k-info" style="margin:2px 0 12px 30px"><summary>Lire l’information sur vos données</summary>
+        <div class="consent-checks">
+          <label class="check"><input type="checkbox" id="k-data"> <span><b style="color:var(--ink)">J’accepte</b> ces conditions.</span></label>
+          <label class="check"><input type="checkbox" id="k-keep"> <span><b style="color:var(--ink)">J’ai lu</b> l’information sur mes données.</span></label>
+        </div>
+        <details class="small muted" id="k-info" style="margin:6px 0 0 30px"><summary>Lire l’information sur vos données</summary>
           <p><b>Responsable :</b> Matine Consulting. <b>Finalité :</b> sélectionner les candidats à ses offres. <b>Données :</b> identité, coordonnées, <span id="k-info-cv">CV (texte seulement ; le PDF est lu sur votre ordinateur)</span>, réponses, test, compteurs d’intégrité, photo si vous l’acceptez. <span id="k-info-stt">Transcription sur votre ordinateur.</span> <b>Destinataire :</b> l’équipe recrutement seule. <b>Conservation :</b> <span class="ret-m">12</span> mois après votre dernière activité (<span class="ret-v">24</span> avec le vivier), puis anonymisation. <b>Droits</b> (loi organique n° 2004-63) : <span id="k-info-droits">accès, rectification, opposition, suppression, sur demande écrite à l’équipe recrutement</span> ; recours auprès de l’INPDP.</p>
         </details>
-        <p class="small muted" style="margin:14px 0 6px"><b>Facultatif</b></p>
-        <label class="check"><input type="checkbox" id="k-vivier"> <span>Me recontacter pour d’autres offres (<span class="ret-v">24</span> mois au plus).</span></label>
-        <label class="check"><input type="checkbox" id="k-photo"> <span>Photo d’identité pour l’entretien manager, vue seulement par l’équipe recrutement (sinon, pièce d’identité sur place).</span></label>
+        </div>
+        <!-- optional consents removed from the screen on 10 December 2026 (talent pool, identity photo): kept dormant, never
+             shown nor checked; remove « hidden » to offer them again -->
+        <div id="k-options" hidden><input type="checkbox" id="k-vivier"><input type="checkbox" id="k-photo"></div>
         <div id="w-err" class="alert warn hidden"></div>
         <button class="btn lg" id="b-begin">J’accepte et je commence</button>
       </section>
