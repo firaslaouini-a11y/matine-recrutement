@@ -1800,14 +1800,13 @@ async function renderHomeOffers(){
 }
 /* « Rencontrez Lina »: her presentation read by the browser voice (nothing sent anywhere), with pause, replay, progress
    and subtitles, as in the proposed application */
-const LINA_PRES = [ // text given on 9 December 2026
-  { lang:"fr", t:"Bonjour, je suis Lina, l’assistante d’entretien de l’équipe Ressources humaines de Matine Consulting. Je vous accompagne tout au long de cette étape du processus de recrutement, en français comme en anglais." },
-  { lang:"fr", t:"Une fois votre candidature soumise sur notre site, vous recevez un lien personnel pour accéder à votre entretien. Vous pouvez choisir de commencer immédiatement ou de réserver le créneau qui vous convient le mieux." },
-  { lang:"fr", t:"L’entretien dure environ vingt minutes. Nous aborderons votre parcours, vos motivations ainsi qu’une question en lien avec le poste auquel vous avez postulé. Il sera ensuite suivi d’un court test de raisonnement." },
-  { lang:"en", t:"Part of the interview will be conducted in English. Take your time when answering. This is not an exam, and there are no trick questions." },
-  { lang:"en", t:"Your answers are automatically transcribed into text. The platform does not record or store any images or audio. Once the interview is completed, your application will be reviewed by a member of our HR team, who will conduct the final evaluation and make the recruitment decision." },
-  { lang:"en", t:"Thank you for your interest in Matine Consulting. We wish you the very best throughout the recruitment process!" },
-  { lang:"en", t:"Now, let’s get started." },
+const LINA_PRES = [ // text of 9 December 2026, tightened on 10 December
+  { lang:"fr", t:"Bonjour, je suis Lina, l’assistante d’entretien de l’équipe RH de Matine Consulting. Je vous accompagne pendant cette étape du recrutement, en français et en anglais." },
+  { lang:"fr", t:"Après votre candidature sur notre site, vous recevez un lien personnel : passez l’entretien tout de suite, ou réservez le créneau de votre choix." },
+  { lang:"fr", t:"L’entretien dure environ vingt minutes : votre parcours, vos motivations et une question liée au poste. Il se termine par un court test de raisonnement." },
+  { lang:"en", t:"Part of the interview is in English. Take your time: this is not an exam, and there are no trick questions." },
+  { lang:"en", t:"Your answers are transcribed into text; the platform records no images or audio. A member of our HR team then reviews your application and makes the decision." },
+  { lang:"en", t:"Thank you for your interest in Matine Consulting. Let’s get started." },
 ];
 $("lina-intro").textContent = LINA_PRES.map(p => p.t).join("\n\n");
 const PRES = { i:0, playing:false, paused:false };
