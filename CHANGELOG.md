@@ -1,5 +1,23 @@
 # Journal des modifications
 
+## 4.13.0 (10 décembre 2026) : onglet « Suivi des entretiens »
+
+- **Nouvel onglet de l’espace recruteur, sous « Vue d’ensemble » :** pour chaque candidature, l’étape atteinte avec l’entretien avec Lina :
+  - à inviter ;
+  - lien envoyé, pas ouvert ;
+  - lien ouvert, pas de réservation ;
+  - entretien réservé ;
+  - rendez-vous manqué ;
+  - entretien commencé, pas terminé ;
+  - entretien passé (avec « test de raisonnement à faire » s’il reste) ;
+  - non retenu sur CV (avis validé « non éligible »).
+- **Synthèse :** « N entretiens passés sur M candidats invités (x %) », entretiens prévus aujourd’hui, barre de progression par étape.
+- **Indicateurs par étape :** un clic filtre la liste. Filtre par offre, recherche par nom, « Actualiser ».
+- **Liste :** dates d’ouverture du lien, du rendez-vous, de l’entretien et sa durée, « Ouvrir la fiche ». Les cas à relancer (rendez-vous manqués, entretiens commencés non terminés) sont en tête.
+- **Lecture seule :** calcul à partir des données déjà présentes (dossier, lien personnel, réservation, avis validé, archivage) ; rien n’est envoyé ni modifié. Les dossiers archivés et de démonstration ne sont pas comptés.
+- API : `GET /api/admin/suivi-entretiens` (recruteur seulement). Module `suivi-entretiens.js`.
+- Tests : `lot-ai` (21).
+
 ## 4.12.1 (10 décembre 2026) : sur le lien du candidat, le poste affiché est la campagne de la plateforme
 
 - **Défaut corrigé :** l’accueil du lien personnel affichait le poste Odoo (« Poste : Senior Consultant A3 (copie) ») alors que la candidature est traitée comme un stage. Le candidat voit maintenant la campagne de la plateforme (« Stagiaire (Intern) »), comme dans les e-mails depuis 4.11.0 :

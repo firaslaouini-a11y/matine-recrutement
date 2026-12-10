@@ -32,6 +32,7 @@ import { makeParcours } from "./parcours.js";
 import { routeLina } from "./routes/lina.js";
 import { routeCandidat } from "./routes/candidat.js";
 import { estDocCandidat, avecNomMajuscules } from "./noms.js";
+import { makeSuivi } from "./suivi-entretiens.js";
 import { apiV1 } from "./routes/api-externe.js";
 import { makeLogger, dirSize, backupNow, listBackups, retentionScan, anonymiseApplication, deleteCandidate, purgePipelineOfUid } from "./ops.js";
 
@@ -714,6 +715,7 @@ const AVIS = makeAvisStore({ db, docData, dataDir: DATA_DIR, journal: (...a) => 
 // preliminary CV score (rules, no AI) and archiving by the recruiter: score-store.js, routes/contacts.js
 const SCORES = makeScoreStore({ db, docData, dataDir: DATA_DIR, journal: (...a) => journal(...a), opaque: (k) => opaqueId(k, ADMIN_PASSWORD) });
 // lot 4: personal link (no account) and booking of the interview with Lina, for the candidates received from Odoo
+const SUIVI = { liste: () => makeSuivi({ db, docData, PARCOURS, now: () => nowMs() }).liste() }; // « Suivi des entretiens », read only (PARCOURS is defined just below)
 const PARCOURS = makeParcours({ db, docData, now: () => nowMs(), journal: (...a) => journal(...a), opaque: (k) => opaqueId(k, ADMIN_PASSWORD),
   publicBase: () => PUBLIC_URL || (() => { try { return db.prepare("SELECT v FROM settings WHERE k = 'public_base'").get()?.v || ""; } catch { return ""; } })(),
   oralCap: () => setting("oral_interviews_max_per_day") });
@@ -938,6 +940,7 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/cand/demande-suppression" || p === "/api/admin/suppressions" || p.startsWith("/api/admin/suppressions/")) { await routeSuppression(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
 
     if (p === "/api/admin/reclassement" || p === "/api/admin/reclassement/auto") { await routeReclassement(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
+    if (p === "/api/admin/suivi-entretiens" && req.method === "GET") { if (!who.admin) return fail(res, 401, "not_granted"); return json(res, 200, SUIVI.liste()); }
     if (p === "/api/admin/contacts" || p === "/api/admin/contacts/corriger" || p === "/api/admin/archiver" || p === "/api/admin/dossier/supprimer") { await routeContacts(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
     if (p === "/api/cand/questions-perso" || p === "/api/admin/questions-perso") { await routeQuestions(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
     if (p.startsWith("/api/admin/")) { await routeRecruteur(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }

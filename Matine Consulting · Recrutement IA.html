@@ -280,6 +280,16 @@ footer.foot{padding:36px 0 52px;color:var(--muted);font-size:14px;border-top:1px
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:18px 20px;box-shadow:var(--hair);position:relative;overflow:hidden}
 .kpi b{display:block;font-size:40px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
 .kpi span{font-size:14px;color:var(--muted)}
+.sv-kpis{grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}
+.sv-kpis .kpi{cursor:pointer;text-align:left;font:inherit;color:inherit;padding:12px 14px}
+.sv-kpis .kpi b{font-size:28px}
+.sv-kpis .kpi span{font-size:12.5px;line-height:1.3;display:block}
+.sv-kpis .kpi.on{outline:2px solid var(--m-primary);outline-offset:-2px}
+.sv-bar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:var(--sunk);margin:6px 0 10px}
+.sv-bar i{display:block;height:100%}
+.sv-leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted)}
+.sv-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.sv-tag{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
 .kpi.hl{background:linear-gradient(135deg,var(--m-primary),var(--m-dark));color:#fff;border:0}
 .kpi.hl span{color:rgba(255,255,255,.8)}
 .charts{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;margin-bottom:20px}
@@ -983,6 +993,7 @@ table.t.compact{min-width:0}
   <div class="adm hidden" id="adm">
     <aside class="side" aria-label="Menu recruteur">
       <a data-tab="overview" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Vue d’ensemble</a>
+      <a data-tab="suivi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Suivi des entretiens</a>
       <a data-tab="cands"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M17 11l2 2 4-4"/></svg>Candidats</a>
       <a data-tab="pipeline" class="pipe-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>Pipeline</a>
       <a data-tab="emails" class="pipe-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>E-mails à envoyer <span id="em-count" class="chip" style="margin-left:auto;padding:1px 8px"></span></a>
@@ -1096,6 +1107,11 @@ table.t.compact{min-width:0}
       </section>
 
       <!-- opinion on the CV (lot 2): proposed by the platform, validated by the recruiter -->
+<section id="tab-suivi" class="hidden">
+<div class="main-head"><div><h2>Suivi des entretiens</h2><p class="muted small" style="margin:4px 0 0" id="sv-sub">Où en est chaque candidat avec l’entretien avec Lina. Lecture seule : rien n’est envoyé ni modifié.</p></div>
+  <div class="toolbar"><select id="sv-camp" aria-label="Offre" style="width:auto;min-width:220px"></select><button class="btn ghost sm" id="sv-refresh">Actualiser</button></div></div>
+<div id="suivi-box" style="display:grid;gap:16px"></div>
+</section>
 <section id="tab-contacts" class="hidden">
 <div class="main-head"><div><h2>Contacts prioritaires</h2></div></div>
 <div id="contacts-box" style="display:grid;gap:16px"></div>
@@ -3773,6 +3789,78 @@ function stageCard(c){
   k.append(row);
   return k;
 }
+/* « Suivi des entretiens » (4.13.0): where each application stands with the interview with Lina (GET
+   /api/admin/suivi-entretiens, read only). Indicators by step (click = filter), progress bar, list with link, booking and
+   interview dates. Demo and archived dossiers are left out. */
+const SV = { camp:"", etape:"", q:"", data:null, max:100 };
+const SV_COL = { a_inviter:"#B9B3B6", invite:"#E7C66A", lien_ouvert:"#F2A65A", reserve:"#7FB3E0", rdv_manque:"#D9534F", en_cours:"#9B7FD1", passe:"var(--m-primary)", non_retenu:"#5E5A5C" };
+const svDate = (ms) => ms ? new Date(ms).toLocaleString("fr-FR", { day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit", timeZone:"Africa/Tunis" }) : "—";
+async function renderSuivi(force){
+  const box = $("suivi-box");
+  if (!SV.data || force) { box.innerHTML = ""; box.append(el("p","muted","Chargement…"));
+    try { SV.data = await adminApi("/api/admin/suivi-entretiens"); } catch (e) { box.innerHTML = ""; box.append(el("p","muted","Suivi indisponible : " + e.message)); return; } }
+  if (ADM.tab !== "suivi") return;
+  const D = SV.data, lab = Object.fromEntries(D.etapes.map(x => [x.id, x.label]));
+  // offers
+  const sc = $("sv-camp"), camps = [...new Map(D.items.map(x => [x.campagneId, x.campagne])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  sc.innerHTML = ""; sc.append(new Option("Toutes les offres", "")); camps.forEach(([id, t]) => sc.append(new Option(t, id)));
+  if (SV.camp && !camps.some(([id]) => id === SV.camp)) SV.camp = ""; sc.value = SV.camp;
+  sc.onchange = () => { SV.camp = sc.value; SV.max = 100; renderSuivi(); };
+  $("sv-refresh").onclick = () => renderSuivi(true);
+  $("sv-sub").textContent = "Où en est chaque candidat avec l’entretien avec Lina · mis à jour à " + new Date(D.at).toLocaleTimeString("fr-FR", { hour:"2-digit", minute:"2-digit", timeZone:"Africa/Tunis" }) + ". Lecture seule : rien n’est envoyé ni modifié.";
+  const L = D.items.filter(x => !SV.camp || x.campagneId === SV.camp);
+  const n = (id) => L.filter(x => x.etape === id).length, suivis = L.filter(x => x.etape !== "non_retenu"), invites = suivis.filter(x => x.etape !== "a_inviter").length;
+  const auj = new Date(D.at).toLocaleDateString("fr-CA", { timeZone:"Africa/Tunis" });
+  const aujN = L.filter(x => x.etape === "reserve" && x.rdv && new Date(x.rdv.debut).toLocaleDateString("fr-CA", { timeZone:"Africa/Tunis" }) === auj).length;
+  box.innerHTML = "";
+  // headline
+  const head = card(); const pct = invites ? Math.round(100 * n("passe") / invites) : 0;
+  const big = el("p"); big.style.cssText = "font-size:17px;margin:0 0 4px";
+  big.append(el("b",null, n("passe") + " entretien" + (n("passe") > 1 ? "s" : "") + " passé" + (n("passe") > 1 ? "s" : "")), " sur " + invites + " candidat" + (invites > 1 ? "s" : "") + " invité" + (invites > 1 ? "s" : "") + " (" + pct + " %)" + (aujN ? " · " + aujN + " prévu" + (aujN > 1 ? "s" : "") + " aujourd’hui" : "") + ".");
+  head.append(big);
+  head.append(el("p","small muted", suivis.length + " candidature" + (suivis.length > 1 ? "s" : "") + " suivie" + (suivis.length > 1 ? "s" : "") + (n("non_retenu") ? ", hors " + n("non_retenu") + " non retenue" + (n("non_retenu") > 1 ? "s" : "") + " sur CV" : "") + ". Les dossiers archivés et de démonstration ne sont pas comptés."));
+  const bar = el("div","sv-bar"), leg = el("div","sv-leg"), tot = L.length || 1;
+  D.etapes.forEach(x => { const k = n(x.id); if (!k) return; const i = el("i"); i.style.width = (100 * k / tot) + "%"; i.style.background = SV_COL[x.id]; i.title = x.label + " : " + k; bar.append(i);
+    const s2 = el("span"); const c2 = el("i"); c2.style.background = SV_COL[x.id]; s2.append(c2, x.label + " " + k); leg.append(s2); });
+  head.append(bar, leg); box.append(head);
+  // indicators (click = filter)
+  const kp = el("div","kpis sv-kpis"); kp.style.margin = "0";
+  [["","Toutes", L.length], ...D.etapes.map(x => [x.id, x.label, n(x.id)])].forEach(([id, l, k]) => {
+    const b = el("button","kpi" + (SV.etape === id ? " on" : "")); b.type = "button"; b.dataset.etape = id;
+    const v = el("b", null, String(k)); if (id === "passe") v.style.color = "var(--m-primary)"; if (id === "rdv_manque" && k) v.style.color = "#D9534F"; b.append(v, el("span", null, l));
+    b.onclick = () => { SV.etape = SV.etape === id ? "" : id; SV.max = 100; renderSuivi(); }; kp.append(b); });
+  box.append(kp);
+  // list
+  const lst = card(); const tb = el("div","toolbar"); tb.style.marginBottom = "10px";
+  const qi = el("input"); qi.type = "search"; qi.placeholder = "Rechercher un nom"; qi.setAttribute("aria-label","Rechercher un nom"); qi.value = SV.q; qi.style.maxWidth = "260px";
+  qi.oninput = () => { SV.q = qi.value; SV.max = 100; drawRows(); };
+  tb.append(el("h3",null,"Candidats" + (SV.etape ? " · " + lab[SV.etape] : "")), qi); lst.append(tb);
+  const wrap = el("div","tablewrap"), t = el("table","t"); t.id = "sv-table";
+  const hr = el("tr"); ["Candidat","Offre","Étape","Lien personnel","Rendez-vous","Entretien",""].forEach(h => hr.append(el("th",null,h))); const th = el("thead"); th.append(hr); t.append(th);
+  const body = el("tbody"); t.append(body); wrap.append(t); lst.append(wrap);
+  const more = el("div"); more.style.marginTop = "10px"; lst.append(more); box.append(lst);
+  const ORD = Object.fromEntries(["rdv_manque","en_cours","reserve","lien_ouvert","invite","a_inviter","passe","non_retenu"].map((k, i) => [k, i]));
+  function drawRows(){
+    const qn = SV.q.trim().toLowerCase();
+    const R = L.filter(x => (!SV.etape || x.etape === SV.etape) && (!qn || (x.prenom + " " + x.nom).toLowerCase().includes(qn)))
+      .sort((a, b) => (ORD[a.etape] - ORD[b.etape]) || (a.etape === "reserve" ? (a.rdv?.debut || 0) - (b.rdv?.debut || 0) : (b.majAt || 0) - (a.majAt || 0)));
+    body.innerHTML = "";
+    if (!R.length) { const tr = el("tr"), td = el("td","muted","Aucun candidat à cette étape."); td.colSpan = 7; tr.append(td); body.append(tr); }
+    R.slice(0, SV.max).forEach(x => {
+      const tr = el("tr"); tr.dataset.key = x.key;
+      const who = el("td"); const nm = el("div", null, ((x.prenom || "—") + " " + (x.nom || "")).trim()); nm.style.fontWeight = "600"; who.append(nm); if (x.source === "odoo") who.append(el("span","chip","Odoo"));
+      const tag = el("span","sv-tag", lab[x.etape] || x.etape); tag.style.background = SV_COL[x.etape]; tag.style.color = ["a_inviter","invite","lien_ouvert"].includes(x.etape) ? "#2E2200" : "#fff";
+      const et = el("td"); et.append(tag); if (x.etape === "passe" && !x.testFait) et.append(el("div","small muted","test de raisonnement à faire"));
+      const li = el("td","small", x.lienCreeAt ? (x.lienOuvertAt ? "ouvert le " + svDate(x.lienOuvertAt) : "créé le " + svDate(x.lienCreeAt) + ", pas ouvert") + (x.lienExpire ? " · expiré" : "") : "—");
+      const rv = el("td","small", x.rdv ? (x.rdv.mode === "libre" ? "libre, le " + new Date(x.rdv.debut + 12 * 3600e3).toLocaleDateString("fr-FR", { day:"2-digit", month:"short", timeZone:"Africa/Tunis" }) : svDate(x.rdv.debut)) : "—");
+      const iv = el("td","small", x.entretienFin ? "passé le " + svDate(x.entretienFin) + (x.dureeMin != null ? " (" + x.dureeMin + " min)" : "") : x.entretienDebut ? "commencé le " + svDate(x.entretienDebut) : "—");
+      const act = el("td"); act.style.whiteSpace = "nowrap"; const o = el("button","link","Ouvrir la fiche"); o.onclick = () => openSheet(x.key); act.append(o); // a sheet's id is its dossier key
+      tr.append(who, el("td","small", x.campagne), et, li, rv, iv, act); body.append(tr); });
+    more.innerHTML = "";
+    if (R.length > SV.max) { const b = el("button","btn ghost sm","Afficher " + Math.min(100, R.length - SV.max) + " de plus (" + R.length + " au total)"); b.onclick = () => { SV.max += 100; drawRows(); }; more.append(b); }
+  }
+  drawRows();
+}
 function reloadSheet(c){ if (ADM.tab === "sheet" && ADM.sheet === c.id) renderAdmin(); }
 /* « Contacts prioritaires »: every application ranked by preliminary score, with filters (offer, status, Odoo origin,
    archived) and batch archiving */
@@ -4134,7 +4222,7 @@ $("show-demo").addEventListener("change", renderAdmin);
 /* the recruiter space keeps its place in the address (/recruteur#admin/<tab>, #admin/fiche/<id>): the browser « Back »
    and « Forward » move between tabs and sheets, and a reload keeps the tab open */
 let ADM_ROUTE = "";
-const ADM_TABS = ["overview","cands","pipeline","emails","avis","contacts","odoo","camps","audit","integ","systeme"];
+const ADM_TABS = ["overview","suivi","cands","pipeline","emails","avis","contacts","odoo","camps","audit","integ","systeme"];
 function applyAdminRoute(){
   if (!window.__SELF_HOSTED || !REC_PAGE) return;
   const r = ADM_ROUTE;
@@ -4150,8 +4238,9 @@ function setTab(t, opts = {}){
     if (location.hash !== want) window.history.pushState(null, "", location.pathname + location.search + want);
   } if (t !== "sheet") ADM.sheet = null;
   document.querySelectorAll(".side a[data-tab]").forEach(a => a.classList.toggle("on", a.dataset.tab === (t === "sheet" ? "cands" : t)));
-  ["overview","cands","sheet","pipeline","emails","avis","contacts","odoo","camps","audit","integ","systeme"].forEach(x => $("tab-" + x).classList.toggle("hidden", x !== t));
+  ["overview","suivi","cands","sheet","pipeline","emails","avis","contacts","odoo","camps","audit","integ","systeme"].forEach(x => $("tab-" + x).classList.toggle("hidden", x !== t));
   if (t === "contacts") renderContacts();
+  if (t === "suivi") renderSuivi();
   if (t === "pipeline") renderPipeline();
   if (t === "emails") renderEmails();
   if (t === "odoo") renderOdoo();
