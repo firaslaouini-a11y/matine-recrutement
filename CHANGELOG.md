@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 4.17.1 (10 décembre 2026) : écran de fin de parcours simplifié
+
+- « Parcours terminé » : « Merci …, vous avez terminé votre parcours. Vous serez informé(e) de la suite par l’équipe Matine Consulting. Un e-mail de confirmation vous est envoyé à … ». L’e-mail automatique de fin de parcours (4.17.0) est gardé.
+
 ## 4.17.0 (10 décembre 2026) : e-mail de confirmation en fin de parcours, plus d’offre de compte
 
 - **Écran final :** le bouton « Créer mon compte pour suivre ma candidature » est retiré ; le texte annonce l’e-mail de confirmation (« Un e-mail de confirmation vous est envoyé à … »).

@@ -3535,7 +3535,7 @@ async function endLT(){
   localDel("lt");
   stepper("done");
   // 4.17.0: no account offer any more; the platform e-mails a confirmation (template « fin_parcours »)
-  okScreen("Parcours terminé", "Merci " + (J.C.prenom || "") + ". Votre dossier complet a été transmis à l’équipe Matine Consulting, qui reviendra vers vous. Un e-mail de confirmation vous est envoyé" + (J.C.email ? " à " + J.C.email : "") + ". Vous pouvez fermer cette page.", null, null);
+  okScreen("Parcours terminé", "Merci " + (J.C.prenom || "") + ", vous avez terminé votre parcours. Vous serez informé(e) de la suite par l’équipe Matine Consulting. Un e-mail de confirmation vous est envoyé" + (J.C.email ? " à " + J.C.email : "") + ". Vous pouvez fermer cette page.", null, null);
 }
 
 /* =================== final evaluation =================== */
