@@ -96,11 +96,14 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     ok("recruiter can keep an application longer", !!hold.until, JSON.stringify(hold));
     await clock(0);
 
-    /* ---------- deletion at the candidate's request */
+    /* ---------- deletion at the candidate's request: Matine policy (4.10.1), the candidate asks, the recruiter deletes */
     await C.goto(BASE + "#espace");
-    await waitFor(C, () => !!document.getElementById("esp-delete"), 8000);
-    await C.evaluate(() => [...document.querySelectorAll("#esp-delete button")][0].click());
-    ok("candidate: « Supprimer mes données » done after typed confirmation", await waitFor(C, () => /supprimées/.test(document.getElementById("esp-msg").textContent), 8000));
+    ok("candidate: no self-service deletion; the rights and how to ask are explained", await waitFor(C, () => !document.getElementById("esp-delete") && /en écrivant à l’équipe recrutement/.test(document.getElementById("esp-droits")?.textContent || ""), 8000));
+    await A.goto(BASE + "recruteur#admin/cands"); await waitFor(A, () => window.__mc?.ADM.cands.some(c => c.uid === __uid), 10000, uid).catch(() => {});
+    await A.evaluate((u) => { const c = __mc.ADM.cands.find(x => x.uid === u); __mc.openSheet(c.id); }, uid);
+    await waitFor(A, () => [...document.querySelectorAll("#v-admin button.danger")].some(b => /Supprimer le dossier/.test(b.textContent)), 8000);
+    await A.evaluate(() => { const b = [...document.querySelectorAll("#v-admin button.danger")].find(x => /Supprimer le dossier/.test(x.textContent)); b.click(); b.click(); });
+    await waitFor(A, () => __mc.ADM.tab === "cands", 8000);
     const gone = await A.evaluate(async (args) => { const db = await claude.use("db"); return [(await db.doc(`dossiers/${args.uid}/c/${args.campId}`).get()).exists, (await db.doc(`dossiers/${args.uid}`).get()).exists, (await db.doc(`evaluations/${args.uid}__${args.campId}`).get()).exists]; }, { uid, campId });
     ok("deletion: dossier, index and evaluation gone", gone.every(x => !x), JSON.stringify(gone));
     const assetsLeft = await A.evaluate(async () => (await (await fetch("/api/assets")).json()).assets?.length ?? 0);

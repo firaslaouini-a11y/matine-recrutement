@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## 4.10.3 (10 décembre 2026) : autorisations avant l'entretien réécrites, suppression par le recruteur complète
+
+- **Autorisations, sous le titre « Avant de commencer : vos autorisations » :**
+  - deux autorisations nécessaires (« Entretien et évaluation », « Données personnelles ») puis deux facultatives (« Vivier », « Vérification d'identité »), chacune avec un titre ;
+  - texte plus court ; l'équité dans une ligne à part ; le contrôle de l'image de la caméra est mentionné ;
+  - plus de contradiction : « aucune vidéo ni aucun son » (la photo d'identité n'est prise que si elle est acceptée) ; les droits s'exercent sur demande ;
+  - information détaillée structurée (responsable, finalité, données, destinataire, durée, droits, INPDP) ;
+  - le bouton devient « J'accepte et je commence ».
+- **Défaut corrigé :** quand le recruteur supprimait un dossier depuis la fiche, la photo d'identité et les fichiers restaient sur le serveur. « Supprimer le dossier » efface maintenant tout côté serveur : dossier, évaluation, CV, photos, avis, lien, réservation, score, pipeline, et toute la personne s'il s'agissait de sa seule candidature. L'action est notée au journal.
+- Tests : `lot-e` (la suppression se fait par le recruteur, politique Matine).
+
 ## 4.10.2 (10 décembre 2026) : reclassement en Intern automatique pour les signaux forts, manuel pour les autres
 
 - **Mode automatique** (`ODOO_RECLASSEMENT_AUTO`, avec `ODOO_RECLASSEMENT_ENABLED`) : après chaque synchronisation, la plateforme lit les motivations pas encore lues, puis reclasse en Intern toute candidature au signal **fort** (la motivation ou l'objectif du CV demande un stage, ou une proposition « vise un stage » préparée avec Claude Code). Chaque reclassement est noté au journal (« automatique (règles) »).

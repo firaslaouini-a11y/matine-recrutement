@@ -15,6 +15,30 @@ export async function routeContacts(ctx, req, res, url, p, who) {
     if (r.erreur) return json(res, 400, { error: { code: "invalid_argument", message: r.erreur } });
     bump(); return json(res, 200, r);
   }
+  /* the recruiter erases an application (Matine policy: the candidate asks, the recruiter deletes). Everything goes on
+     the server: the dossier, its evaluation, its files (CV, identity photos), its opinion, link, booking, score, pipeline;
+     the whole person when it was their only application. Journaled; the log keeps no identifier. */
+  if (p === "/api/admin/dossier/supprimer" && req.method === "POST") {
+    const { db, docData, q, deleteCandidate, deleteAssetsOf, deleteAssetIds, journal, opaqueId, ADMIN_PASSWORD, LOG } = ctx;
+    const b = await readJson(req, 4096), key = String(b.key || ""), m = APP_KEY_RE.exec(key);
+    if (!m) return fail(res, 400, "invalid_argument");
+    const [, uid, camp] = m, pth = `dossiers/${uid}/c/${camp}`, d = docData(pth);
+    if (!d) return fail(res, 404, "not_found");
+    const autres = db.prepare("SELECT COUNT(*) AS n FROM docs WHERE path GLOB ? AND path NOT GLOB ? AND path != ?").get(`dossiers/${uid}/c/*`, `dossiers/${uid}/c/*/*`, pth).n;
+    let n;
+    if (!autres) n = deleteCandidate(db, uid, deleteAssetsOf);
+    else {
+      const ids = [d.cvAsset, ...(d.identite?.photos || []).map(x => x.id), ...((d.transcript || d.iv?.log || []).map(x => x.clip))].filter(Boolean);
+      deleteAssetIds(ids);
+      n = db.prepare("DELETE FROM docs WHERE path = ? OR path GLOB ? OR path = ?").run(pth, pth + "/*", "evaluations/" + key).changes;
+      for (const t of ["avis_cv", "avis_historique", "liens_candidat", "rdv_lina", "score_cv", "archives", "pipeline_state", "email_queue", "stage_feedback", "stage_decision", "pipeline_history", "stage_assignment"]) { try { db.prepare(`DELETE FROM ${t} WHERE key = ?`).run(key); } catch {} }
+      const ix = docData(`dossiers/${uid}`); if (ix?.etats) { const etats = { ...ix.etats }; delete etats[camp]; q.put.run(`dossiers/${uid}`, "dossiers", JSON.stringify({ ...ix, etats, maj: new Date().toISOString() }), Date.now()); }
+    }
+    bump();
+    LOG.log("info", "candidate_deleted", { docs: n, par: "recruteur" }); // no identifier kept
+    journal(par, "suppression_dossier", opaqueId(key, ADMIN_PASSWORD), `dossier supprimé par le recruteur (${autres ? "cette candidature" : "toute la personne"}, fichiers compris)`);
+    return json(res, 200, { ok: true, supprimes: n, personneEntiere: !autres });
+  }
   if (p === "/api/admin/archiver" && req.method === "POST") {
     const b = await readJson(req, 65536);
     if (!Array.isArray(b.keys) || !b.keys.length || typeof b.archive !== "boolean") return fail(res, 400, "invalid_argument");
