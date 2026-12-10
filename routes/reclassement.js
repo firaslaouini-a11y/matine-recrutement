@@ -9,7 +9,12 @@ export async function routeReclassement(ctx, req, res, url, p, who) {
   if (!RECLASS) return fail(res, 404, "not_found");
   if (req.method === "GET") {
     if (ODOO_SYNC?.configured() && Date.now() - lu > 10 * 60e3) { lu = Date.now(); try { await ODOO_SYNC.lireMotivations(300); } catch {} }
-    return json(res, 200, RECLASS.liste());
+    return json(res, 200, { ...RECLASS.liste(), auto: !!ctx.RECLASS_AUTO });
+  }
+  // « reclasser tout » : every application with a strong signal, now (the recruiter's click; the same as the automatic mode)
+  if (p === "/api/admin/reclassement/auto" && req.method === "POST") {
+    if (ODOO_SYNC?.configured()) { try { await ODOO_SYNC.lireMotivations(300); } catch {} }
+    return json(res, 200, await RECLASS.auto({ par: String(ADMIN_USER || "recruteur").slice(0, 80) + " (reclassement groupé)" }));
   }
   if (req.method === "POST") {
     const b = await readJson(req, 65536);

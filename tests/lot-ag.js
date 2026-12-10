@@ -21,6 +21,8 @@ const CV = "Licence en gestion, Université de Sousse. Compétences : Excel, Pow
     { id: 1003, partner_name: "Rania Fictive", email_from: "a1003@exemple.tn", job_id: [41, "Intern"], description: "<p>Candidature de stage.</p>" },
     { id: 1004, partner_name: "Hatem Fictif", email_from: "a1004@exemple.tn", job_id: [35, "Analyste A1"], description: "<p>Je cherche un stage PFE de 6 mois.</p>" },
     { id: 1005, partner_name: "Ines Fictive", email_from: "a1005@exemple.tn", job_id: [35, "Analyste A1"], description: "<p>Je recherche un stage de fin d'études en stratégie.</p>" },
+    { id: 1006, partner_name: "Sami Fictif", email_from: "a1006@exemple.tn", job_id: [35, "Analyste A1"], description: "<p>Étudiant en dernière année, je souhaite réaliser mon PFE chez vous.</p>" },
+    { id: 1008, partner_name: "Nadia Fictive", email_from: "a1008@exemple.tn", job_id: [35, "Analyste A1"], description: "<p>Je candidate au poste d'analyste.</p>" },
   ].map((r, i) => ({ partner_phone: false, partner_mobile: false, stage_id: [1, "Initial Qualification"], create_date: `2026-12-0${i + 1} 09:00:00`, write_date: `2026-12-0${i + 1} 09:00:00`, active: true, ...r }));
   const FIELDS = ["partner_name", "email_from", "partner_phone", "partner_mobile", "job_id", "stage_id", "create_date", "write_date", "active", "description"];
   const srv = http.createServer((req, res) => {
@@ -66,7 +68,7 @@ const CV = "Licence en gestion, Université de Sousse. Compétences : Excel, Pow
     const kA = A.keyOf(1001);
     ok("motivation lue dans Odoo (lecture seule) et gardée sur le dossier, en texte", /stage de fin d'études \(PFE\)/.test(A.doc(`dossiers/${kA.split("__")[0]}/c/${kA.split("__")[1]}`)?.odooMotivation || ""), A.doc(`dossiers/${kA.split("__")[0]}/c/${kA.split("__")[1]}`)?.odooMotivation);
     let L = (await A.api("/api/admin/reclassement")).j;
-    ok("liste : les 3 candidatures « Analyste » qui demandent un stage, pas l'auditeur expérimenté ni le stagiaire déjà en Intern", L.items.length === 3 && L.items.every(x => x.regles.niveau === "fort") && !L.items.some(x => x.key === A.keyOf(1002) || x.key === A.keyOf(1003)), JSON.stringify(L.items.map(x => x.poste + ":" + x.regles.niveau)));
+    ok("liste : les 4 candidatures « Analyste » qui demandent un stage, pas l'auditeur expérimenté ni le stagiaire déjà en Intern", L.items.length === 4 && L.items.every(x => x.regles.niveau === "fort") && !L.items.some(x => x.key === A.keyOf(1002) || x.key === A.keyOf(1003)), JSON.stringify(L.items.map(x => x.poste + ":" + x.regles.niveau)));
     ok("cible : la campagne Intern (poste Odoo 41)", /Intern/.test(L.cible?.titre || "") && L.odooEcriture === false, JSON.stringify(L.cible));
     let r = (await A.api("/api/admin/reclassement", "POST", { keys: [kA] })).j;
     ok("interrupteur désactivé : refusé, rien écrit dans Odoo, rien déplacé", /désactivée/.test(r.resultats[0].erreur) && writes.length === 0 && !!A.doc(`dossiers/${kA.split("__")[0]}/c/${kA.split("__")[1]}`), JSON.stringify(r));
@@ -116,6 +118,35 @@ const CV = "Licence en gestion, Université de Sousse. Compétences : Excel, Pow
     ok("liste des candidats : puce « Vise un stage »", await waitFor(pg, () => [...document.querySelectorAll("#tbody .stage-chip")].some(s => /Vise un stage/.test(s.textContent))));
     await pg.evaluate((k) => { const c = __mc.ADM.cands.find(x => x.key === k); __mc.openSheet(c.id); }, k5);
     ok("fiche : carte « vise-t-elle un stage ? », extrait de la motivation, bouton « Reclasser en Intern »", await waitFor(pg, () => { const k = document.getElementById("stage-card"); return k && /Motivation : « Je recherche un stage de fin d'études/.test(k.textContent) && !document.getElementById("stage-reclasser").disabled; }), await pg.evaluate(() => document.getElementById("stage-card")?.innerText.slice(0, 300) || "absente"));
+    // a dossier without any signal: manual reclassification on the sheet
+    const k8 = B.keyOf(1008);
+    await pg.evaluate((k) => { const c = __mc.ADM.cands.find(x => x.key === k); __mc.openSheet(c.id); }, k8);
+    ok("dossier sans signal : bouton manuel « Reclasser en Intern » sur la fiche", await waitFor(pg, () => !!document.getElementById("stage-card-manuel") && !document.getElementById("stage-reclasser-manuel").disabled), await pg.evaluate(() => document.getElementById("stage-card-manuel")?.innerText || "absente"));
+    const w8 = writes.length;
+    await pg.evaluate(() => document.getElementById("stage-reclasser-manuel").click());
+    ok("reclassement manuel d'un dossier sans signal : poste changé dans Odoo, dossier en Intern", await waitFor(pg, () => true, 3000) && await (async () => { for (let i = 0; i < 40; i++) { if (writes.length > w8 && B.q1("SELECT key FROM odoo_links WHERE odoo_id = 1008").key.endsWith("__" + to.split("__")[1])) return true; await sleep(250); } return false; })(), JSON.stringify(writes.slice(w8)));
+    // « reclasser tout » : the strong signals left (1006 reclassified; 1005 refused by Odoo; 1004 interview started)
+    const wA = writes.length;
+    r = (await B.api("/api/admin/reclassement/auto", "POST", {})).j;
+    ok("reclassement groupé des signaux forts : 1006 reclassé, 1005 refusé par Odoo, 1004 (entretien commencé) laissé", r.reclasses === 1 && r.refuses === 1 && writes.slice(wA).map(w => w.ids.join()).sort().join(",") === "1005,1006" && B.q1("SELECT key FROM odoo_links WHERE odoo_id = 1006").key.endsWith("__" + to.split("__")[1]) && !B.q1("SELECT key FROM odoo_links WHERE odoo_id = 1004").key.endsWith("__" + to.split("__")[1]), JSON.stringify(r));
+    ok("journal : reclassements groupés notés comme tels", B.q1("SELECT COUNT(*) AS n FROM journal_ecritures WHERE outil = 'reclassement' AND par LIKE '%reclassement groupé%'").n === 1);
+    /* ---- automatic mode: after the synchronisation, without any click */
+    const Cx = await (async () => { for (const id of [1006, 1008]) APPS.find(a => a.id === id).job_id = [35, "Analyste A1"]; return null; })();
+    const C3 = await (async () => {
+      const port = 3175, DATA = path.join(__dirname, "lot-ag-data-" + port); fs.rmSync(DATA, { recursive: true, force: true }); fs.mkdirSync(DATA);
+      const p = spawn(process.execPath, [path.join(APP, "server.js")], { cwd: APP, env: { ...process.env, DATA_DIR: DATA, ADMIN_PASSWORD: PW, ADMIN_USER: "recruteur", ANTHROPIC_API_KEY: "", COOKIE_SECURE: "false", PORT: String(port), PIPELINE_V2_ENABLED: "true", INTERVIEWERS_ENABLED: "false",
+        ODOO_ENABLED: "", ODOO_DEPUIS: "", ODOO_URL: `http://localhost:${srv.address().port}`, ODOO_DB: "matine", ODOO_USER: "tech", ODOO_PASSWORD: "x", ODOO_SYNC_SINCE: "2026-11-20", ODOO_SYNC_ENABLED: "true", KANBAN_ENABLED: "false",
+        CANDIDAT_LIEN_SEUL_ENABLED: "true", ODOO_RECLASSEMENT_ENABLED: "true", ODOO_RECLASSEMENT_AUTO: "true" } });
+      procs.push(p); return { DATA };
+    })();
+    const wB = writes.length; let autoOk = false;
+    for (let i = 0; i < 80 && !autoOk; i++) { await sleep(500); autoOk = writes.slice(wB).some(w => w.ids.join() === "1006"); }
+    ok("mode automatique : après la synchronisation, le signal fort (1006) est reclassé sans clic", autoOk, JSON.stringify(writes.slice(wB)));
+    { const d = new DatabaseSync(path.join(C3.DATA, "recrutement.sqlite"), { readOnly: true }); let ok3 = false;
+      for (let i = 0; i < 20 && !ok3; i++) { ok3 = !!d.prepare("SELECT 1 FROM odoo_links WHERE odoo_id = 1006 AND key LIKE '%__odoo-41'").get(); if (!ok3) await sleep(300); }
+      const sansSignal = d.prepare("SELECT key FROM odoo_links WHERE odoo_id = 1008").get()?.key || "";
+      ok("mode automatique : dossier en Intern ; le dossier sans signal (1008) n'est pas touché", ok3 && sansSignal.endsWith("__odoo-35") && !writes.slice(wB).some(w => w.ids.join() === "1008"), sansSignal);
+      d.close(); }
     ok("pas d'erreur JavaScript", errors.length === 0, errors.join(" | "));
   } catch (e) { results.push("CRASH " + (e.stack || e)); }
   for (const b of browsers) await b.close().catch(() => {}); procs.forEach(p => p.kill()); srv.close();

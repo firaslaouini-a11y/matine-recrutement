@@ -3711,7 +3711,7 @@ function scoreCard(c){
    moves to the internship campaign. Never automatic. */
 async function loadStages(){
   const r = await adminApi("/api/admin/reclassement");
-  ADM.stages = new Map(r.items.map(x => [x.key, x])); ADM.stagesCfg = { cible:r.cible, odooEcriture:r.odooEcriture };
+  ADM.stages = new Map(r.items.map(x => [x.key, x])); ADM.stagesCfg = { cible:r.cible, odooEcriture:r.odooEcriture, auto:!!r.auto };
   return r;
 }
 function stageChip(key){
@@ -3732,7 +3732,17 @@ async function reclasserConfirm(keys){
   return true;
 }
 function stageCard(c){
-  const x = c.key && ADM.stages?.get(c.key); if (!x) return null;
+  const x = c.key && ADM.stages?.get(c.key);
+  // no signal: any application received from Odoo can still be reclassified by hand (the recruiter's judgement)
+  if (!x) {
+    const T = ADM.stagesCfg?.cible, camp = campOf(c);
+    if (!T || !c.key || c.source !== "odoo" || c.campagneId === T.id || camp?.typeContrat === "stage_pfe" || c.ivServeur || c.iv?.log?.length || ["entretien","termine"].includes(c.statut)) return null;
+    const k = card("Reclasser en stage (Intern)"); k.id = "stage-card-manuel"; k.style.marginBottom = "16px";
+    k.append(el("p","small muted","Aucun signal de stage repéré dans la motivation ni dans le CV. Si ce candidat demande pourtant un stage, vous pouvez le reclasser vous-même : le poste change dans Odoo, puis le dossier passe dans « " + T.titre + " »."));
+    const b = el("button","btn ghost sm","Reclasser en Intern"); b.id = "stage-reclasser-manuel"; b.disabled = !ADM.stagesCfg?.odooEcriture;
+    b.onclick = async () => { b.disabled = true; if (await reclasserConfirm([c.key])) setTab("cands"); else b.disabled = false; };
+    k.append(b); return k;
+  }
   const k = card("Cette candidature vise-t-elle un stage ?"); k.id = "stage-card"; k.style.marginBottom = "16px";
   k.append(el("p","small", "Le candidat a postulé sur « " + x.poste + " », mais " + (x.regles?.vise ? (x.regles.niveau === "fort" ? "sa motivation ou son CV demandent un stage :" : "un indice évoque un stage (à vérifier) :") : "la commande /reclasser-stages propose de le reclasser :")));
   const ul = el("ul","list"); (x.regles?.extraits || []).forEach(e => ul.append(el("li","small", (e.source === "motivation" ? "Motivation" : "CV") + " : « " + e.texte + " »")));
@@ -3786,7 +3796,19 @@ async function renderContacts(){
   const bR = el("button","btn ghost sm","Reclasser la sélection en Intern"); bR.id = "ct-reclasser"; bR.disabled = true;
   bR.onclick = async () => { if (!sel.size) return; if (await reclasserConfirm([...sel])) { renderContacts(); } };
   const upd0 = upd; upd = () => { upd0(); bR.disabled = !sel.size || !ADM.stagesCfg?.odooEcriture; };
-  acts.append(cnt, bA, ...(CTF.stage ? [bR] : []), el("span","small muted", L.length + " dossier" + (L.length > 1 ? "s" : ""))); top.append(acts);
+  // « reclasser tout » : every strong signal at once (the automatic mode does the same after each synchronisation)
+  const bT = el("button","btn sm","Reclasser tous les signaux forts"); bT.id = "ct-reclasser-tout"; bT.disabled = !ADM.stagesCfg?.odooEcriture;
+  bT.onclick = async () => {
+    const n = [...(ADM.stages?.values() || [])].filter(s => !s.commence && (s.regles?.niveau === "fort" || s.proposition?.vise)).length;
+    if (!n) { alert("Aucun dossier avec un signal fort à reclasser."); return; }
+    if (!confirm(n + " candidature(s) avec un signal fort seront reclassées en stage : le poste change dans Odoo, puis le dossier passe dans la campagne Intern. Les simples indices (« Stage ? ») restent à valider à la main. Continuer ?")) return;
+    bT.disabled = true;
+    try { const r = await adminApi("/api/admin/reclassement/auto", "POST", {}); alert(r.reclasses + " candidature(s) reclassée(s)." + (r.refuses ? "\n" + r.refuses + " non reclassée(s) : " + [...new Set(r.erreurs)].slice(0, 3).join(" ; ") : "")); }
+    catch (e) { alert("Reclassement impossible : " + (e.message || "réessayez.")); }
+    await loadStages(); try { await loadContacts(); } catch {} renderContacts(); renderAdmin();
+  };
+  const autoNote = el("span","small muted", ADM.stagesCfg?.auto ? "Mode automatique actif : les signaux forts sont reclassés après chaque synchronisation." : "");
+  acts.append(cnt, bA, ...(CTF.stage ? [bR, bT, autoNote] : []), el("span","small muted", L.length + " dossier" + (L.length > 1 ? "s" : ""))); top.append(acts);
   if (!L.length) { top.append(el("p","muted","Aucun dossier dans cette liste.")); box.append(top); return; }
   const PER = 25, pages = Math.max(1, Math.ceil(L.length / PER)); CTF.page = Math.min(CTF.page, pages);
   const t = el("table","t compact"); t.id = "ct-table";

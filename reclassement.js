@@ -71,5 +71,28 @@ export function makeReclassement({ db, docData, putDoc, delDoc, bump = () => {},
     journal(par, "reclassement", opaque(to), `candidature reclassée en stage : ${d.odooPoste || from} → ${T.c.titre} (poste changé dans Odoo : ${odoo.job})`);
     return { key, ok: true, nouvelleCle: to, vers: T.c.titre };
   }
-  return { liste, reclasser, cible };
+  /* automatic mode (decided by the administrator on 10 December 2026): every application with a STRONG signal (the
+     motivation or the CV objective asks for an internship) or a proposal « vise un stage » prepared with Claude Code
+     is reclassified at once; a mere hint (« Stage ? ») stays for the recruiter. One run at a time. */
+  let busy = false;
+  async function auto({ par = "automatique (règles)" } = {}) {
+    if (busy) return { enCours: true };
+    if (!ecriture?.actif()) return { reclasses: 0, desactive: true };
+    busy = true; const out = { reclasses: 0, refuses: 0, erreurs: [] };
+    try {
+      for (const x of liste().items) {
+        if (x.commence || !(x.regles?.niveau === "fort" || x.proposition?.vise === true)) continue;
+        const r = await reclasser(x.key, { par });
+        if (r.ok) out.reclasses++; else { out.refuses++; out.erreurs.push(r.erreur); }
+      }
+    } finally { busy = false; }
+    return out;
+  }
+  // manual reclassification of ANY application received from Odoo (no signal needed): the recruiter's judgement
+  function reclassable(key) {
+    const m = KEY_RE.exec(String(key || "")); if (!m) return false;
+    const d = docData(`dossiers/${m[1]}/c/${m[2]}`), T = cible();
+    return !!(d && d.source === "odoo" && !commence(d) && T && T.id !== m[2] && docData("campagnes/" + m[2])?.typeContrat !== "stage_pfe");
+  }
+  return { liste, reclasser, cible, auto, reclassable };
 }

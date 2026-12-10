@@ -725,10 +725,19 @@ const ODOO_ECRITURE = makeOdooEcriture({ url: process.env.ODOO_URL || "", db: pr
 const RECLASS = ODOO ? makeReclassement({ db, docData, putDoc: (p, data) => q.put.run(p, p.split("/").slice(0, -1).join("/"), data, Date.now()), delDoc: (p) => q.del.run(p),
   bump: () => bump(), journal: (...a) => journal(...a), opaque: (k) => opaqueId(k, ADMIN_PASSWORD), ecriture: ODOO_ECRITURE,
   jobIntern: Number(process.env.ODOO_JOB_INTERN) || 41, avis: AVIS, scores: SCORES }) : null;
+// automatic reclassification (ODOO_RECLASSEMENT_AUTO, with ODOO_RECLASSEMENT_ENABLED): after each synchronisation, the
+// motivations not yet read are read (read only), then every application with a STRONG internship signal is reclassified
+const RECLASS_AUTO = !!RECLASS && FLAG(process.env.ODOO_RECLASSEMENT_AUTO);
+async function syncPuisReclasse() {
+  await ODOO_SYNC.run().catch(() => {});
+  if (!RECLASS_AUTO) return;
+  try { await ODOO_SYNC.lireMotivations(300); } catch {}
+  try { const r = await RECLASS.auto(); if (r.reclasses || r.refuses) LOG.log("info", "reclassement_auto", { reclasses: r.reclasses, refuses: r.refuses }); } catch (e) { LOG.log("error", "reclassement_auto", { msg: String(e.message).slice(0, 200) }); }
+}
 if (ODOO_SYNC?.configured() && ODOO_SYNC_ON) {
   const every = ODOO_SYNC.status().toutesLesMinutes * 60000;
-  setTimeout(() => ODOO_SYNC.run().catch(() => {}), 20000).unref();
-  setInterval(() => ODOO_SYNC.run().catch(() => {}), every).unref();
+  setTimeout(() => syncPuisReclasse(), 20000).unref();
+  setInterval(() => syncPuisReclasse(), every).unref();
 }
 const { dossier: plDossier, state: plState, decision: plDecision, templates: plTemplates, feedback: plFeedback, saveFeedback: plSaveFeedback } = PS;
 const plMove = (x, to, o) => PS.move(x, to, o), plDecide = (x, etape, d, motif, par) => PS.decide(x, etape, d, motif, par);
@@ -920,7 +929,7 @@ const server = http.createServer(async (req, res) => {
     /* erasure on request (CANDIDAT_LIEN_SEUL_ENABLED): routes/suppression.js */
     if (p === "/api/cand/demande-suppression" || p === "/api/admin/suppressions" || p.startsWith("/api/admin/suppressions/")) { await routeSuppression(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
 
-    if (p === "/api/admin/reclassement") { await routeReclassement(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
+    if (p === "/api/admin/reclassement" || p === "/api/admin/reclassement/auto") { await routeReclassement(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
     if (p === "/api/admin/contacts" || p === "/api/admin/contacts/corriger" || p === "/api/admin/archiver") { await routeContacts(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
     if (p === "/api/cand/questions-perso" || p === "/api/admin/questions-perso") { await routeQuestions(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
     if (p.startsWith("/api/admin/")) { await routeRecruteur(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
@@ -984,4 +993,4 @@ setInterval(() => {
 server.listen(PORT, process.env.HOST || process.env.IP || undefined, () => console.log(`Recrutement IA : http://localhost:${PORT}  (modèle ${MODEL}${MODEL_INTERVIEW !== MODEL ? ", entretien : " + MODEL_INTERVIEW : ""})${HAS_KEY ? "" : "  [IA NON CONFIGURÉE : ajoutez ANTHROPIC_API_KEY dans .env]"}`));
 
 /* the shared helpers handed to the route modules of each actor (routes/*.js) */
-CTX = { LIEN_SEUL, QUESTIONS_PERSO, DATA_DIR, SCORES, RECLASS, ADMIN_PASSWORD, ADMIN_USER, APP_KEY_RE, AVATAR_DIR, BACKUP_DIR, DECISIONS, EMAIL_RE, HERE, IMAGE, IV_GRACE_MS, KEY_RE, LOG, MAIL_ON, AVIS, PARCOURS, autresDossiers, INTERVIEWERS_ON, ODOO, ODOO_SYNC, ODOO_SYNC_ON, ORIGINES, PIPELINE_V2, PL, SETTINGS, STARTED, TEST_CLOCK, TZ_REF, VERSION, WEBHOOK_EVENTS, allSettings, anonymisedDossier, avatarFile, bump, candidateView, checkPath, cookies, crypto, dayOf, db, deleteAssetsOf, deleteCandidate, detectEvents, docData, drawTest, emit, fail, fs, getSetting, gridOf, ipOf, ivStamp, journal, json, limited, listBackups, monthOf, newToken, nowMs, opaqueId, passHash, passOk, path, photoReveals, plDecide, plDecision, plDossier, plFeedback, plMove, plSaveFeedback, plState, plTemplates, publicBase, q, qa, qo, qp, readBody, readJson, realImageType, releaseOral, rememberBase, replaceable, reserveOral, retentionScan, runBackup, runRetention, scoreLogic, scoreValidated, sendMail, sendVerify, servedItems, setClockOffset, setCookie, setting, sha, storage, sweepOral, toStoredEval, validWebhookUrl, validateEvaluation, SEC_HEADERS, verifyQuotes };
+CTX = { LIEN_SEUL, QUESTIONS_PERSO, DATA_DIR, SCORES, RECLASS, RECLASS_AUTO, ADMIN_PASSWORD, ADMIN_USER, APP_KEY_RE, AVATAR_DIR, BACKUP_DIR, DECISIONS, EMAIL_RE, HERE, IMAGE, IV_GRACE_MS, KEY_RE, LOG, MAIL_ON, AVIS, PARCOURS, autresDossiers, INTERVIEWERS_ON, ODOO, ODOO_SYNC, ODOO_SYNC_ON, ORIGINES, PIPELINE_V2, PL, SETTINGS, STARTED, TEST_CLOCK, TZ_REF, VERSION, WEBHOOK_EVENTS, allSettings, anonymisedDossier, avatarFile, bump, candidateView, checkPath, cookies, crypto, dayOf, db, deleteAssetsOf, deleteCandidate, detectEvents, docData, drawTest, emit, fail, fs, getSetting, gridOf, ipOf, ivStamp, journal, json, limited, listBackups, monthOf, newToken, nowMs, opaqueId, passHash, passOk, path, photoReveals, plDecide, plDecision, plDossier, plFeedback, plMove, plSaveFeedback, plState, plTemplates, publicBase, q, qa, qo, qp, readBody, readJson, realImageType, releaseOral, rememberBase, replaceable, reserveOral, retentionScan, runBackup, runRetention, scoreLogic, scoreValidated, sendMail, sendVerify, servedItems, setClockOffset, setCookie, setting, sha, storage, sweepOral, toStoredEval, validWebhookUrl, validateEvaluation, SEC_HEADERS, verifyQuotes };

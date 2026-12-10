@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 4.10.2 (10 décembre 2026) : reclassement en Intern automatique pour les signaux forts, manuel pour les autres
+
+- **Mode automatique** (`ODOO_RECLASSEMENT_AUTO`, avec `ODOO_RECLASSEMENT_ENABLED`) : après chaque synchronisation, la plateforme lit les motivations pas encore lues, puis reclasse en Intern toute candidature au signal **fort** (la motivation ou l'objectif du CV demande un stage, ou une proposition « vise un stage » préparée avec Claude Code). Chaque reclassement est noté au journal (« automatique (règles) »).
+- **« Reclasser tous les signaux forts »** dans « Contacts prioritaires » (filtre « Vise un stage ») : le même reclassement, tout de suite, sur votre clic.
+- **Validation manuelle** pour les simples indices (« Stage ? ») et pour **tout dossier Odoo sans signal** : un bouton « Reclasser en Intern » sur la fiche.
+- Inchangé : Odoo d'abord, vérifié en relisant ; rien ne bouge si Odoo refuse ; refusé une fois l'entretien commencé.
+- Tests : `lot-ag` (25).
+
 ## 4.10.1 (10 décembre 2026) : politique Matine, aucun candidat ne supprime sa candidature
 
 - `/api/cand/delete-me` est refusé dans tous les cas, quel que soit le réglage `CANDIDAT_LIEN_SEUL_ENABLED`. La suppression passe par une demande traitée par l'équipe recrutement.
