@@ -8,6 +8,7 @@
 
 import fs from "node:fs";
 import { GRID9, GRID_CDI } from "./evaluation.js";
+import { estDocCandidat, avecNomMajuscules } from "./noms.js";
 
 const hasColumn =(db, table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === col);
 const addColumn = (db, table, col, type) => { if (!hasColumn(db, table, col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`); };
@@ -240,6 +241,20 @@ export const MIGRATIONS = [
       db.exec(`CREATE TABLE IF NOT EXISTS score_cv (key TEXT PRIMARY KEY, score INTEGER NOT NULL, detail TEXT NOT NULL, sig TEXT, calcule_at INTEGER NOT NULL,
         corrige INTEGER, corrige_par TEXT, corrige_at INTEGER, motif TEXT);
         CREATE TABLE IF NOT EXISTS archives (key TEXT PRIMARY KEY, at INTEGER NOT NULL, par TEXT);`);
+    },
+  },
+  {
+    id: "016-noms-majuscules",
+    // candidate surnames in capitals (« Ben Salah » → « BEN SALAH »), as every new one is stored from 4.12.0. Only the `nom`
+    // field of candidate documents (candidats/<key>, dossiers/<uid>/c/<campagne>) changes; first names stay as typed.
+    up(db) {
+      const rows = db.prepare(`SELECT path, data FROM docs WHERE (path LIKE 'candidats/%' OR path LIKE 'dossiers/%/c/%') AND json_type(data, '$.nom') = 'text'`).all();
+      const put = db.prepare("UPDATE docs SET data = ? WHERE path = ?");
+      for (const r of rows) {
+        if (!estDocCandidat(r.path)) continue;
+        const d = JSON.parse(r.data), n = avecNomMajuscules(d);
+        if (n !== d) put.run(JSON.stringify(n), r.path);
+      }
     },
   },
 ];

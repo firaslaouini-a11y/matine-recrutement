@@ -31,6 +31,7 @@ import { makeAvisStore } from "./avis-store.js";
 import { makeParcours } from "./parcours.js";
 import { routeLina } from "./routes/lina.js";
 import { routeCandidat } from "./routes/candidat.js";
+import { estDocCandidat, avecNomMajuscules } from "./noms.js";
 import { apiV1 } from "./routes/api-externe.js";
 import { makeLogger, dirSize, backupNow, listBackups, retentionScan, anonymiseApplication, deleteCandidate, purgePipelineOfUid } from "./ops.js";
 
@@ -303,6 +304,7 @@ function dbOp(body, who) {
   // entry, never remove one (rewriting the index empty would hide an application)
   if (!who.admin && /^dossiers\/[a-f0-9]{32}$/.test(p) && prev?.etats) data = { ...data, etats: { ...prev.etats, ...(isPlainObject(data.etats) ? data.etats : {}) } };
   if (!who.admin) guardInterview(p, prev, data); // may restore or drop fields: before the document is serialised
+  if (estDocCandidat(p)) data = avecNomMajuscules(data); // the candidate's surname is stored in capitals, whoever writes it
   const text = JSON.stringify(data);
   if (text.length > MAX_DOC) return [400, "invalid_argument"];
   if (!cur && !who.admin) { // a candidate may hold at most 20 documents

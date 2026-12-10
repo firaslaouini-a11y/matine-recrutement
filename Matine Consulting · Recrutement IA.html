@@ -2233,7 +2233,7 @@ $("b-apply").addEventListener("click", async () => {
   const e = $("apply-err"); e.classList.add("hidden");
   const champs = champsOf(J.camp), has = (k) => champs.includes(k);
   const sujets = has("sujets") ? [...$("a-sujets").querySelectorAll("select")].map(s => s.value).filter(Boolean) : [];
-  const d = { prenom:$("a-prenom").value.trim(), nom:$("a-nom").value.trim(), email:$("a-mail").value.trim(), tel:$("a-tel").value.trim(), sujets,
+  const d = { prenom:$("a-prenom").value.trim(), nom:$("a-nom").value.trim().toLocaleUpperCase("fr-FR"), email:$("a-mail").value.trim(), tel:$("a-tel").value.trim(), sujets,
     ...(has("ecole") ? { ecole:$("a-ecole").value.trim() } : {}), ...(has("niveau") ? { niveau:$("a-niveau").value } : {}),
     ...(has("specialite") ? { specialite:$("a-spec").value } : {}), ...(has("experience") ? { experience:$("a-xp").value } : {}),
     ...(has("poste") ? { poste:$("a-poste").value.trim() } : {}), ...(has("preavis") ? { preavis:$("a-preavis").value } : {}) };

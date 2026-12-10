@@ -150,7 +150,7 @@ const recv = http.createServer((req, res) => { let b = ""; req.on("data", c => b
     await A.evaluate(() => { window.print = () => { window.__printed = document.getElementById("print-report").textContent; }; });
     await clickText(A, "#tab-sheet button", "Rapport PDF");
     const printed = await A.evaluate(() => window.__printed || "");
-    ok("pdf: report built (name, score, criteria, appointment)", printed.includes("Sarra Trabelsi") && printed.includes("/ 100") && printed.includes("Critères d’entretien") && printed.includes("Confirmé"), printed.slice(0, 120));
+    ok("pdf: report built (name, score, criteria, appointment)", printed.includes("Sarra TRABELSI") && printed.includes("/ 100") && printed.includes("Critères d’entretien") && printed.includes("Confirmé"), printed.slice(0, 120));
 
     /* ---------- API writes the decision back */
     const patch = await fetch("http://localhost:3112/api/v1/candidates/" + cand.id + "/decision", { method: "PATCH", headers: { authorization: "Bearer " + KEY, "content-type": "application/json" }, body: JSON.stringify({ status: "Embauché", comment: "Offre acceptée (ATS)" }) }).then(r => r.json());

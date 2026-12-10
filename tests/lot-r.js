@@ -98,7 +98,7 @@ function pdfWith(lines) {
     db = new DatabaseSync(path.join(DATA, "recrutement.sqlite"), { readOnly: true });
     const ds = db.prepare("SELECT path, data FROM docs WHERE path LIKE 'dossiers/%/c/campR'").all().map(x => ({ path: x.path, ...JSON.parse(x.data) }));
     const dA = ds.find(d => d.odooId === 101), dB = ds.find(d => d.odooId === 102);
-    ok("dossiers créés : Nouveau (invité), origine Odoo, identité, lien vers Odoo", ds.length === 2 && dA.statut === "invite" && dA.source === "odoo" && dA.prenom === "Amira" && dA.nom === "Ben Salah" && dA.email === "amira@exemple.tn" && dA.odooLien.includes("id=101"), JSON.stringify(dA).slice(0, 300));
+    ok("dossiers créés : Nouveau (invité), origine Odoo, identité, lien vers Odoo", ds.length === 2 && dA.statut === "invite" && dA.source === "odoo" && dA.prenom === "Amira" && dA.nom === "BEN SALAH" && dA.email === "amira@exemple.tn" && dA.odooLien.includes("id=101"), JSON.stringify(dA).slice(0, 300));
     ok("CV de A : PDF copié, index d’Odoo trop court ignoré, texte extrait par la plateforme", !!dA.cvAsset && /Power BI/.test(dA.cvTexte) && /modelisation financiere/.test(dA.cvTexte) && dA.cvTexteSource === "plateforme" && dA.cvFichier === "CV_Amira.pdf", dA.cvTexteSource);
     ok("CV de B : PDF copié, texte extrait par la plateforme (Odoo ne l’a pas indexé)", !!dB.cvAsset && /tableaux de bord/.test(dB.cvTexte || "") && dB.cvTexteSource === "plateforme", dB.cvTexte);
     const ev = db.prepare("SELECT type, odoo_id, statut, detail FROM odoo_events").all();

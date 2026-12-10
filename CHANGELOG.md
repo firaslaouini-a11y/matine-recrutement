@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## 4.12.0 (10 décembre 2026) : noms de famille des candidats en majuscules
+
+- **Tous les noms de famille des candidats sont en majuscules** (« Ben Salah » devient « BEN SALAH »). Les prénoms restent tels qu’ils ont été saisis, et les accents sont gardés.
+- **Noms déjà enregistrés :** la migration 016 (`016-noms-majuscules`) met en majuscules le champ `nom` des dossiers candidats (`candidats/…` et `dossiers/…/c/…`). Aucun autre champ ni aucun autre document ne change, et rien n’est écrit dans Odoo.
+- **Nouveaux noms :** ils sont mis en majuscules :
+  - dans le formulaire de candidature ;
+  - sur le serveur, à chaque enregistrement d’un dossier candidat, par le candidat comme par le recruteur ;
+  - à la réception d’une candidature Odoo (la partie « nom » de `partner_name`).
+- Inchangé : noms des intervieweurs, campagnes, écoles.
+- Tests : `lot-ah` (13) ; `lot-r` et `phase2` attendent maintenant le nom en majuscules.
+
 ## 4.11.1 (10 décembre 2026) : point « Vos données » retiré de l'écran d'autorisations
 
 - Le cadre gris ne garde que trois points : Texte seulement, Décision humaine, Équité. Les informations sur les données (conservation, droits, INPDP) restent dans « Lire l'information sur vos données », sous la case « J'ai lu ».

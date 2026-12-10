@@ -19,6 +19,7 @@ import path from "node:path";
 import { client as xmlrpcClient } from "./odoo-xmlrpc.js";
 import { pdfText, usableText } from "./pdf-text.js";
 import { htmlTexte } from "./stage-detect.js";
+import { nomMajuscules } from "./noms.js";
 
 const FIELDS = ["partner_name", "email_from", "partner_phone", "partner_mobile", "job_id", "stage_id", "create_date", "write_date", "active",
   "type_id", "x_profil", "x_year_experience", "x_experience_consulting", "source_id", "description"]; // description: the motivation typed on mymatine.com
@@ -84,7 +85,7 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
   function splitName(full) {
     const parts = String(full || "").trim().split(/\s+/).filter(Boolean);
     const cut = (v) => String(v || "").slice(0, 80);
-    return parts.length <= 1 ? { prenom: cut(parts[0]), nom: "" } : { prenom: cut(parts[0]), nom: cut(parts.slice(1).join(" ")) };
+    return parts.length <= 1 ? { prenom: cut(parts[0]), nom: "" } : { prenom: cut(parts[0]), nom: nomMajuscules(cut(parts.slice(1).join(" "))) };
   }
   // what Odoo says of the profile (CORRESPONDANCE.md): useful to the CV judgement, never decisive alone
   const extras = (rec) => {
