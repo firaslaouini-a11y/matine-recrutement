@@ -64,7 +64,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
       await waitFor(C, (b) => document.getElementById("subtitle").textContent !== b || !document.getElementById("s-ok").classList.contains("hidden"), 5000, before); n++;
     }
     ok("interview completed in scripted mode (" + n + " turns)", await visible(C, "#s-ok") && n >= 13, n);
-    ok("local follow-up after a short French answer", questions.some(q => /^Pouvez-vous (développer|préciser)/.test(q)), questions.join(" || "));
+    ok("local follow-up after a short French answer", questions.some(q => /^(Pouvez-vous (développer|préciser|en dire)|Pourriez-vous illustrer)/.test(q)), questions.join(" || "));
     // follow-ups come in 2-3 variants drawn at random (banques/relances.json): any English one counts
     const RB = JSON.parse(fs.readFileSync(path.join(APP_DIR, "banques", "relances.json"), "utf8"));
     const enTexts = [...Object.entries(RB.textes).filter(([k]) => /_en$/.test(k)).flatMap(([, v]) => [].concat(v)), ...Object.entries(RB.questions).filter(([q]) => /^(Please|Describe|What|Why|Tell)/.test(q)).flatMap(([, e]) => [].concat(e.relance || [])), "This part of the interview is in English", "Could you develop", "Could you tell me more"];
@@ -85,7 +85,8 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     ok("recruiter: scripted-mode signal on the sheet", await waitFor(A, () => /mode secours/.test(document.getElementById("tab-sheet").textContent), 8000));
     ok("recruiter: paste signal on the sheet", await waitFor(A, () => /Texte collé 1 fois dans les réponses écrites[^(]*\(\d+ caractères, 1 réponse concernée/.test(document.getElementById("tab-sheet").textContent), 8000), await A.$eval("#tab-sheet", e => e.textContent.match(/Signaux à examiner.{0,400}/)?.[0]));
     ok("recruiter: question-copy signal on the sheet", /Texte de la question copié 1 fois/.test(await A.$eval("#tab-sheet", e => e.textContent)));
-    ok("consent screen mentions the counters", /textes collés dans les réponses et les copies des questions sont comptés/.test(await C.$eval("#k-data", e => e.parentElement.textContent)));
+    // since 4.10.3 the « Équité » point names what is counted; the administrator chose (10 December 2026) not to list the copies of the questions there
+    ok("consent screen mentions the counters", /Seuls sont comptés les sorties d’onglet, les textes collés et une caméra masquée/.test(await C.$eval(".consent-points", e => e.textContent)));
     ok("recruiter: banner announces guided mode and the evaluation options", await waitFor(A, () => /relances préparées/.test(document.getElementById("adm-warn").textContent) && !/ANTHROPIC/.test(document.getElementById("adm-warn").textContent) && !document.getElementById("adm-warn").classList.contains("hidden"), 8000), await A.$eval("#adm-warn", e => e.textContent));
     // free evaluation through claude.ai copy-paste
     const mbtn = await A.evaluateHandle(() => [...document.querySelectorAll("#tab-sheet button")].find(b => b.textContent.includes("Évaluer via claude.ai")));
