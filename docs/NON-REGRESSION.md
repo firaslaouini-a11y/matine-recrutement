@@ -84,6 +84,13 @@ Tout ce qui est décrit dans `ETAT-ET-PROMPTS.txt` (partie 1) doit fonctionner �
 
 **Règle** : aucune migration ne supprime ni ne renomme une colonne ou un champ existant.
 
+## Mise en production 4.17.0 (10 décembre 2026), avec 4.15.0 et 4.16.0
+
+- Tag `v5.17.0-mail-fin-parcours`. Envoi sans la non-régression complète, à la demande de l’administrateur ; suites ciblées passées : `lot-ab`, `lot-c` (4.16.0), `lot-aj`, `lot-v` (4.17.0). Aucune migration ; 604/604 documents.
+- 4.15.0 : tout en Intern (les 2 dossiers Analyste regroupés). 4.16.0 : relais de la dictée vers le service vocal du navigateur. 4.17.0 : e-mail automatique de fin de parcours, plus de bouton de compte.
+- À vérifier : arrivée de l’e-mail de fin de parcours (courriers indésirables possibles, expéditeur @alwaysdata.net).
+- Retour arrière : redéployer le tag `v5.14.0-suivi-entretiens`.
+
 ## Mise en production 4.14.0 (10 décembre 2026), avec 4.13.0
 
 - Tag `v5.14.0-suivi-entretiens`. Non-régression complète lancée sur ce code : 1 206/1 211 ; les trois suites en échec (`candspace`, `account` : nom attendu en majuscules depuis 4.12.0 ; `nokey` : point « Équité » gardé tel quel par l’administrateur, relance tirée parmi trois variantes) ont été corrigées dans les tests seulement, puis passent (9/9, 34/34, 32/32 trois fois). Envoi sans relancer la suite (`-SkipTests`). Aucune migration ; 609/609 documents.
