@@ -786,7 +786,7 @@ table.t.compact{min-width:0}
           <div class="frame" style="box-shadow:none;border-radius:18px"><div class="av idle" id="av-w"><img class="avatar" alt="Lina, assistante d’entretien de l’équipe RH de Matine Consulting"></div></div>
           <div>
             <h2 style="font-size:26px">Bonjour, je suis Lina</h2>
-            <p class="muted" id="w-intro">L’assistante d’entretien de l’équipe Ressources humaines de Matine Consulting. Je vous accompagne pendant environ 40 minutes, en quatre étapes. Vous pouvez faire une pause entre deux étapes. Chaque étape est revue et validée par un membre de l’équipe RH de Matine Consulting.</p>
+            <p class="muted" id="w-intro">L’assistante d’entretien de l’équipe Ressources humaines de Matine Consulting. Je vous accompagne pendant environ 20 minutes, en quatre étapes. Vous pouvez faire une pause entre deux étapes. Chaque étape est revue et validée par un membre de l’équipe RH de Matine Consulting.</p>
             <p class="small muted" id="lina-transparence">Lina conduit un entretien guidé et automatisé : ses questions sont préparées par l’équipe RH de Matine Consulting et lues par la voix de votre navigateur. Personne ne vous écoute en direct. Votre entretien est ensuite revu par un membre de l’équipe RH, qui prend seul la décision.</p>
             <button class="btn ghost sm" id="b-hear">▶ Écouter Lina</button>
           </div>
@@ -2108,7 +2108,7 @@ async function linaStatus(){
   ag.append(el("p","small muted","Gardez l’e-mail de Matine Consulting : il contient votre lien personnel, pour revenir à tout moment."));
 }
 
-const INTRO = "Bonjour, je suis Lina, l’assistante d’entretien de l’équipe Ressources humaines de Matine Consulting. Votre parcours dure environ quarante minutes, en quatre étapes : votre candidature, quelques questions de présélection, un entretien en français puis en anglais, et un court test de raisonnement. Prenez votre temps, il n’y a pas de piège. Chaque étape est revue et validée par un membre de l’équipe RH de Matine Consulting.";
+const INTRO = "Bonjour, je suis Lina, l’assistante d’entretien de l’équipe Ressources humaines de Matine Consulting. Votre parcours dure environ vingt minutes, en quatre étapes : votre candidature, quelques questions de présélection, un entretien en français puis en anglais, et un court test de raisonnement. Prenez votre temps, il n’y a pas de piège. Chaque étape est revue et validée par un membre de l’équipe RH de Matine Consulting.";
 $("b-hear").addEventListener("click", () => sayTts(INTRO, "fr")); // welcome screen: the browser voice (clips play in the interview frame)
 $("b-begin").addEventListener("click", async () => {
   const e = $("w-err"); e.classList.add("hidden");
@@ -4318,7 +4318,7 @@ $("b-saveinv").addEventListener("click", async () => {
   } catch { e.textContent = "Le lien n’a pas été créé. Réessayez."; e.classList.remove("hidden"); }
 });
 const inviteLink = (campId, token) => ART_URL + "#c-" + campId + (token ? "/" + token : "");
-function inviteText(name, link, camp){ return `Bonjour ${name || ""},\n\nMerci de votre intérêt pour Matine Consulting. Nous vous invitons à poursuivre votre candidature « ${camp.titre} » en ligne : candidature, entretien avec Lina, l’assistante d’entretien de notre équipe RH, et un court test de raisonnement (40 minutes environ, depuis un ordinateur avec Chrome ou Edge).\n\nVotre lien : ${link}\n\nÀ bientôt,\nL’équipe Matine Consulting`; }
+function inviteText(name, link, camp){ return `Bonjour ${name || ""},\n\nMerci de votre intérêt pour Matine Consulting. Nous vous invitons à poursuivre votre candidature « ${camp.titre} » en ligne : candidature, entretien avec Lina, l’assistante d’entretien de notre équipe RH, et un court test de raisonnement (20 minutes environ, depuis un ordinateur avec Chrome ou Edge).\n\nVotre lien : ${link}\n\nÀ bientôt,\nL’équipe Matine Consulting`; }
 function linkBox(link, d, camp, msg){
   const text = msg?.text || inviteText(d?.prenom, link, camp), subject = msg?.subject || "Matine Consulting – votre candidature";
   const lb = el("div","linkbox"); const inp = el("input"); inp.type = "text"; inp.readOnly = true; inp.value = link;
