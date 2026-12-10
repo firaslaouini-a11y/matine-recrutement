@@ -84,6 +84,19 @@ Tout ce qui est décrit dans `ETAT-ET-PROMPTS.txt` (partie 1) doit fonctionner �
 
 **Règle** : aucune migration ne supprime ni ne renomme une colonne ou un champ existant.
 
+## Mise en production 4.9.0 (10 décembre 2026)
+
+- Commit `1840ec3`. Tests avant envoi : 1 136/1 136. Migration 015 (`score_cv`, `archives`) essayée sur une copie puis appliquée ; 572/572 documents. Test et production alignés.
+- Contenu :
+  - accueil (offres vers mymatine.com) ;
+  - « Toutes les offres » et PFE Book retirés ;
+  - score préliminaire du CV et « Contacts prioritaires » ;
+  - archivage ;
+  - pondérations fixes ;
+  - faille caméra corrigée ;
+  - nouvelle présentation de Lina et voix féminine unique.
+- Retour arrière : redéployer `v5.8.0-questions-perso`. Les deux tables de la migration 015 restent, sans effet.
+
 ## Mise en production 4.8.0 (9 décembre 2026), avec 4.7.3 et 4.7.4
 
 - Tag `v5.8.0-questions-perso` (commit `b0f3917`). Tests avant envoi : 1 094/1 094. Aucune migration ; 417/417 documents. Test et production alignés.
