@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 4.10.4 (10 décembre 2026) : écran d'autorisations refondu, lisible en 15 secondes
+
+- **« Avant de commencer » : quatre points courts dans un encadré** (Transcription, Décision humaine, Équité, Vos données), puis :
+  - **deux cases obligatoires d'une ligne :** « J'accepte la transcription de mes réponses et leur évaluation indicative, dans ces conditions » et « J'ai lu l'information sur mes données personnelles » ;
+  - l'information juridique complète, repliée ;
+  - **deux options facultatives d'une ligne :** vivier et photo d'identité.
+- Présentation de Lina et accueil du parcours Odoo resserrés, sans répéter ce que disent les quatre points.
+- Variantes (lien personnel seul, transcription par le navigateur) au même ton, en vouvoiement.
+- Tests : `lot-ab`, `lot-ac` mis à jour ; rendu vérifié sur ordinateur et téléphone.
+
 ## 4.10.3 (10 décembre 2026) : autorisations avant l'entretien réécrites, suppression par le recruteur complète
 
 - **Autorisations, sous le titre « Avant de commencer : vos autorisations » :**

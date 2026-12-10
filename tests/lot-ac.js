@@ -51,7 +51,7 @@ const imp = (f) => import(require("url").pathToFileURL(path.join(APP, f)).href);
     // candidate
     const pc = await (await browser.createBrowserContext()).newPage(); pc.on("pageerror", e => errors.push(e.message)); pc.on("dialog", e => e.accept());
     await pc.goto(BASE + "/l/" + lien);
-    ok("accueil du lien : « l'assistante d'entretien de l'équipe Ressources humaines » + validation par l'équipe RH", await waitFor(pc, () => /assistante d’entretien de l’équipe Ressources humaines/.test(document.getElementById("w-intro").textContent)));
+    ok("accueil du lien : « l'assistante d'entretien de l'équipe RH de Matine Consulting »", await waitFor(pc, () => /assistante d’entretien de l’équipe RH de Matine Consulting/.test(document.getElementById("w-intro").textContent)));
     ok("transparence : entretien guidé et automatisé, personne n'écoute en direct, décision par l'équipe RH", await pc.evaluate(() => /entretien guidé et automatisé/.test(document.getElementById("lina-transparence").textContent) && /Personne ne vous écoute en direct/.test(document.getElementById("lina-transparence").textContent)));
     ok("consentement : « chaque étape est revue et validée par un membre de l'équipe RH »", await pc.evaluate(() => /chaque étape est revue et validée par un membre de l’équipe RH/.test(document.getElementById("v-parcours").textContent)));
     await pc.evaluate(() => { for (const id of ["k-data", "k-keep"]) { const x = document.getElementById(id); if (x && !x.checked) x.click(); } document.getElementById("b-begin").click(); });

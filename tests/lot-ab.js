@@ -64,7 +64,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
       ok("Edge (désactivé) : le bouton « tester » du micro est visible", await visible(E, "#b-testmic"));
       await E.click("#b-testmic");
       ok("Edge (désactivé) : « tester » demande le micro (getUserMedia) et mesure le son", await waitFor(E, () => /^OK \(son capté\)$|^Rien entendu$/.test(document.getElementById("chk-mic").textContent), 9000), await E.evaluate(() => document.getElementById("chk-mic").textContent));
-      ok("Edge (désactivé) : consentement inchangé (transcription sur l'ordinateur)", await E.evaluate(() => /sur mon ordinateur \(reconnaissance vocale locale/.test(document.getElementById("k-data-stt").textContent)));
+      ok("Edge (désactivé) : consentement inchangé (transcription sur l'ordinateur)", await E.evaluate(() => /sur votre ordinateur \(vous voyez le texte/.test(document.getElementById("k-data-stt").textContent)));
     }
 
     /* ---- switch on */

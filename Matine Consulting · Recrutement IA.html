@@ -601,6 +601,8 @@ table.t.compact{min-width:0}
 .score-big{font-size:26px;color:var(--m-primary)}
 .score-detail td{vertical-align:top}
 .cam-alert{margin:0 0 12px}
+.consent-points{margin:0 0 14px;padding:14px 16px 14px 34px;background:var(--sunk);border-radius:14px;display:grid;gap:8px;font-size:15px;line-height:1.5}
+.consent-points b{color:var(--ink)}
 .stage-chip{background:var(--yellow-soft,#FFF4CC);color:#5A4300}
 #contacts-box>*,#avis-box>*,#av-zone>*{min-width:0} /* grid items: a wide table scrolls inside its frame instead of widening the page */
 .card.ext{display:block;text-decoration:none;color:inherit;transition:transform .15s}
@@ -787,21 +789,27 @@ table.t.compact{min-width:0}
           <div class="frame" style="box-shadow:none;border-radius:18px"><div class="av idle" id="av-w"><img class="avatar" alt="Lina, assistante d’entretien de l’équipe RH de Matine Consulting"></div></div>
           <div>
             <h2 style="font-size:26px">Bonjour, je suis Lina</h2>
-            <p class="muted" id="w-intro">L’assistante d’entretien de l’équipe Ressources humaines de Matine Consulting. Je vous accompagne pendant environ 20 minutes, en quatre étapes. Vous pouvez faire une pause entre deux étapes. Chaque étape est revue et validée par un membre de l’équipe RH de Matine Consulting.</p>
-            <p class="small muted" id="lina-transparence">Lina conduit un entretien guidé et automatisé : ses questions sont préparées par l’équipe RH de Matine Consulting et lues par la voix de votre navigateur. Personne ne vous écoute en direct. Votre entretien est ensuite revu par un membre de l’équipe RH, qui prend seul la décision.</p>
+            <p class="muted" id="w-intro">L’assistante d’entretien de l’équipe RH de Matine Consulting. Environ 20 minutes, en quatre étapes, avec une pause possible entre deux étapes.</p>
+            <p class="small muted" id="lina-transparence">Lina conduit un entretien guidé et automatisé, préparé par l’équipe RH. Personne ne vous écoute en direct : un membre de l’équipe RH, qui prend seul la décision, lit ensuite vos réponses.</p>
             <button class="btn ghost sm" id="b-hear">▶ Écouter Lina</button>
           </div>
         </div>
         <div id="offer-desc" class="alert" style="margin-top:22px"></div>
-        <h3 style="margin:22px 0 4px">Avant de commencer : vos autorisations</h3>
-        <p class="small muted" style="margin:0 0 12px">Les deux premières sont nécessaires pour passer l’entretien ; les deux suivantes sont facultatives.</p>
-        <label class="check"><input type="checkbox" id="k-data"> <span><b style="color:var(--ink)">Entretien et évaluation.</b> J’accepte que mes réponses soient transcrites <span id="k-data-stt">sur mon ordinateur (reconnaissance vocale locale ; je vois le texte s’afficher pendant que je parle)</span> et fassent l’objet d’une évaluation automatique indicative, consultée uniquement par l’équipe recrutement de Matine Consulting. J’ai compris que Lina conduit un entretien guidé et automatisé, et que chaque étape est revue et validée par un membre de l’équipe RH, qui prend seul la décision.<br><span class="small">Équité : seuls sont comptés les sorties de l’onglet, les textes collés et les copies des questions (leur contenu n’est pas lu) ; la caméra vérifie ma présence et signale une image masquée ou figée. Aucune vidéo ni aucun son n’est enregistré.</span></span></label>
-        <label class="check"><input type="checkbox" id="k-keep"> <span><b style="color:var(--ink)">Données personnelles.</b> J’ai lu l’information ci-dessous : mes données servent uniquement à ce recrutement et sont anonymisées <span class="ret-m">12</span> mois après ma dernière activité si ma candidature n’est pas retenue ; <span id="k-keep-droits">je peux y accéder, les faire rectifier, m’y opposer ou en demander la suppression en écrivant à l’équipe recrutement de Matine Consulting, qui traite la demande.</span></span></label>
-        <details class="small muted" id="k-info" style="margin:6px 0 14px"><summary>Information sur vos données personnelles</summary>
-          <p><b>Responsable du traitement :</b> Matine Consulting. <b>Finalité :</b> sélectionner les candidats à ses offres de stage et d’emploi. <b>Données traitées :</b> identité et coordonnées ; <span id="k-info-cv">CV (seul son texte est conservé, le fichier PDF est lu sur votre ordinateur)</span> ; réponses au questionnaire, à l’entretien et au test ; compteurs d’intégrité (sorties de la page, textes collés, présence et image de la caméra) ; photo d’identité, seulement si vous l’acceptez. Aucune vidéo ni aucun son n’est enregistré ; <span id="k-info-stt">la reconnaissance vocale fonctionne sur votre ordinateur.</span> <b>Destinataire :</b> uniquement l’équipe recrutement de Matine Consulting ; l’évaluation automatique l’aide, elle décide seule. <b>Durée de conservation :</b> <span class="ret-m">12</span> mois après votre dernière activité (<span class="ret-v">24</span> mois si vous rejoignez le vivier), puis anonymisation. <b>Vos droits</b> (loi organique n° 2004-63 du 27 juillet 2004) : <span id="k-info-droits">accès, rectification, opposition et suppression, sur demande écrite à l’équipe recrutement de Matine Consulting</span> ; recours possible auprès de l’Instance nationale de protection des données personnelles (INPDP).</p>
+        <h3 style="margin:22px 0 10px">Avant de commencer</h3>
+        <ul class="consent-points">
+          <li><b>Transcription.</b> Vos réponses orales sont transcrites en texte <span id="k-data-stt">sur votre ordinateur (vous voyez le texte s’afficher pendant que vous parlez)</span>. Aucune vidéo ni aucun son n’est enregistré.</li>
+          <li><b>Décision humaine.</b> Une évaluation automatique indicative aide l’équipe recrutement ; chaque étape est revue et validée par un membre de l’équipe RH, qui décide seul.</li>
+          <li><b>Équité.</b> Nous comptons seulement les sorties de l’onglet, les textes collés et les copies des questions (sans lire leur contenu) ; la caméra vérifie votre présence et signale une image masquée ou figée.</li>
+          <li><b>Vos données.</b> Elles servent uniquement à ce recrutement et sont anonymisées <span class="ret-m">12</span> mois après votre dernière activité ; <span id="k-keep-droits">vous pouvez y accéder, les faire rectifier, vous y opposer ou en demander la suppression en écrivant à l’équipe recrutement, qui traite la demande.</span></li>
+        </ul>
+        <label class="check"><input type="checkbox" id="k-data"> <span><b style="color:var(--ink)">J’accepte</b> la transcription de mes réponses et leur évaluation indicative, dans ces conditions.</span></label>
+        <label class="check"><input type="checkbox" id="k-keep"> <span><b style="color:var(--ink)">J’ai lu</b> l’information sur mes données personnelles (ci-dessous).</span></label>
+        <details class="small muted" id="k-info" style="margin:2px 0 12px 30px"><summary>Information sur vos données personnelles</summary>
+          <p><b>Responsable :</b> Matine Consulting. <b>Finalité :</b> sélectionner les candidats à ses offres de stage et d’emploi. <b>Données :</b> identité et coordonnées ; <span id="k-info-cv">CV (seul son texte est conservé, le fichier PDF est lu sur votre ordinateur)</span> ; réponses au questionnaire, à l’entretien et au test ; compteurs d’intégrité ; photo d’identité si vous l’acceptez. <span id="k-info-stt">La reconnaissance vocale fonctionne sur votre ordinateur.</span> <b>Destinataire :</b> uniquement l’équipe recrutement de Matine Consulting. <b>Conservation :</b> <span class="ret-m">12</span> mois après votre dernière activité (<span class="ret-v">24</span> mois si vous rejoignez le vivier), puis anonymisation. <b>Droits</b> (loi organique n° 2004-63 du 27 juillet 2004) : <span id="k-info-droits">accès, rectification, opposition et suppression, sur demande écrite à l’équipe recrutement de Matine Consulting</span> ; recours auprès de l’INPDP (Instance nationale de protection des données personnelles).</p>
         </details>
-        <label class="check"><input type="checkbox" id="k-vivier"> <span><b style="color:var(--ink)">Facultatif · Vivier.</b> Matine Consulting peut me recontacter pour d’autres offres pendant <span class="ret-v">24</span> mois au plus.</span></label>
-        <label class="check"><input type="checkbox" id="k-photo"> <span><b style="color:var(--ink)">Facultatif · Vérification d’identité.</b> Une photo est prise au début de l’entretien et du test ; seule l’équipe recrutement la voit, pour la comparer elle-même lors de l’entretien manager (aucune reconnaissance faciale automatique). Sans cette case, une pièce d’identité me sera demandée à cet entretien.</span></label>
+        <p class="small muted" style="margin:14px 0 6px"><b>Facultatif</b></p>
+        <label class="check"><input type="checkbox" id="k-vivier"> <span>Me recontacter pour d’autres offres de Matine Consulting, pendant <span class="ret-v">24</span> mois au plus.</span></label>
+        <label class="check"><input type="checkbox" id="k-photo"> <span>Une photo d’identité au début de l’entretien et du test, vue uniquement par l’équipe recrutement pour l’entretien manager (pas de reconnaissance faciale). Sinon, une pièce d’identité me sera demandée à cet entretien.</span></label>
         <div id="w-err" class="alert warn hidden"></div>
         <button class="btn lg" id="b-begin">J’accepte et je commence</button>
       </section>
@@ -1989,7 +1997,7 @@ async function openJourney(h){
   if (J.odoo) {
     $("cj-title").textContent = "Bienvenue " + (J.C.prenom || "");
     $("offer-desc").textContent = (J.C.odooPoste ? "Poste : " + J.C.odooPoste + ". " : "") + "Votre CV a bien été reçu. Il vous reste trois étapes : réserver votre entretien, passer l’entretien avec Lina (environ 20 minutes), puis un court test de raisonnement.";
-    $("w-intro").textContent = "L’assistante d’entretien de l’équipe Ressources humaines de Matine Consulting. Votre candidature est reçue : il vous reste l’entretien d’environ 20 minutes, le jour de votre choix ou sur rendez-vous, puis le test de raisonnement. Vous pouvez reprendre à tout moment avec votre lien personnel.";
+    $("w-intro").textContent = "L’assistante d’entretien de l’équipe RH de Matine Consulting. Votre candidature est reçue : il vous reste l’entretien (environ 20 minutes, tout de suite ou sur rendez-vous) et un court test de raisonnement. Votre lien personnel vous permet de reprendre à tout moment.";
     if (["invite","ouvert","candidature"].includes(st || "invite")) {
       if (!J.C.consentement) { stepper("book"); show("s-welcome"); return; }
       linaBook(); return;
@@ -2175,7 +2183,7 @@ PUBLIC_CFG.then(c => {
   if (!CAND_CFG.lienSeul) return;
   $("foot-esp").textContent = "(avec votre lien personnel)";
   $("esp-lede").textContent = "Suivez l’avancement de votre candidature avec le lien personnel reçu par e-mail.";
-  $("k-keep-droits").textContent = "je peux y accéder, les faire rectifier, m’y opposer ou en demander la suppression, depuis « Mon espace candidat » ou en écrivant à l’équipe recrutement de Matine Consulting, qui traite la demande.";
+  $("k-keep-droits").textContent = "vous pouvez y accéder, les faire rectifier, vous y opposer ou en demander la suppression, depuis « Mon espace candidat » ou en écrivant à l’équipe recrutement, qui traite la demande.";
   $("k-info-cv").textContent = "CV (le fichier PDF déposé sur mymatine.com et son texte)";
   $("k-info-droits").textContent = "accès, rectification, opposition et suppression, sur demande depuis « Mon espace candidat » ou par écrit, traitée par l’équipe recrutement de Matine Consulting";
   if (typeof curView !== "undefined" && curView === "espace") renderEspace();
@@ -2183,8 +2191,8 @@ PUBLIC_CFG.then(c => {
 // DICTEE_CLOUD_ENABLED: the consent and the information say that, without a local model, the browser's voice service transcribes
 PUBLIC_CFG.then(c => {
   if (!c.dicteeCloud) return;
-  $("k-data-stt").textContent = "par la reconnaissance vocale de mon navigateur (je vois le texte s’afficher pendant que je parle) : sur mon ordinateur quand c’est possible, sinon par le service vocal de son éditeur (Microsoft pour Edge, Google pour Chrome), qui reçoit le son le temps de chaque réponse,";
-  $("k-info-stt").textContent = "la transcription se fait sur votre ordinateur quand c’est possible, sinon par le service vocal de l’éditeur du navigateur (Microsoft pour Edge, Google pour Chrome), qui reçoit le son le temps de chaque réponse ; la plateforme n’en conserve rien.";
+  $("k-data-stt").textContent = "par votre navigateur : sur votre ordinateur quand c’est possible, sinon par le service vocal de son éditeur (Microsoft pour Edge, Google pour Chrome), qui reçoit le son le temps de chaque réponse";
+  $("k-info-stt").textContent = "La transcription se fait sur votre ordinateur quand c’est possible, sinon par le service vocal de l’éditeur du navigateur (Microsoft pour Edge, Google pour Chrome), qui reçoit le son le temps de chaque réponse ; la plateforme n’en conserve rien.";
 });
 PUBLIC_CFG.then(c => { APPLY.url = c.postulerUrl || ""; if (APPLY.url && typeof curView !== "undefined" && ["postuler","offres"].includes(curView)) route(); });
 PUBLIC_CFG.then(c => { PIPE.on = !!c.pipelineV2; PIPE.odoo = !!c.odoo; PIPE.iv = !!c.intervieweurs; PIPE.kanban = c.kanban !== false; document.body.classList.toggle("kanban-off", !PIPE.kanban); document.body.classList.toggle("pipe-v2", PIPE.on); document.body.classList.toggle("odoo-on", PIPE.odoo); document.body.classList.toggle("int-on", PIPE.iv); if (PIPE.on && typeof curView !== "undefined" && curView === "espace") renderEspace(); });
