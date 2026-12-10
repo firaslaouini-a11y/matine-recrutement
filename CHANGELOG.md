@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 4.16.0 (10 décembre 2026) : relais de la dictée quand la dictée de l’ordinateur n’entend rien
+
+- **Défaut corrigé :** dans Chrome, la dictée sur l’ordinateur se disait disponible mais ne renvoyait aucun texte, micro autorisé : « Rien entendu » au test du micro, rien de transcrit pendant l’entretien, sans issue.
+- **Relais :** avec `DICTEE_CLOUD_ENABLED` (actif en production), dès qu’une session locale ne renvoie aucun texte (test du micro ou première réponse vide), la dictée passe au service vocal du navigateur (Google pour Chrome) pour la suite. Le candidat en est informé (fournisseur nommé, aucun son enregistré par la plateforme) ; le relais est noté sur le dossier (`dicteeRelais`, transcription « service_vocal_navigateur » dans le diagnostic).
+- Test du micro sans dictée : le contexte audio suspendu est relancé avant la mesure (il mesurait du silence).
+- Tests : `lot-ab`, `lot-c`.
+
 ## 4.15.0 (10 décembre 2026) : tous les candidats en stagiaire, entretien passé compris
 
 - **Regroupement complet en Stagiaire (Intern)** (`ODOO_TOUT_EN_INTERN`) : les candidatures dont l’entretien a commencé ou est passé sont aussi regroupées (avant : laissées sur leur poste). Le dossier garde son entretien, son évaluation et son étape du recrutement. Toujours sur la plateforme seulement : rien n’est écrit dans Odoo.

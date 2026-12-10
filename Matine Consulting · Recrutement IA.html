@@ -1566,10 +1566,20 @@ function updAnswerBtn(){
   $("b-validate").disabled = IV.busy;
   $("b-repeat").disabled = IV.busy || !IV.last || listening;
 }
+/* 4.16.0: the local dictation heard nothing (no text) although the microphone is allowed: with DICTEE_CLOUD_ENABLED the
+   browser's voice service takes over for the next answers; the candidate is told (provider named) and it is kept on the
+   dossier for the diagnostics. Returns true when it switched. */
+function relaisDictee(ou){
+  if (!dict?.useCloud?.()) return false;
+  voiceNote(STT_CLOUD_NOTE);
+  try { saveC({ dicteeRelais:{ at:nowIso(), ou }, ...(J.C?.entretienMode ? { entretienMode:{ ...J.C.entretienMode, diag:{ ...(J.C.entretienMode.diag || {}), transcription:"service_vocal_navigateur" } } } : {}) }); } catch {}
+  return true;
+}
 function endMicTest(reason){
   micTest = false; clearTimeout(DICT.testTo);
   const ok = finals.trim().length > 0;
-  $("chk-mic").textContent = ok ? "OK" : (reason && !["stopped","viewer_stopped"].includes(reason) ? micLabel(reason) : "Rien entendu");
+  const rien = !ok && (!reason || ["stopped","viewer_stopped"].includes(reason));
+  $("chk-mic").textContent = ok ? "OK" : !rien ? micLabel(reason) : relaisDictee("test") ? "Relais activé : testez de nouveau" : "Rien entendu";
   if (!ok && reason === "unavailable") DICT.noLang.add("fr");
   finals = ""; partial = "";
 }
@@ -2861,7 +2871,8 @@ async function hwMicTest(){
   }
   try {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) { out.textContent = "OK (micro autorisé)"; return true; }
-    ctx = new AC(); const an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(s).connect(an);
+    ctx = new AC(); try { if (ctx.state === "suspended") await ctx.resume(); } catch {} // a suspended context measures silence
+    const an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(s).connect(an);
     const buf = new Uint8Array(an.fftSize); let max = 0; const t0 = Date.now();
     out.textContent = "Parlez…";
     while (Date.now() - t0 < 4000) { an.getByteTimeDomainData(buf); for (const v of buf) max = Math.max(max, Math.abs(v - 128)); await sleep(100); }
@@ -3326,6 +3337,7 @@ async function stopAndSend(){
     IV.busy = false; ctrls(); setAv("idle");
     if (wasListening) {
       IV.silences = (IV.silences || 0) + 1; IV.silenceRow = (IV.silenceRow || 0) + 1;
+      if (relaisDictee("entretien")) { status("Je n’ai rien entendu. La dictée de votre ordinateur ne répond pas : la transcription passe maintenant par le service vocal de votre navigateur (voir ci-dessous). Appuyez sur « Répondre » et redites votre réponse."); return; }
       status(IV.silenceRow >= 2 ? "Toujours rien entendu. Vérifiez que le bon micro est sélectionné dans le navigateur, ou répondez par écrit (lien ci-dessous)."
                                 : "Je n’ai rien entendu. Parlez un peu plus près du micro et réessayez, ou répondez par écrit.");
     } else status("");

@@ -356,6 +356,9 @@
       },
       active: () => state !== "idle",
       onDevice, installLocal, local: !CLOUD, cloudAllowed: CLOUD, isCloud: () => cloudNow,
+      // 4.16.0: the on-device engine says « available » but returns no text (seen with Chrome 158): with
+      // DICTEE_CLOUD_ENABLED the next sessions use the browser's voice service. Returns true when it switched.
+      useCloud() { if (!CLOUD || cloudNow) return false; cloudNow = true; return true; },
       onPartial(h) { H.p.push(h); return () => {}; },
       onFinal(h) { H.f.push(h); return () => {}; },
       onState(h) { H.s.push(h); if (state !== "idle") h({ state }); return () => {}; },
