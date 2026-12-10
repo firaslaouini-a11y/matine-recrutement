@@ -18,9 +18,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { client as xmlrpcClient } from "./odoo-xmlrpc.js";
 import { pdfText, usableText } from "./pdf-text.js";
+import { htmlTexte } from "./stage-detect.js";
 
 const FIELDS = ["partner_name", "email_from", "partner_phone", "partner_mobile", "job_id", "stage_id", "create_date", "write_date", "active",
-  "type_id", "x_profil", "x_year_experience", "x_experience_consulting", "source_id"];
+  "type_id", "x_profil", "x_year_experience", "x_experience_consulting", "source_id", "description"]; // description: the motivation typed on mymatine.com
 const BATCH = 100, MAX_PAGES = 10, CV_WAIT_DAYS = 14, OVERLAP_MS = 2 * 60e3, ALERT_MS = 30 * 60e3, ALL = { context: { active_test: false } };
 // Odoo datetimes are UTC strings "YYYY-MM-DD HH:MM:SS"
 const odooMinus = (s, ms) => { const t = Date.parse(String(s).replace(" ", "T") + "Z"); return Number.isFinite(t) ? new Date(t - ms).toISOString().slice(0, 19).replace("T", " ") : s; };
@@ -88,7 +89,8 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
   // what Odoo says of the profile (CORRESPONDANCE.md): useful to the CV judgement, never decisive alone
   const extras = (rec) => {
     const o = { odooDiplome: m2o(rec.type_id).nom.slice(0, 80), odooProfil: String(profils[rec.x_profil] || (typeof rec.x_profil === "string" ? rec.x_profil : "")).slice(0, 40),
-      odooAnneesExp: posInt(rec.x_year_experience), odooAnneesConseil: posInt(rec.x_experience_consulting), odooSource: m2o(rec.source_id).nom.trim().slice(0, 80) };
+      odooAnneesExp: posInt(rec.x_year_experience), odooAnneesConseil: posInt(rec.x_experience_consulting), odooSource: m2o(rec.source_id).nom.trim().slice(0, 80),
+      odooMotivation: typeof rec.description === "string" ? htmlTexte(rec.description) : "" };
     return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v != null));
   };
   // a new dossier (stage « Nouveau »): what Odoo knows of the applicant, and the CV when there is one
@@ -132,6 +134,7 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
       event("etape", rec.id, "ok", `${l.odoo_etape || "—"} → ${etape}`); stats.etapes++;
     }
     if (l && l.key) {
+      if (typeof rec.description === "string" && rec.description.trim()) { const d0 = docData(`dossiers/${l.key.split("__")[0]}/c/${l.key.split("__")[1]}`); const mo = htmlTexte(rec.description); if (d0 && mo && d0.odooMotivation !== mo) patchDossier(l.key, { odooMotivation: mo }); }
       let statut = l.statut;
       if (archived && statut !== "retire_odoo") {
         statut = "retire_odoo"; patchDossier(l.key, { odooRetire: new Date(t).toISOString() });
@@ -327,5 +330,16 @@ export function makeOdooSync({ db, docData, putDoc, bump = () => {}, journal = (
     return m;
   }
   const stagesOf = (odooId) => db.prepare("SELECT de, vers, odoo_at, vu_at FROM odoo_stages WHERE odoo_id = ? ORDER BY id").all(odooId);
-  return { run, aBlanc, status, setPoste, stagesOf, configured, enabled };
+  async function lireMotivations(max = 300) {
+    if (!configured()) return { lues: 0 };
+    const fields = await applicantFields(); if (!fields.includes("description")) return { lues: 0, indisponible: true };
+    const want = db.prepare("SELECT odoo_id, key FROM odoo_links WHERE key IS NOT NULL").all().filter(l => { const [u, c] = l.key.split("__"); const d = docData(`dossiers/${u}/c/${c}`); return d && d.odooMotivation === undefined; }).slice(0, max);
+    let lues = 0;
+    for (let i = 0; i < want.length; i += 100) {
+      const part = want.slice(i, i + 100), recs = await call("hr.applicant", "read", [part.map(l => l.odoo_id)], { fields: ["id", "description"], ...ALL });
+      for (const r of recs) { const l = part.find(x => x.odoo_id === r.id); if (l) { patchDossier(l.key, { odooMotivation: typeof r.description === "string" ? htmlTexte(r.description) : "" }); lues++; } }
+    }
+    return { lues };
+  }
+  return { run, aBlanc, status, setPoste, stagesOf, configured, enabled, lireMotivations, odooLien };
 }

@@ -21,7 +21,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HOST = process.env.MATINE_SSH_HOST || "matine-prod", APP = process.env.MATINE_APP_DIR || "recrutement";
 const LOCAL = process.env.MATINE_MCP_LOCAL_APP || "";
 const { validateEvaluation, verifyQuotes } = await import(pathToFileURL(path.join(ROOT, "evaluation.js")).href);
-const VERSION = "1.4.0", PROTOCOL = "2025-06-18";
+const VERSION = "1.5.0", PROTOCOL = "2025-06-18";
 
 // runs one platform script on the server (or locally in tests); arguments are validated before, never free text
 // a value coming from Claude (campaign id, opaque id…) must start with a letter or a digit: never read as an option
@@ -120,6 +120,18 @@ const TOOLS = [
       items: { type: "array", minItems: 3, maxItems: 5, items: { type: "object", required: ["q"], additionalProperties: false, properties: { q: { type: "string", minLength: 15, maxLength: 300 }, mots: { type: "array", maxItems: 12, items: { type: "string", maxLength: 40 } }, relance: { type: "string", maxLength: 250 } } } } } },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     run: ({ id, items }) => { if (!/^d_[a-f0-9]{20}$/.test(id || "")) return { ok: false, error: "identifiant invalide" }; return asJson(remote("mcp-remote.js", ["questions-draft", id], JSON.stringify({ items }))); } },
+  /* ---- v1.5 (10 December 2026): applications filed under a job that actually ask for an internship */
+  { name: "list_stage_candidates", title: "Candidatures à vérifier : stage ou poste ?",
+    description: "Candidatures reçues d’Odoo sur un poste (Analyste, Senior…), entretien non commencé, ANONYMISÉES (identifiant opaque d_…) : poste, motivation saisie sur mymatine.com, CV, et le verdict des règles (« vise un stage », extraits). Pour la commande /reclasser-stages.",
+    inputSchema: { type: "object", properties: { campaign: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 30, default: 20 }, inclure_proposes: { type: "boolean", default: false } }, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: ({ campaign, limit = 20, inclure_proposes }) => asJson(remote("mcp-remote.js", ["stages-list", "--limit", Math.min(30, Math.max(1, limit | 0)), ...(campaign ? ["--campaign", campaign] : []), ...(inclure_proposes ? ["--force"] : [])])) },
+  { name: "submit_stage_proposal", title: "Proposer : la candidature vise un stage",
+    description: "Enregistre une PROPOSITION pour UN dossier (identifiant opaque) : vise (true/false), justification courte, citation exacte de la motivation ou du CV (vérifiée mot pour mot). Rien ne bouge : le recruteur voit la proposition sur la fiche et reclasse lui-même en Intern (le poste change alors dans Odoo, puis le dossier change de campagne). Refusé si le texte contient le nom du candidat.",
+    inputSchema: { type: "object", required: ["id", "vise", "justification"], additionalProperties: false, properties: {
+      id: { type: "string", pattern: "^d_[a-f0-9]{20}$" }, vise: { type: "boolean" }, justification: { type: "string", minLength: 10, maxLength: 400 }, citation: { type: "string", maxLength: 300 } } },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: ({ id, ...f }) => { if (!/^d_[a-f0-9]{20}$/.test(id || "")) return { ok: false, error: "identifiant invalide" }; return asJson(remote("mcp-remote.js", ["stage-proposal", id], JSON.stringify(f))); } },
   /* ---- v3, lot B */
   { name: "get_dossier", title: "Dossier anonymisé",
     description: "Un dossier complet, ANONYMISÉ, désigné par son identifiant opaque : CV anonymisé (marqueurs [NOM], [EMAIL]…), réponses et transcription, test de raisonnement, signaux d’intégrité, grille de la campagne, statut, étape et évaluation existante. Aucune photo.",

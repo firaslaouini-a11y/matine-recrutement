@@ -39,7 +39,7 @@ function startMcp(env) {
   try {
     await M.rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
     const tools = (await M.rpc("tools/list", {})).result.tools;
-    ok("21 outils, dont pipeline_overview (lecture) et submit_stage_feedback_draft (écriture)", tools.length === 21 && tools.find(t => t.name === "pipeline_overview").annotations.readOnlyHint === true && tools.find(t => t.name === "submit_stage_feedback_draft").annotations.readOnlyHint === false);
+    ok("23 outils, dont pipeline_overview (lecture) et submit_stage_feedback_draft (écriture)", tools.length === 23 && tools.find(t => t.name === "pipeline_overview").annotations.readOnlyHint === true && tools.find(t => t.name === "submit_stage_feedback_draft").annotations.readOnlyHint === false);
     const r = await M.call("pipeline_overview", {});
     ok("interrupteur désactivé : pipeline_overview refusé en clair", r.err && /pas activé/.test(r.text), r.text);
     const m = await M.call("move_stage", { id: I2, stage: 1 });

@@ -24,6 +24,9 @@ import { routeSuppression } from "./routes/suppression.js";
 import { routeQuestions } from "./routes/questions.js";
 import { routeContacts } from "./routes/contacts.js";
 import { makeScoreStore } from "./score-store.js";
+import { makeOdooEcriture } from "./odoo-ecriture.js";
+import { makeReclassement } from "./reclassement.js";
+import { routeReclassement } from "./routes/reclassement.js";
 import { makeAvisStore } from "./avis-store.js";
 import { makeParcours } from "./parcours.js";
 import { routeLina } from "./routes/lina.js";
@@ -711,6 +714,13 @@ const ODOO_SYNC = ODOO ? makeOdooSync({ db, docData, putDoc: (p, data) => q.put.
   cfg: { url: process.env.ODOO_URL || "", db: process.env.ODOO_DB || "", user: process.env.ODOO_USER || "", password: process.env.ODOO_PASSWORD || "",
     enabled: ODOO_SYNC_ON, autoCampagne: !/^(0|false|no|non)$/i.test(String(process.env.ODOO_AUTO_CAMPAGNE || "").trim()), since: /^\d{4}-\d{2}-\d{2}/.test(ODOO_SINCE) ? String(ODOO_SINCE).slice(0, 10) + " 00:00:00" : "",
     pollMin: Math.min(60, Math.max(1, Number(process.env.ODOO_SYNC_MINUTES || process.env.ODOO_TOUTES_LES_MINUTES) || 5)) } }) : null;
+/* reclassification into the internship campaign (10 December 2026): the ONLY write in Odoo, the applicant's job
+   (odoo-ecriture.js), on the recruiter's click. Switch ODOO_RECLASSEMENT_ENABLED, off by default. */
+const ODOO_ECRITURE = makeOdooEcriture({ url: process.env.ODOO_URL || "", db: process.env.ODOO_DB || "", user: process.env.ODOO_USER || "", password: process.env.ODOO_PASSWORD || "",
+  enabled: ODOO && FLAG(process.env.ODOO_RECLASSEMENT_ENABLED) });
+const RECLASS = ODOO ? makeReclassement({ db, docData, putDoc: (p, data) => q.put.run(p, p.split("/").slice(0, -1).join("/"), data, Date.now()), delDoc: (p) => q.del.run(p),
+  bump: () => bump(), journal: (...a) => journal(...a), opaque: (k) => opaqueId(k, ADMIN_PASSWORD), ecriture: ODOO_ECRITURE,
+  jobIntern: Number(process.env.ODOO_JOB_INTERN) || 41, avis: AVIS, scores: SCORES }) : null;
 if (ODOO_SYNC?.configured() && ODOO_SYNC_ON) {
   const every = ODOO_SYNC.status().toutesLesMinutes * 60000;
   setTimeout(() => ODOO_SYNC.run().catch(() => {}), 20000).unref();
@@ -906,6 +916,7 @@ const server = http.createServer(async (req, res) => {
     /* erasure on request (CANDIDAT_LIEN_SEUL_ENABLED): routes/suppression.js */
     if (p === "/api/cand/demande-suppression" || p === "/api/admin/suppressions" || p.startsWith("/api/admin/suppressions/")) { await routeSuppression(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
 
+    if (p === "/api/admin/reclassement") { await routeReclassement(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
     if (p === "/api/admin/contacts" || p === "/api/admin/contacts/corriger" || p === "/api/admin/archiver") { await routeContacts(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
     if (p === "/api/cand/questions-perso" || p === "/api/admin/questions-perso") { await routeQuestions(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
     if (p.startsWith("/api/admin/")) { await routeRecruteur(CTX, req, res, url, p, who); if (res.headersSent || res.writableEnded) return; return fail(res, 404, "not_found"); }
@@ -969,4 +980,4 @@ setInterval(() => {
 server.listen(PORT, process.env.HOST || process.env.IP || undefined, () => console.log(`Recrutement IA : http://localhost:${PORT}  (modèle ${MODEL}${MODEL_INTERVIEW !== MODEL ? ", entretien : " + MODEL_INTERVIEW : ""})${HAS_KEY ? "" : "  [IA NON CONFIGURÉE : ajoutez ANTHROPIC_API_KEY dans .env]"}`));
 
 /* the shared helpers handed to the route modules of each actor (routes/*.js) */
-CTX = { LIEN_SEUL, QUESTIONS_PERSO, DATA_DIR, SCORES, ADMIN_PASSWORD, ADMIN_USER, APP_KEY_RE, AVATAR_DIR, BACKUP_DIR, DECISIONS, EMAIL_RE, HERE, IMAGE, IV_GRACE_MS, KEY_RE, LOG, MAIL_ON, AVIS, PARCOURS, autresDossiers, INTERVIEWERS_ON, ODOO, ODOO_SYNC, ODOO_SYNC_ON, ORIGINES, PIPELINE_V2, PL, SETTINGS, STARTED, TEST_CLOCK, TZ_REF, VERSION, WEBHOOK_EVENTS, allSettings, anonymisedDossier, avatarFile, bump, candidateView, checkPath, cookies, crypto, dayOf, db, deleteAssetsOf, deleteCandidate, detectEvents, docData, drawTest, emit, fail, fs, getSetting, gridOf, ipOf, ivStamp, journal, json, limited, listBackups, monthOf, newToken, nowMs, opaqueId, passHash, passOk, path, photoReveals, plDecide, plDecision, plDossier, plFeedback, plMove, plSaveFeedback, plState, plTemplates, publicBase, q, qa, qo, qp, readBody, readJson, realImageType, releaseOral, rememberBase, replaceable, reserveOral, retentionScan, runBackup, runRetention, scoreLogic, scoreValidated, sendMail, sendVerify, servedItems, setClockOffset, setCookie, setting, sha, storage, sweepOral, toStoredEval, validWebhookUrl, validateEvaluation, SEC_HEADERS, verifyQuotes };
+CTX = { LIEN_SEUL, QUESTIONS_PERSO, DATA_DIR, SCORES, RECLASS, ADMIN_PASSWORD, ADMIN_USER, APP_KEY_RE, AVATAR_DIR, BACKUP_DIR, DECISIONS, EMAIL_RE, HERE, IMAGE, IV_GRACE_MS, KEY_RE, LOG, MAIL_ON, AVIS, PARCOURS, autresDossiers, INTERVIEWERS_ON, ODOO, ODOO_SYNC, ODOO_SYNC_ON, ORIGINES, PIPELINE_V2, PL, SETTINGS, STARTED, TEST_CLOCK, TZ_REF, VERSION, WEBHOOK_EVENTS, allSettings, anonymisedDossier, avatarFile, bump, candidateView, checkPath, cookies, crypto, dayOf, db, deleteAssetsOf, deleteCandidate, detectEvents, docData, drawTest, emit, fail, fs, getSetting, gridOf, ipOf, ivStamp, journal, json, limited, listBackups, monthOf, newToken, nowMs, opaqueId, passHash, passOk, path, photoReveals, plDecide, plDecision, plDossier, plFeedback, plMove, plSaveFeedback, plState, plTemplates, publicBase, q, qa, qo, qp, readBody, readJson, realImageType, releaseOral, rememberBase, replaceable, reserveOral, retentionScan, runBackup, runRetention, scoreLogic, scoreValidated, sendMail, sendVerify, servedItems, setClockOffset, setCookie, setting, sha, storage, sweepOral, toStoredEval, validWebhookUrl, validateEvaluation, SEC_HEADERS, verifyQuotes };

@@ -1,5 +1,21 @@
 # Journal des modifications
 
+## 4.10.0 (10 décembre 2026) : candidatures de stage déposées sur un poste, reclassement en Intern
+
+- **Motivation lue dans Odoo** (lecture seule) : le texte saisi par le candidat sur mymatine.com, gardé sur le dossier.
+- **Repérage par règles, sans IA :**
+  - une candidature déposée sur un poste (Analyste, Senior…) qui demande un stage reçoit la puce « Vise un stage », avec l'extrait de la motivation ou de l'objectif du CV ;
+  - un stage passé dans le CV n'est pas un signal ;
+  - une simple mention d'un PFE daté est un « Stage ? » à vérifier.
+- **Commande `/reclasser-stages`** (Claude Code, lancée par le recruteur, dossiers anonymisés) : pour les cas ambigus, elle dépose une proposition avec justification et citation vérifiée mot pour mot. Elle ne déplace rien.
+- **Reclassement en Intern, sur clic du recruteur,** depuis la fiche ou en lot dans « Contacts prioritaires » (filtre « Vise un stage ») :
+  1. le poste est changé dans Odoo, puis vérifié en le relisant. C'est la **seule écriture** de la plateforme dans Odoo, autorisée par l'administrateur, derrière l'interrupteur `ODOO_RECLASSEMENT_ENABLED` (désactivé par défaut) ;
+  2. le dossier passe ensuite dans la campagne Intern, avec son avis, son lien personnel, sa réservation, son évaluation et sa liaison Odoo, en une seule transaction. L'avis et le score sont recalculés.
+
+  Si Odoo refuse, rien ne bouge. Le reclassement est refusé une fois l'entretien commencé. Tout est noté au journal.
+- Serveur MCP 1.5.0 : `list_stage_candidates`, `submit_stage_proposal`.
+- Tests : `lot-ag` (19) ; nombre d'outils MCP mis à jour.
+
 ## 4.9.0 (9 décembre 2026) : accueil, toutes les offres, score préliminaire du CV, contacts prioritaires, archivage
 
 - **Accueil :**

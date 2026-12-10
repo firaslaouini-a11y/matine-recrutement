@@ -601,6 +601,7 @@ table.t.compact{min-width:0}
 .score-big{font-size:26px;color:var(--m-primary)}
 .score-detail td{vertical-align:top}
 .cam-alert{margin:0 0 12px}
+.stage-chip{background:var(--yellow-soft,#FFF4CC);color:#5A4300}
 #contacts-box>*,#avis-box>*,#av-zone>*{min-width:0} /* grid items: a wide table scrolls inside its frame instead of widening the page */
 .card.ext{display:block;text-decoration:none;color:inherit;transition:transform .15s}
 .card.ext:hover{transform:translateY(-2px)}
@@ -3713,6 +3714,47 @@ function scoreCard(c){
   k.append(ar);
   return k;
 }
+/* ---- applications that ask for an internship (routes/reclassement.js): rules on the motivation and the CV, proposals
+   prepared with Claude Code (/reclasser-stages); the recruiter reclassifies: the job changes in Odoo, then the dossier
+   moves to the internship campaign. Never automatic. */
+async function loadStages(){
+  const r = await adminApi("/api/admin/reclassement");
+  ADM.stages = new Map(r.items.map(x => [x.key, x])); ADM.stagesCfg = { cible:r.cible, odooEcriture:r.odooEcriture };
+  return r;
+}
+function stageChip(key){
+  const x = ADM.stages?.get(key); if (!x) return null;
+  const s = el("span","chip stage-chip", x.regles?.niveau === "fort" || x.proposition?.vise ? "Vise un stage" : "Stage ?");
+  s.title = (x.regles?.extraits || []).map(e => (e.source === "motivation" ? "Motivation : " : "CV : ") + e.texte).join("\n") || x.proposition?.justification || "";
+  return s;
+}
+async function reclasserConfirm(keys){
+  const T = ADM.stagesCfg?.cible?.titre || "la campagne Intern";
+  if (!confirm(keys.length + " candidature(s) reclassée(s) en stage.\n\nDans Odoo, le poste de la candidature sera changé (vers le poste Intern) ; sur la plateforme, le dossier passera dans « " + T + " » (avis, score, lien personnel conservés). Action notée au journal. Continuer ?")) return false;
+  try {
+    const r = await adminApi("/api/admin/reclassement", "POST", { keys });
+    const ko = r.resultats.filter(x => x.erreur);
+    alert(r.reclasses + " candidature(s) reclassée(s)." + (ko.length ? "\n\nNon reclassée(s) :\n" + ko.map(x => "• " + x.erreur).join("\n") : ""));
+  } catch (e) { alert("Reclassement impossible : " + (e.message || "réessayez.")); return false; }
+  await loadStages(); try { await loadContacts(); } catch {}
+  return true;
+}
+function stageCard(c){
+  const x = c.key && ADM.stages?.get(c.key); if (!x) return null;
+  const k = card("Cette candidature vise-t-elle un stage ?"); k.id = "stage-card"; k.style.marginBottom = "16px";
+  k.append(el("p","small", "Le candidat a postulé sur « " + x.poste + " », mais " + (x.regles?.vise ? (x.regles.niveau === "fort" ? "sa motivation ou son CV demandent un stage :" : "un indice évoque un stage (à vérifier) :") : "la commande /reclasser-stages propose de le reclasser :")));
+  const ul = el("ul","list"); (x.regles?.extraits || []).forEach(e => ul.append(el("li","small", (e.source === "motivation" ? "Motivation" : "CV") + " : « " + e.texte + " »")));
+  if (x.proposition) ul.append(el("li","small", "Proposition préparée avec Claude Code (" + (x.proposition.vise ? "vise un stage" : "ne vise pas un stage") + ") : " + (x.proposition.justification || "") + (x.proposition.citation ? " « " + x.proposition.citation + " »" : "")));
+  k.append(ul);
+  if (!x.motivationLue) k.append(el("p","small muted","La motivation saisie sur mymatine.com n’a pas encore été lue dans Odoo."));
+  const row = el("div"); row.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px";
+  const b = el("button","btn sm","Reclasser en Intern"); b.id = "stage-reclasser";
+  b.disabled = x.commence || !ADM.stagesCfg?.odooEcriture;
+  b.onclick = async () => { b.disabled = true; if (await reclasserConfirm([c.key])) { setTab("cands"); } else b.disabled = false; };
+  row.append(b, el("span","small muted", x.commence ? "L’entretien a commencé : reclassement impossible." : !ADM.stagesCfg?.odooEcriture ? "Écriture dans Odoo désactivée (ODOO_RECLASSEMENT_ENABLED) : reclassement indisponible." : "Le poste change dans Odoo, puis le dossier passe dans « " + (ADM.stagesCfg?.cible?.titre || "Intern") + " »."));
+  k.append(row);
+  return k;
+}
 function reloadSheet(c){ if (ADM.tab === "sheet" && ADM.sheet === c.id) renderAdmin(); }
 /* « Contacts prioritaires »: every application ranked by preliminary score, with filters (offer, status, Odoo origin,
    archived) and batch archiving */
@@ -3736,10 +3778,11 @@ async function renderContacts(){
   const sSt = el("select"); sSt.id = "ct-statut"; sSt.setAttribute("aria-label","Statut"); sSt.append(new Option("Tous les statuts", "")); [...new Set(all.map(x => x.c.statut || "invite"))].forEach(s => sSt.append(new Option(STATUT_FR[s] || s, s)));
   const sOr = el("select"); sOr.id = "ct-origine"; sOr.setAttribute("aria-label","Origine"); [["","Toutes origines"],["odoo","Reçus d’Odoo"],["plateforme","Plateforme"]].forEach(([v, l]) => sOr.append(new Option(l, v)));
   const sAr = el("select"); sAr.id = "ct-arch"; sAr.setAttribute("aria-label","Dossiers actifs ou archivés"); [["","Dossiers actifs"],["1","Archivés"]].forEach(([v, l]) => sAr.append(new Option(l, v)));
-  [[sCamp,"camp"],[sSt,"statut"],[sOr,"origine"],[sAr,"arch"]].forEach(([s, k]) => { s.value = CTF[k]; s.onchange = () => { CTF[k] = s.value; CTF.page = 1; renderContacts(); }; f.append(s); });
+  const sSg = el("select"); sSg.id = "ct-stage"; sSg.setAttribute("aria-label","Candidatures qui visent un stage"); [["","Tous les dossiers"],["1","Vise un stage"]].forEach(([v, l]) => sSg.append(new Option(l, v)));
+  [[sCamp,"camp"],[sSt,"statut"],[sOr,"origine"],[sAr,"arch"],[sSg,"stage"]].forEach(([s, k]) => { s.value = CTF[k]; s.onchange = () => { CTF[k] = s.value; CTF.page = 1; renderContacts(); }; f.append(s); });
   top.append(f);
   const L = all.filter(x => (!CTF.camp || x.c.campagneId === CTF.camp) && (!CTF.statut || (x.c.statut || "invite") === CTF.statut)
-    && (!CTF.origine || (CTF.origine === "odoo" ? x.c.source === "odoo" : x.c.source !== "odoo")) && (CTF.arch ? !!x.archive : !x.archive))
+    && (!CTF.origine || (CTF.origine === "odoo" ? x.c.source === "odoo" : x.c.source !== "odoo")) && (CTF.arch ? !!x.archive : !x.archive) && (!CTF.stage || ADM.stages?.has(x.key)))
     .sort((a, b) => b.score - a.score || String(b.c.createdAt || "").localeCompare(String(a.c.createdAt || "")));
   // batch archiving
   const sel = new Set();
@@ -3747,8 +3790,11 @@ async function renderContacts(){
   const cnt = el("span","small muted","0 sélectionné");
   const bA = el("button","btn ghost sm", CTF.arch ? "Désarchiver la sélection" : "Archiver la sélection"); bA.id = "ct-archiver"; bA.disabled = true;
   bA.onclick = async () => { if (!sel.size) return; if (!CTF.arch && !confirm(sel.size + " dossier(s) archivé(s) : ils disparaissent des listes (filtre « Archivés »), rien n’est supprimé. Continuer ?")) return; bA.disabled = true; try { await archiver([...sel], !CTF.arch); } catch (e) { alert(e.message); } renderContacts(); renderAdmin(); };
-  const upd = () => { cnt.textContent = sel.size + " sélectionné" + (sel.size > 1 ? "s" : ""); bA.disabled = !sel.size; };
-  acts.append(cnt, bA, el("span","small muted", L.length + " dossier" + (L.length > 1 ? "s" : ""))); top.append(acts);
+  let upd = () => { cnt.textContent = sel.size + " sélectionné" + (sel.size > 1 ? "s" : ""); bA.disabled = !sel.size; };
+  const bR = el("button","btn ghost sm","Reclasser la sélection en Intern"); bR.id = "ct-reclasser"; bR.disabled = true;
+  bR.onclick = async () => { if (!sel.size) return; if (await reclasserConfirm([...sel])) { renderContacts(); } };
+  const upd0 = upd; upd = () => { upd0(); bR.disabled = !sel.size || !ADM.stagesCfg?.odooEcriture; };
+  acts.append(cnt, bA, ...(CTF.stage ? [bR] : []), el("span","small muted", L.length + " dossier" + (L.length > 1 ? "s" : ""))); top.append(acts);
   if (!L.length) { top.append(el("p","muted","Aucun dossier dans cette liste.")); box.append(top); return; }
   const PER = 25, pages = Math.max(1, Math.ceil(L.length / PER)); CTF.page = Math.min(CTF.page, pages);
   const t = el("table","t compact"); t.id = "ct-table";
@@ -3761,6 +3807,7 @@ async function renderContacts(){
     const td0 = el("td"); td0.append(cb);
     const who = el("td"); const nm = el("div"); nm.style.fontWeight = "600"; nm.textContent = ((x.c.prenom || "—") + " " + (x.c.nom || "")).trim();
     if (ADM.doublons?.get(x.key)?.length) nm.append(" ", el("span","chip doublon-chip","Déjà candidat"));
+    { const sg = stageChip(x.key); if (sg) nm.append(" ", sg); }
     who.append(nm); const mb = mailBtn(x.c); if (mb) { const w = el("div"); w.style.marginTop = "4px"; w.append(mb); who.append(w); }
     const sc = el("td"); const gb = el("div","gbar"); const tt = el("span","t"); const ii = el("i"); ii.style.width = x.score + "%"; ii.style.background = scoreColor(x.score); tt.append(ii); gb.append(tt, el("b",null,String(x.score))); sc.append(gb);
     if (x.corrige != null) sc.append(el("div","small muted","corrigé (calculé : " + x.calcule + ")"));
@@ -3786,6 +3833,7 @@ function rebuild(){
   ADM.cands = out;
   ADM.doublons = doublonsOf(out);
   // scores and archives: the lists are redrawn once they arrive; an open sheet is left as it is (its score card loads them itself)
+  if (!ADM.stagesAsked && window.__SELF_HOSTED) { ADM.stagesAsked = true; loadStages().then(() => { if (ADM.tab !== "sheet") renderAdmin(); }).catch(() => {}); }
   if (!ADM.contactsAsked && window.__SELF_HOSTED) { ADM.contactsAsked = true; loadContacts().then(() => { if (ADM.tab !== "sheet") renderAdmin(); else { const k = $("score-card"); if (k && /en cours de calcul/.test(k.textContent)) { const c = ADM.cands.find(x => x.id === ADM.sheet); if (c) k.replaceWith(scoreCard(c)); } } }).catch(() => {}); }
   renderAdmin(); runQueue(); autoEvalRegles(); dossiersCharges();
 }
@@ -4264,6 +4312,7 @@ function renderTable(){
     const who = el("td"); const nm = el("div"); nm.style.fontWeight = "600"; nm.textContent = (c.prenom || "—") + " " + (c.nom || ""); if (c.demo) nm.append(" ", el("span","pill demo","DÉMO")); if (c.odooId) nm.append(" ", el("span","chip","Odoo"));
     const av = c.key && ADM.avis?.get(c.key); if (av) nm.append(" ", avChip(av.valide || av.propose?.statut, av.valide ? "" : " (proposé)"));
     const dup = ADM.doublons?.get(c.key); if (dup?.length) nm.append(" ", Object.assign(el("span","chip doublon-chip","Déjà candidat"), { title:"Autre dossier : " + dup.map(campTitre).join(", ") }));
+    { const sg = stageChip(c.key); if (sg) nm.append(" ", sg); }
     const pdf = pdfLink(c); if (pdf) nm.append(" ", pdf);
     if (c.email && !c.demo) nm.append(" ", mailLink(c, av));
     const cf = !c.demo && confirmLink(c, av); if (cf) nm.append(" ", cf);
@@ -4361,7 +4410,7 @@ function renderSheet(id, silent){
   sel.onchange = async () => { try { await saveDecision(c, { ...(c.decision || {}), statut:sel.value, at:nowIso() }); } catch { sel.value = c.decision?.statut || "En attente"; } };
   right.append(lab, sel, el("div","small muted",c.decision?.at ? "Mise à jour le " + fmtDate(c.decision.at) : "Aucune décision enregistrée"));
   hero.append(mid, right); box.append(hero);
-  { const sc = suppCard(c); if (sc) box.append(sc); const dc = doublonCard(c); if (dc) box.append(dc); const sj = sujetCard(c, camp); if (sj) box.append(sj); const qc = questionsCard(c); if (qc) box.append(qc); const sc2 = scoreCard(c); if (sc2) box.append(sc2); }
+  { const sc = suppCard(c); if (sc) box.append(sc); const dc = doublonCard(c); if (dc) box.append(dc); const sj = sujetCard(c, camp); if (sj) box.append(sj); const qc = questionsCard(c); if (qc) box.append(qc); const sc2 = scoreCard(c); if (sc2) box.append(sc2); const rc2 = stageCard(c); if (rc2) box.append(rc2); }
   if (c.key && c.source === "odoo" && (c.transcript?.length || ["entretien","termine"].includes(c.statut))) box.append(etape2Card(c, camp, g, reco, s));
   if (c.key && !c.legacy && !c.demo) box.append(avisCard(c));
   if (c.key && c.odooId && PIPE.odoo) box.append(odooCard(c));

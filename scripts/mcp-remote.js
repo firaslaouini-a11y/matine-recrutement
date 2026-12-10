@@ -42,7 +42,7 @@ const TZ = process.env.TZ_REF || "Africa/Tunis";
 const out = (o) => { process.stdout.write(JSON.stringify(o, null, 1) + "\n"); };
 const fail = (code, msg) => { console.error("REFUSÉ : " + msg); process.exit(code); };
 if (!SECRET) fail(2, "ADMIN_PASSWORD absent du .env");
-const write = action === "move-stage" || action === "feedback-draft" || action === "questions-draft" || (action === "config-update" && process.argv.includes("--apply")); // also --create --apply
+const write = action === "move-stage" || action === "feedback-draft" || action === "questions-draft" || action === "stage-proposal" || (action === "config-update" && process.argv.includes("--apply")); // also --create --apply
 const PIPELINE_V2 = /^(1|true|yes|oui)$/i.test(String(process.env.PIPELINE_V2_ENABLED || "").trim());
 const db = new DatabaseSync(path.join(DATA, "recrutement.sqlite"), write ? {} : { readOnly: true });
 db.exec("PRAGMA busy_timeout = 5000");
@@ -471,7 +471,36 @@ if (action === "stats") {
   journal("submit_questions_draft", a1, `${v.items.length} question(s) personnalisée(s) proposée(s) (à valider)`);
   log("mcp_questions_draft", { n: v.items.length });
   out({ ok: true, id: a1, questions: v.items.length, statut: "brouillon à valider", ouEstIl: "fiche du candidat, carte « Questions personnalisées de l’entretien » : le recruteur corrige, valide ou retire" });
+} else if (action === "stages-list") {
+  // 10 December 2026: applications received from Odoo on a job (Analyst, Senior…), interview not started, ANONYMISED,
+  // for the skill /reclasser-stages: does the candidate ask for an internship? The rules' verdict is given; Claude
+  // decides the ambiguous cases. A proposal never moves anything: the recruiter reclassifies on the sheet.
+  const only = arg("campaign", null), limit = Math.min(30, Math.max(1, Number(arg("limit", 20)) || 20)), dossiers = [];
+  const SD = await import("../stage-detect.js");
+  for (const x of applications(only)) {
+    if (dossiers.length >= limit) break;
+    if (x.d.source !== "odoo" || x.c?.typeContrat === "stage_pfe" || x.d.ivServeur || x.d.iv?.log?.length || ["entretien", "termine"].includes(x.d.statut)) continue;
+    if (x.ev.propositionStage && !process.argv.includes("--force")) continue;
+    const who = { prenom: x.d.prenom, nom: x.d.nom }, v = SD.detecterStage({ motivation: x.d.odooMotivation || "", cv: x.d.cvTexte || "", camp: x.c });
+    dossiers.push({ id: opaqueId(x.key, SECRET), poste: x.d.odooPoste || x.c?.titre || x.camp, motivation: redact(x.d.odooMotivation || "", who).slice(0, 2500), motivationLue: x.d.odooMotivation !== undefined,
+      cv: redact(x.d.cvTexte || "", who).slice(0, 3500), regles: { vise: v.vise, niveau: v.niveau, extraits: v.extraits.map(e => ({ source: e.source, texte: redact(e.texte, who) })) } });
+  }
+  log("mcp_stages_list", { n: dossiers.length });
+  out({ genereLe: new Date().toISOString(), dossiers, consignes: "Pour chaque dossier : le candidat demande-t-il un STAGE (stage de fin d’études, PFE, stage de quelques mois) plutôt que le poste sur lequel il a postulé ? Un stage déjà effectué dans le CV n’est PAS un signal ; seul le souhait compte (motivation, objectif du CV, statut d’étudiant qui doit faire son PFE). Répondre par submit_stage_proposal : vise (true/false), justification courte, citation exacte de la motivation ou du CV. En cas de doute, vise = false." });
+} else if (action === "stage-proposal") {
+  // a PROPOSAL (skill /reclasser-stages): shown on the sheet; the recruiter reclassifies (Odoo then the platform) by a click
+  const x = byId(a1), f = stdinJson();
+  if (typeof f.vise !== "boolean") fail(1, "« vise » attendu (true ou false)");
+  const just = String(f.justification || "").replace(/\s+/g, " ").trim().slice(0, 400), cit = String(f.citation || "").replace(/\s+/g, " ").trim().slice(0, 300);
+  if (just.length < 10) fail(1, "justification attendue (10 caractères au moins)");
+  if (cit) { const hay = NORM((x.d.odooMotivation || "") + " " + (x.d.cvTexte || "")).replace(/\s+/g, " "), needle = NORM(cit).replace(/\s+/g, " "); if (!hay.includes(needle)) fail(1, "citation introuvable mot pour mot dans la motivation ou le CV (rien n’a été enregistré)"); }
+  const txt = NORM(just + " " + cit), names = [x.d.prenom, x.d.nom].map(s => NORM(s).replace(/[^a-z0-9]+/g, " ").trim()).filter(s => s.length >= 2);
+  if (names.some(n => (" " + txt.replace(/[^a-z0-9]+/g, " ") + " ").includes(" " + n + " "))) fail(1, "le texte contient le nom du candidat (rien n’a été enregistré)");
+  const pth = "evaluations/" + x.key, ev = json(pth) || {}, at = new Date().toISOString();
+  putDocRaw(pth, JSON.stringify({ ...ev, ...(ev.createdAt ? {} : { createdAt: at }), propositionStage: { vise: f.vise, justification: just, citation: cit, at, par: "Claude Code (MCP)" } }));
+  journal("submit_stage_proposal", a1, `proposition : ${f.vise ? "vise un stage (à reclasser en Intern)" : "ne vise pas un stage"} — à confirmer par le recruteur`);
+  out({ ok: true, id: a1, proposition: f.vise ? "vise un stage" : "ne vise pas un stage", ouEstIl: "fiche du candidat, carte « Cette candidature vise-t-elle un stage ? » : le recruteur reclasse (Odoo puis plateforme)" });
 } else {
-  fail(1, "action inconnue. Actions : stats, status, oral-diag, retention, move-stage, dossier, agreement, vivier, integrity, grids, config-get, config-update, pipeline, feedback-draft, questions-list, questions-draft");
+  fail(1, "action inconnue. Actions : stats, status, oral-diag, retention, move-stage, dossier, agreement, vivier, integrity, grids, config-get, config-update, pipeline, feedback-draft, questions-list, questions-draft, stages-list, stage-proposal");
 }
 db.close();
