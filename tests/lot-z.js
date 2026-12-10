@@ -105,7 +105,7 @@ const imp = (f) => import(require("url").pathToFileURL(path.join(APP, f)).href);
       ok("fiche d'un poste hors PFE : pas de carte « Sujet PFE attribué »", !(await pg.evaluate(() => !!document.getElementById("sujet-card"))));
       await pg.evaluate((k) => { const c = __mc.ADM.cands.find(x => x.key === k); __mc.openSheet(c.id); }, kPfe);
       ok("fiche PFE : carte « Sujet PFE attribué » (interne, non visible par le candidat), 8 sujets + « Non attribué »", await waitFor(pg, () => { const k = document.getElementById("sujet-card"); return k && /non visible par le candidat/.test(k.textContent) && k.querySelectorAll("#sujet-sel option").length === 9; }));
-      await pg.select("#sujet-sel", "DIGIT02"); await pg.click("#sujet-save");
+      await sleep(1500); await pg.evaluate(() => { const s = document.getElementById("sujet-sel"); s.value = "DIGIT02"; document.getElementById("sujet-save").click(); }); // in one go: the sheet may be redrawn between two calls
       ok("attribution enregistrée : message de confirmation", await waitFor(pg, () => /Enregistré : #DIGIT 02/.test(document.getElementById("sujet-card").textContent)));
       const d2 = new DatabaseSync(path.join(B.DATA, "recrutement.sqlite"), { readOnly: true });
       const ev = JSON.parse(d2.prepare("SELECT data FROM docs WHERE path = ?").get("evaluations/" + kPfe)?.data || "{}");
@@ -114,7 +114,7 @@ const imp = (f) => import(require("url").pathToFileURL(path.join(APP, f)).href);
       await pg.reload(); await waitFor(pg, () => window.__mc?.ADM.cands.length >= 2);
       await pg.evaluate((k) => { const c = __mc.ADM.cands.find(x => x.key === k); __mc.openSheet(c.id); }, kPfe);
       ok("après rechargement : le sujet attribué est présélectionné, avec sa date", await waitFor(pg, () => document.getElementById("sujet-sel")?.value === "DIGIT02" && /Attribué le/.test(document.getElementById("sujet-card").textContent)));
-      await pg.select("#sujet-sel", ""); await pg.click("#sujet-save");
+      await sleep(1500); await pg.evaluate(() => { const s = document.getElementById("sujet-sel"); s.value = ""; document.getElementById("sujet-save").click(); });
       ok("« Non attribué » : sujet retiré", await waitFor(pg, () => /Sujet retiré/.test(document.getElementById("sujet-card").textContent)));
     }
     ok("pas d'erreur JavaScript", errors.length === 0, errors.join(" | "));
