@@ -84,6 +84,13 @@ Tout ce qui est décrit dans `ETAT-ET-PROMPTS.txt` (partie 1) doit fonctionner �
 
 **Règle** : aucune migration ne supprime ni ne renomme une colonne ou un champ existant.
 
+## Mise en production 4.14.0 (10 décembre 2026), avec 4.13.0
+
+- Tag `v5.14.0-suivi-entretiens`. Non-régression complète lancée sur ce code : 1 206/1 211 ; les trois suites en échec (`candspace`, `account` : nom attendu en majuscules depuis 4.12.0 ; `nokey` : point « Équité » gardé tel quel par l’administrateur, relance tirée parmi trois variantes) ont été corrigées dans les tests seulement, puis passent (9/9, 34/34, 32/32 trois fois). Envoi sans relancer la suite (`-SkipTests`). Aucune migration ; 609/609 documents.
+- 4.13.0 : onglet « Suivi des entretiens » (lecture seule). 4.14.0 : lecture groupée des dossiers, délais de l’IA raccourcis, plus de téléchargement automatique de la dictée.
+- À surveiller : la part d’entretiens passés aux questions préparées (diagnostic de l’oral) avec les délais de 10 s puis 8 s ; les blocages « dictée indisponible » (bouton « Activer la dictée »).
+- Retour arrière : redéployer le tag `v5.12.1-noms-poste`.
+
 ## Mise en production 4.12.1 (10 décembre 2026), avec 4.12.0
 
 - Tag `v5.12.1-noms-poste`. Envoi sans la non-régression complète, à la demande de l’administrateur ; `lot-ah` (20/20), `lot-r` et `phase2` avaient passé. Migration 016 (`016-noms-majuscules`) essayée sur une copie puis appliquée ; 597/597 documents.
