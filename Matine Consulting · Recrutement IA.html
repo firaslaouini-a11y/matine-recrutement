@@ -2421,10 +2421,8 @@ async function decideMode(){
   if (pr.mode === "bloque") return "bloque:" + pr.raison;
   if (pr.mode === "ecrit" || !window.__SELF_HOSTED) { setMode(pr.mode, pr.raison, !pr.fixed, pr.diag); return pr.mode; }
   if (pr.install) {
-    status("Téléchargement du module de reconnaissance vocale de votre navigateur (une seule fois, jusqu’à 2 minutes)…");
-    const r = await installStt(); status(""); pr.diag = { ...pr.diag, install:r };
-    if (oralOblig() && r.all !== "available") return "bloque:dictee_indisponible";
-    if (r.fr2 !== "available") { setMode("ecrit", "dictee_indisponible", true, pr.diag); return "ecrit"; }
+    if (oralOblig()) return "bloque:dictee_indisponible";
+    setMode("ecrit", "dictee_indisponible", true, pr.diag); return "ecrit";
   }
   if (!(await micAllowed())) { if (oralOblig()) return "bloque:micro_refuse"; setMode("ecrit", "micro_refuse", true, pr.diag); return "ecrit"; }
   let r = null;
@@ -2924,7 +2922,7 @@ $("b-iv").addEventListener("click", async () => {
     saveC({ oralBlocages:bl }).catch?.(() => {});
     env.textContent = "L’entretien se fait obligatoirement à l’oral et ne peut pas démarrer pour l’instant, car " + (MODE_RAISON[why] || why) + ". " +
       (why === "micro_refuse" ? "Autorisez le micro pour ce site (icône à gauche de l’adresse, dans la barre du navigateur), puis cliquez de nouveau sur « Démarrer l’entretien »." :
-       why === "dictee_indisponible" ? STT_AIDE + " Puis rouvrez cette page et cliquez de nouveau sur « Démarrer l’entretien »." : "Réessayez dans un instant.");
+       why === "dictee_indisponible" ? (["downloadable","downloading"].includes(J.lastProbe?.probe) ? "Cliquez sur « Activer la dictée » ci-dessus, attendez la fin du téléchargement, puis réessayez." : STT_AIDE + " Puis rouvrez cette page et cliquez de nouveau sur « Démarrer l’entretien ».") : "Réessayez dans un instant.");
     env.classList.remove("hidden"); env.classList.add("warn"); env.scrollIntoView({ block:"center" });
     return;
   }
@@ -3195,9 +3193,12 @@ Réponds UNIQUEMENT avec ce JSON : {"action":"question"|"relance"|"fin","message
    No API key / access refused: no attempt at all for the rest of the interview. Returns null when the AI did not answer. */
 async function askLina(prompt){
   if (IV.aiDown) return null;
-  const limits = IV.degraded ? [15000] : [30000, 20000, 20000];
+  const limits = IV.degraded ? [8000] : [10000, 8000];
   for (let attempt = 0; attempt < limits.length; attempt++) {
-    if (navigator.onLine === false) { status("Connexion Internet perdue : Lina attend son retour…"); await waitOnline(20000); }
+    if (navigator.onLine === false) {
+      status("Connexion Internet perdue : Lina attend son retour…");
+      if (!(await waitOnline(5000))) return null;
+    }
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), limits[attempt]);
     const slow = setTimeout(() => status("Lina réfléchit encore…"), 8000);
     try {
@@ -3208,7 +3209,7 @@ async function askLina(prompt){
       if (code === "not_configured" || code === "not_granted") { IV.aiDown = true; return null; }
       if (code === "refusal") return null;
     } finally { clearTimeout(to); clearTimeout(slow); }
-    if (attempt < limits.length - 1) { status("Connexion instable, Lina reprend…"); await sleep(2000 * (attempt + 1)); }
+    if (attempt < limits.length - 1) { status("Connexion instable, Lina reprend…"); await sleep(500); }
   }
   return null;
 }
@@ -3958,19 +3959,42 @@ function rebuild(){
 const DLOAD = {};
 function onIndex(s){
   const keep = new Set();
+  const pending = [];
   s.docs.forEach(doc => {
     const ix = doc.data() || {};
     Object.entries(ix.etats || {}).forEach(([campId, st]) => {
       const key = EKEY(doc.id, campId); keep.add(key);
       const stamp = (ix.maj || "") + "|" + st;
       if (DLOAD[key] === stamp) return; DLOAD[key] = stamp;
-      DPEND++;
-      db.doc(DPATH(doc.id, campId)).get().then(d => { DPEND--; if (d.exists) ADM.dossiers[key] = { ...d.data(), uid:doc.id, campagneId:campId }; else delete ADM.dossiers[key]; rebuild(); }).catch(() => { DPEND--; delete DLOAD[key]; rebuild(); });
+      pending.push({ key, path:DPATH(doc.id, campId), uid:doc.id, campagneId:campId });
     });
   });
   Object.keys(ADM.dossiers).forEach(k => { if (!keep.has(k)) { delete ADM.dossiers[k]; delete DLOAD[k]; } });
   ADM.indexSeen = true;
+  DPEND += pending.length;
   rebuild();
+  if (!pending.length) return;
+  const readIndividually = () => Promise.all(pending.map(x => db.doc(x.path).get().then(d => ({ path:x.path, ...d }))));
+  const load = typeof db.getMany === "function"
+    ? db.getMany(pending.map(x => x.path)).catch(e => {
+      console.warn("Lecture groupée des dossiers impossible; nouvel essai dossier par dossier.", e);
+      return readIndividually();
+    })
+    : readIndividually();
+  load.then(docs => {
+    const byPath = new Map(docs.map(d => [d.path, d]));
+    for (const x of pending) {
+      DPEND--;
+      const d = byPath.get(x.path);
+      if (d?.exists) ADM.dossiers[x.key] = { ...d.data(), uid:x.uid, campagneId:x.campagneId };
+      else delete ADM.dossiers[x.key];
+    }
+    rebuild();
+  }).catch(e => {
+    for (const x of pending) { DPEND--; delete DLOAD[x.key]; }
+    console.error("Impossible de charger les dossiers candidats.", e);
+    rebuild();
+  });
 }
 // dossiers loaded (index read, every dossier fetched): a tab opened before (deep link, reload) is drawn again once, with them
 let DPEND = 0;

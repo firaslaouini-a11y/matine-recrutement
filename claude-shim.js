@@ -126,7 +126,16 @@
       add: async (data) => { const r = docRef(path + "/" + newId()); await r.set(data); return r; },
     });
   }
-  const db = { doc: docRef, collection: colRef };
+  async function getMany(paths) {
+    if (!Array.isArray(paths) || paths.some(p => typeof p !== "string")) throw err("invalid_argument");
+    const docs = [];
+    for (let i = 0; i < paths.length; i += 100) {
+      const r = await api("/api/db", { op: "getMany", paths: paths.slice(i, i + 100) });
+      docs.push(...r.docs);
+    }
+    return docs.map(r => ({ path: r.path, ...docSnap(r.path, r) }));
+  }
+  const db = { doc: docRef, collection: colRef, getMany };
   document.addEventListener("visibilitychange", () => { if (!document.hidden && listeners.size) kick(); });
 
   /* -------------------------------------------------------------- sample */

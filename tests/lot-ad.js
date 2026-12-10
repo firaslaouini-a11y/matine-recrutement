@@ -3,9 +3,9 @@
 // recruiter on the sheet, then asked by Lina after « présentez-vous ». Invented people only.
 const puppeteer = require("puppeteer-core");
 const { spawn, spawnSync } = require("child_process");
-const fs = require("fs"), path = require("path");
+const fs = require("fs"), path = require("path"), os = require("os");
 const APP = path.join(__dirname, ".."), HERE = __dirname, PW = "MotDePasseTest-2026-long", PORT = 3161, BASE = `http://localhost:${PORT}/`;
-const DATA = path.join(HERE, "lot-ad-data");
+const DATA = fs.mkdtempSync(path.join(os.tmpdir(), "recrutement-lot-ad-"));
 const results = []; const ok = (n, c, x) => results.push((c ? "PASS " : "FAIL ") + n + (!c && x !== undefined ? "  → " + String(x).slice(0, 500) : ""));
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const imp = (f) => import(require("url").pathToFileURL(path.join(APP, f)).href);
@@ -22,7 +22,6 @@ const CV = (extra) => `Étudiant ingénieur à l'ENIT, filière génie industrie
     ok("arbre par défaut : 4 thèmes (données, client, équipe, stratégie)", QPM.arbreOf({}).map(b => b.id).join(",") === "donnees,client,equipe,strategie");
 
     /* ---- the platform */
-    fs.rmSync(DATA, { recursive: true, force: true });
     s = spawn(process.execPath, [path.join(APP, "server.js")], { cwd: APP, env: { ...process.env, PORT: String(PORT), ADMIN_USER: "recruteur", ADMIN_PASSWORD: PW, ANTHROPIC_API_KEY: "", DATA_DIR: DATA, COOKIE_SECURE: "false", QUESTIONS_PERSO_ENABLED: "true" } });
     for (let i = 0; i < 60; i++) { await sleep(250); if (await fetch(BASE + "health").then(r => r.ok).catch(() => false)) break; }
     ok("configuration publique : questionsPerso activé", (await (await fetch(BASE + "api/config/public")).json()).questionsPerso === true);
@@ -113,6 +112,11 @@ const CV = (extra) => `Étudiant ingénieur à l'ENIT, filière génie industrie
     ok("MCP : trop tard une fois l'entretien commencé (ou les questions validées)", late.status !== 0, late.stdout);
     ok("pas d'erreur JavaScript", errors.length === 0, errors.join(" | "));
   } catch (e) { results.push("CRASH " + (e.stack || e)); }
-  if (browser) await browser.close(); if (s) s.kill();
+  if (browser) await browser.close();
+  if (s && s.exitCode === null && s.signalCode === null) {
+    s.kill();
+    await new Promise(resolve => s.once("exit", resolve));
+  }
+  fs.rmSync(DATA, { recursive: true, force: true });
   console.log(results.join("\n")); console.log("\n" + results.filter(x => x.startsWith("PASS")).length + "/" + results.length + " passed");
 })();

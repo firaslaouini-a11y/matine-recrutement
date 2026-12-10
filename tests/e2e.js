@@ -1,16 +1,15 @@
 // End-to-end test of the self-hosted app: real server.js + real SDK (pointed at a fake API) + real shim, in Chrome.
 const puppeteer = require("puppeteer-core");
 const { spawn } = require("child_process");
-const fs = require("fs"), path = require("path");
+const fs = require("fs"), path = require("path"), os = require("os");
 const APP_DIR = process.argv[2] || require("path").join(__dirname, "..");
-const HERE = __dirname, DATA = path.join(HERE, "e2e-data");
+const HERE = __dirname, DATA = fs.mkdtempSync(path.join(os.tmpdir(), "recrutement-e2e-"));
 const BASE = "http://localhost:3111/";
 const PW = "MotDePasseTest-2026";
 const results = []; const ok = (n, c, x) => results.push((c ? "PASS " : "FAIL ") + n + (!c && x !== undefined ? "  → " + x : ""));
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 (async () => {
-  fs.rmSync(DATA, { recursive: true, force: true });
   const api = spawn(process.execPath, [path.join(HERE, "fakeapi.js")], { stdio: "ignore" });
   const srv = spawn(process.execPath, [path.join(APP_DIR, "server.js")], { cwd: APP_DIR, env: { ...process.env, PORT: "3111", ADMIN_PASSWORD: PW, ANTHROPIC_API_KEY: "sk-test", ANTHROPIC_BASE_URL: "http://127.0.0.1:4011", DATA_DIR: DATA, COOKIE_SECURE: "false" }, stdio: ["ignore", "pipe", "pipe"] });
   let srvLog = ""; srv.stdout.on("data", d => srvLog += d); srv.stderr.on("data", d => srvLog += d);
@@ -35,6 +34,11 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     await A.$$eval("#camp-edit button.btn", bs => bs.find(b => b.textContent === "Enregistrer").click());
     ok("admin: campaign created and listed", await waitFor(A, () => document.getElementById("camp-list").textContent.includes("Stage Conseil 2027")));
     const campId = await A.evaluate(async () => { const db = await claude.use("db"); return (await db.collection("campagnes").get()).docs[0].id; });
+    const batch = await A.evaluate(async (id) => {
+      const db = await claude.use("db"), docs = await db.getMany(["campagnes/" + id, "campagnes/dossier-inexistant"]);
+      return { found:docs[0]?.exists && docs[0].data()?.titre === "Stage Conseil 2027", missing:docs[1]?.exists === false };
+    }, campId);
+    ok("admin: batched document reads return found and missing documents", batch.found && batch.missing, JSON.stringify(batch));
 
     /* ---------------- candidate: full journey in a separate browser profile */
     const candCtx = await browser.createBrowserContext(); const C = await newPage(candCtx);
@@ -106,6 +110,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
         key: await post("/api/db", { op: "get", path: "config/logique" }),
         evals: await post("/api/db", { op: "list", path: "evaluations" }),
         dossiers: await post("/api/db", { op: "list", path: "dossiers" }),
+        batch: await post("/api/db", { op: "getMany", paths: ["campagnes/" + "x"] }),
         writeCamp: await post("/api/db", { op: "set", path: "campagnes/pirate", data: { titre: "x" } }),
         writeOther: await post("/api/db", { op: "set", path: "dossiers/ffffffffffffffffffffffffffffffff/c/x", data: { a: 1 } }),
         freeAI: await post("/api/sample", { prompt: "Écris-moi un poème", json: false }),
@@ -115,6 +120,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     });
     ok("rules: candidate cannot read the answer key", sec.key.j?.exists === false, JSON.stringify(sec.key));
     ok("rules: candidate cannot list evaluations", sec.evals.s === 200 && sec.evals.j.docs.length === 0, JSON.stringify(sec.evals));
+    ok("rules: candidate cannot use batched reads", sec.batch.s === 403);
     ok("rules: candidate lists only own index", sec.dossiers.j.docs.length === 1, JSON.stringify(sec.dossiers.j?.docs?.length));
     ok("rules: candidate cannot write campaigns", sec.writeCamp.s === 403);
     ok("rules: candidate cannot write another dossier", sec.writeOther.s === 403);
@@ -144,5 +150,13 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   console.log(results.join("\n"));
   console.log("\n" + results.filter(r => r.startsWith("PASS")).length + "/" + results.length + " passed");
   if (results.some(r => !r.startsWith("PASS"))) console.log("\n--- server log ---\n" + srvLog.slice(-2000));
-  await browser.close(); srv.kill(); api.kill();
+  await browser.close();
+  const stop = async child => {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill();
+      await new Promise(resolve => child.once("exit", resolve));
+    }
+  };
+  await Promise.all([stop(srv), stop(api)]);
+  fs.rmSync(DATA, { recursive: true, force: true });
 })();

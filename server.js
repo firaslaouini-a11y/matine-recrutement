@@ -270,6 +270,16 @@ function dbOp(body, who) {
     const docs = q.list.all(p).filter(r => canRead(r.path, who)).map(r => ({ id: r.path.split("/").pop(), data: JSON.parse(r.data) }));
     return [200, { docs }];
   }
+  if (op === "getMany") {
+    if (!who.admin) return [403, "not_granted"];
+    const paths = body.paths;
+    if (!Array.isArray(paths) || paths.length > 100 || paths.some(p => typeof p !== "string" || !checkPath(p, true))) return [400, "invalid_argument"];
+    const docs = paths.map(path => {
+      const r = q.get.get(path);
+      return r ? { path, exists: true, data: JSON.parse(r.data) } : { path, exists: false };
+    });
+    return [200, { docs }];
+  }
   if (!checkPath(p, true)) return [400, "invalid_argument"];
   const parent = p.split("/").slice(0, -1).join("/");
   if (op === "get") {

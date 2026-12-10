@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 4.14.0 (10 décembre 2026) : démarrage de l’entretien et chargement des dossiers plus rapides
+
+- **Espace recruteur :** les dossiers sont lus par lots (`getMany`, au plus 100 par appel, recruteur seulement, chemins vérifiés), au lieu d’une lecture par dossier ; repli dossier par dossier si la lecture groupée échoue.
+- **Entretien, délais de l’IA :** 10 s puis 8 s (8 s en mode dégradé) au lieu de 30, 20 puis 20 s ; 0,5 s entre deux tentatives ; connexion perdue : 5 s d’attente au plus. Au-delà, Lina passe aux questions préparées.
+- **Dictée :** plus de téléchargement automatique du module de reconnaissance vocale au démarrage. Si l’oral est obligatoire, le démarrage est bloqué avec le message « Cliquez sur « Activer la dictée » ci-dessus » ; sinon l’entretien démarre à l’écrit.
+- Tests : `run`, `e2e`, `lot-c`, `fakespeech`, `lot-ad` (données de test dans un dossier temporaire pour `e2e` et `lot-ad`).
+
 ## 4.13.0 (10 décembre 2026) : onglet « Suivi des entretiens »
 
 - **Nouvel onglet de l’espace recruteur, sous « Vue d’ensemble » :** pour chaque candidature, l’étape atteinte avec l’entretien avec Lina :

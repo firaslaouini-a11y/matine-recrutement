@@ -110,13 +110,17 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   let L0 = await log();
   ok("AI answers again: no fallback used", !L0.some(m => m.secours));
 
-  // --- AI completely down (3 failed attempts): Lina asks the planned question herself, interview goes on
-  await page.evaluate(() => { window.__sampleFailNext = 3; });
+  // --- AI completely down (2 bounded attempts): Lina asks the planned question herself, interview goes on
+  const fallbackCallsBefore = await page.evaluate(() => __sampleCalls);
+  await page.evaluate(() => { window.__sampleFailNext = 2; });
   await page.click("#b-answer"); await sleep(40); await page.evaluate(() => __final("Rigour and curiosity.")); await page.click("#b-answer");
   ok("AI down: local follow-up on a short answer", await waitFor(() => /^Could you (develop a little more|tell me more)/.test(document.getElementById("subtitle").textContent), 15000), await txt("#subtitle"));
+  const fallbackCallsAfterShortAnswer = await page.evaluate(() => __sampleCalls);
+  ok("AI down: first failure is bounded to two attempts", fallbackCallsAfterShortAnswer - fallbackCallsBefore === 2, fallbackCallsAfterShortAnswer - fallbackCallsBefore);
   await page.evaluate(() => { window.__sampleFailNext = 1; });
   await page.click("#b-answer"); await sleep(40); await page.evaluate(() => __final("During my internship I led a market study, gathered the data myself, built the model in Excel and presented three recommendations that the client adopted for its launch.")); await page.click("#b-answer");
   ok("AI down: scripted fallback question asked", await waitFor(() => /^Thank you\. Why would you like to join a consulting firm\?/.test(document.getElementById("subtitle").textContent), 15000), await txt("#subtitle"));
+  ok("degraded interview retries once", await page.evaluate((n) => __sampleCalls - n === 1, fallbackCallsAfterShortAnswer), await page.evaluate((n) => __sampleCalls - n, fallbackCallsAfterShortAnswer));
   ok("AI down: no error box, candidate not blocked", (await hidden("#iv-err")) && !(await page.$eval("#b-answer", b => b.disabled)));
   L0 = await log();
   ok("AI down: fallback marked in the transcript", L0.at(-1)?.secours === true);

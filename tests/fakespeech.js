@@ -8,7 +8,7 @@
     abort() { this.stop(); }
     // on-device recognition (Chrome 139+): a test sets window.__srAvail to "unavailable" to simulate a browser without it
     static async available(o) { window.__srAvailAsked = (window.__srAvailAsked || []).concat([o]); return window.__srAvail || "available"; }
-    static async install() { return window.__srAvail !== "unavailable"; }
+    static async install() { window.__srInstallCalls = (window.__srInstallCalls || 0) + 1; return window.__srAvail !== "unavailable"; }
   }
   FakeSR.prototype.processLocally = false;
   const result = (t, final) => { const alt = [{ transcript: t, confidence: 0.9 }]; alt.isFinal = final; return alt; };

@@ -60,6 +60,14 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     };
     const dossier = (C) => C.evaluate(async () => (await (await claude.use("db")).doc("dossiers/" + __mc.UID + "/c/" + __mc.J.campId).get()).data());
 
+    /* ---------- downloadable speech model: starting never waits for installation */
+    const C0 = await newPage(await browser.createBrowserContext(), { __srAvail: "downloadable" });
+    await toInterview(C0, "Test");
+    ok("downloadable model: explicit activation button is offered", await visible(C0, "#b-sttinstall"));
+    await C0.click("#b-iv");
+    ok("downloadable model: optional interview starts in writing without installing", await waitFor(C0, () => !document.getElementById("typed").classList.contains("hidden") && /présentez-vous/.test(document.getElementById("subtitle").textContent), 8000));
+    ok("downloadable model: start did not install or wait for speech model", await C0.evaluate(() => window.__srInstallCalls || 0) === 0);
+
     /* ---------- candidate 1: oral, review and correction of the transcript */
     const C1 = await newPage(await browser.createBrowserContext());
     await toInterview(C1, "Ines");
