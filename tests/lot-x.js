@@ -121,7 +121,7 @@ function pdfWith(lines) {
     const ctx = await browser.createBrowserContext(); const pc = await ctx.newPage(); pc.on("pageerror", e => errors.push(e.message));
     await pc.goto(BASE + "/l/" + await linkOf(k2));
     await waitFor(pc, () => !!document.getElementById("k-data") && !document.getElementById("s-welcome").classList.contains("hidden"));
-    await pc.evaluate(() => { document.getElementById("k-data").click(); document.getElementById("k-keep").click(); document.getElementById("b-begin").click(); });
+    await pc.evaluate(() => { document.getElementById("k-data").click(); document.getElementById("b-begin").click(); });
     ok("candidat (second dossier) : « Vous avez déjà passé votre entretien », pas de réservation proposée", await waitFor(pc, () => /déjà passé votre entretien/.test(document.body.innerText) && document.getElementById("s-book").classList.contains("hidden")), await pc.evaluate(() => document.body.innerText.slice(0, 400)));
     ok("pas d'erreur JavaScript", errors.length === 0, errors.join(" | "));
   } catch (e) { results.push("CRASH " + (e.stack || e)); }

@@ -53,10 +53,10 @@ async function cleanup() {
     await C.evaluate((c) => { location.hash = "#c-" + c; }, CAMP);
     ok("2. Accueil de la candidature : photo réelle de Lina", await waitFor(C, () => !document.getElementById("s-welcome").classList.contains("hidden") && [...document.querySelectorAll("img.avatar")].some(i => /\/avatar\?v=/.test(i.src))));
     ok("2. Transparence : avatar virtuel, recruteur humain", /entretien guidé et automatisé/.test(await txt(C, "#lina-transparence")) && /équipe RH/.test(await txt(C, "#lina-transparence")));
-    ok("2. Consentement : loi 2004-63, INPDP, durées 12/24 mois", await waitFor(C, () => /2004-63/.test(document.getElementById("k-info").textContent) && /INPDP/.test(document.getElementById("k-info").textContent) && document.querySelector(".ret-m").textContent === "12"));
+    ok("2. Consentement : une seule case, plus de bloc d'information (4.18.0)", await waitFor(C, () => !!document.getElementById("k-data") && !document.getElementById("k-info")));
     await C.click("#b-begin");
     ok("2. Consentement obligatoire (refus si cases non cochées)", await waitFor(C, () => /Cochez/.test(document.getElementById("w-err").textContent), 4000));
-    await C.click("#k-data"); await C.click("#k-keep"); await C.evaluate(() => { document.getElementById("k-photo").checked = true; }); await C.click("#b-begin");
+    await C.click("#k-data"); await C.evaluate(() => { document.getElementById("k-photo").checked = true; }); await C.click("#b-begin");
     // application
     ok("3. Formulaire de candidature (stage : école, niveau, sujets)", await waitFor(C, () => !document.getElementById("s-apply").classList.contains("hidden") && !document.querySelector('[data-champ="sujets"]').classList.contains("hidden")));
     const notPdf = path.join(__dirname, "fixtures", "faux-cv.pdf"); fs.writeFileSync(notPdf, "ceci n'est pas un pdf");

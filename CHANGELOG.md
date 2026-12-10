@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 4.18.0 (10 décembre 2026) : information sur les données retirée de l’écran d’autorisations
+
+- À la demande de l’administrateur, informé du risque (information du candidat sur ses données selon la loi organique n° 2004-63) : le bloc « Lire l’information sur vos données » (responsable, finalité, données, destinataire, conservation, droits, INPDP) et la case « J’ai lu l’information sur mes données » sont supprimés.
+- Il reste une seule case obligatoire : « J’accepte ces conditions ». Le point « Texte seulement » nomme toujours le service vocal du navigateur (Google, Microsoft) quand il peut être utilisé.
+- Tests : `lot-y`, `lot-e`, `lot-ab`, `live-candidat` adaptés ; la case retirée des autres parcours de test.
+
 ## 4.17.1 (10 décembre 2026) : écran de fin de parcours simplifié
 
 - « Parcours terminé » : « Merci …, vous avez terminé votre parcours. Vous serez informé(e) de la suite par l’équipe Matine Consulting. Un e-mail de confirmation vous est envoyé à … ». L’e-mail automatique de fin de parcours (4.17.0) est gardé.

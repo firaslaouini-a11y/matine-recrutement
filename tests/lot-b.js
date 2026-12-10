@@ -80,7 +80,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
     /* apply to the CDI */
     await C.goto(BASE + "#c-" + cdi.id); await waitFor(C, () => !document.getElementById("s-welcome").classList.contains("hidden"));
-    await C.click("#k-data"); await C.click("#k-keep"); await C.click("#b-begin");
+    await C.click("#k-data"); await C.click("#b-begin");
     await waitFor(C, () => !document.getElementById("s-apply").classList.contains("hidden"));
     ok("CDI form: experience, position, notice shown", await visible(C, "#a-xp") && await visible(C, "#a-poste") && await visible(C, "#a-preavis"));
     ok("CDI form: school, level, PFE subjects hidden", !(await visible(C, "#a-ecole")) && !(await visible(C, "#a-niveau")) && !(await visible(C, "#a-sujets")));

@@ -34,7 +34,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const id2 = await C.evaluate(() => fetch("/api/me").then(r => r.json()));
     ok("each visit = a brand-new candidate", id2.id && id2.id !== id1.id, id1.id + " / " + id2.id);
     ok("recruiter session kept in the same browser", id2.admin === true, JSON.stringify(id2));
-    await C.click("#k-data"); await C.click("#k-keep"); await C.click("#b-begin");
+    await C.click("#k-data"); await C.click("#b-begin");
     await waitFor(C, () => !document.getElementById("s-apply").classList.contains("hidden"));
     await C.type("#a-prenom", "Nadia"); await C.type("#a-nom", "MemeNavigateur"); await C.type("#a-mail", "nadia@example.com"); await C.select("#a-sujet0", "STRAT01");
     await C.click("#b-paste"); await C.type("#a-cvtext", "Étudiante en master stratégie. Stage de 4 mois en conseil. Excel, PowerPoint, études de marché. Français et anglais courants.");

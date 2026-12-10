@@ -40,7 +40,7 @@ const MIN = 60000;
     /* ---------- candidate: up to the interview */
     const C = await newPage(await browser.createBrowserContext());
     await C.goto(BASE + "#c-" + campId); await waitFor(C, () => !document.getElementById("s-welcome").classList.contains("hidden"));
-    await C.click("#k-data"); await C.click("#k-keep"); await C.click("#b-begin");
+    await C.click("#k-data"); await C.click("#b-begin");
     await waitFor(C, () => !document.getElementById("s-apply").classList.contains("hidden"));
     await C.type("#a-prenom", "Amel"); await C.type("#a-nom", "Test"); await C.type("#a-mail", "amel@example.com"); await C.select("#a-sujet0", "STRAT01");
     await C.click("#b-paste"); await C.type("#a-cvtext", "Étudiante en master stratégie. Stage de 4 mois en conseil. Excel, PowerPoint, études de marché. Français et anglais courants.");

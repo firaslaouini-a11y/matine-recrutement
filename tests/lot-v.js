@@ -147,7 +147,7 @@ function pdfWith(lines) {
     const ctx = await browser.createBrowserContext(); const pc = await ctx.newPage(); pc.on("pageerror", e => errors.push(e.message)); await pc.setViewport({ width: 1280, height: 900 });
     await pc.goto(BASE + "/l/" + token);
     ok("le lien ouvre l'accueil du parcours : consentements, sans compte à créer", await waitFor(pc, () => !document.getElementById("s-welcome").classList.contains("hidden") && /Bienvenue Nour/.test(document.getElementById("cj-title").textContent) && /Réservation/.test(document.getElementById("stepper").textContent)), await pc.evaluate(() => document.getElementById("cj-title")?.textContent + " | " + document.getElementById("stepper")?.textContent));
-    await pc.click("#k-data"); await pc.click("#k-keep"); await pc.click("#b-begin");
+    await pc.click("#k-data"); await pc.click("#b-begin");
     ok("après les consentements : « Réservez votre entretien virtuel », Option 1 · Sur le champ et Option 2 · Sur rendez-vous", await waitFor(pc, () => !document.getElementById("s-book").classList.contains("hidden") && /Option 1 · Sur le champ/.test(document.getElementById("f-libre").textContent) && /Option 2 · Sur rendez-vous/.test(document.getElementById("f-creneau").textContent)), await pc.evaluate(() => document.getElementById("s-book")?.textContent.slice(0, 300)));
     await pc.click("#f-libre");
     ok("Option 1 : sur le champ, pas de jour à choisir, « Commencer mon entretien maintenant »", await waitFor(pc, () => !document.getElementById("p-libre").classList.contains("hidden") && !document.getElementById("libre-days") && document.getElementById("b-libre").textContent === "Commencer mon entretien maintenant" && !document.getElementById("b-libre").disabled));

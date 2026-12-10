@@ -42,7 +42,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     };
     const toInterview = async (C, BASE, campId, name) => {
       await C.goto(BASE + "#c-" + campId); await waitFor(C, () => !document.getElementById("s-welcome").classList.contains("hidden"));
-      await C.click("#k-data"); await C.click("#k-keep"); await C.click("#b-begin");
+      await C.click("#k-data"); await C.click("#b-begin");
       await waitFor(C, () => !document.getElementById("s-apply").classList.contains("hidden"));
       await C.type("#a-prenom", name); await C.type("#a-nom", "Fictif"); await C.type("#a-mail", name.toLowerCase() + "@exemple.test"); await C.select("#a-sujet0", "STRAT01");
       await C.click("#b-paste"); await C.type("#a-cvtext", "Étudiant en master stratégie. Stage de 4 mois en conseil. Excel, PowerPoint, études de marché. Français et anglais courants.");
@@ -73,7 +73,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
       ok("activé : dicteeCloud à true", (await (await fetch(BASE + "api/config/public")).json()).dicteeCloud === true);
       const E = await newPage(true);
       await E.goto(BASE + "#c-" + campId);
-      ok("Edge (activé) : consentement — service vocal de l'éditeur (Microsoft pour Edge) nommé", await waitFor(E, () => /Microsoft pour Edge/.test(document.getElementById("k-data-stt").textContent) && /Microsoft pour Edge/.test(document.getElementById("k-info-stt").textContent)));
+      ok("Edge (activé) : consentement — service vocal de l'éditeur (Microsoft pour Edge) nommé", await waitFor(E, () => /Microsoft pour Edge/.test(document.getElementById("k-data-stt").textContent)));
       ok("Edge (activé) : notice informative (non bloquante) sur la transcription", await waitFor(E, () => { const b = document.getElementById("nav-check"); return !b.classList.contains("hidden") && !b.classList.contains("warn") && /service vocal de son éditeur/.test(b.textContent) && !/Ouvrez ce lien dans Google Chrome/.test(b.textContent); }));
       ok("Edge (activé) : arrivée à l'écran de l'entretien", await toInterview(E, BASE, campId, "Amel"));
       ok("Edge (activé) : entretien oral proposé, sans bandeau bloquant, avec la notice", await waitFor(E, () => /Entretien oral/.test(document.getElementById("iv-env").textContent) && /Microsoft pour Edge/.test(document.getElementById("iv-env").textContent) && !/obligatoirement à l’oral/.test(document.getElementById("iv-env").textContent)), await E.evaluate(() => document.getElementById("iv-env").textContent.slice(0, 300)));

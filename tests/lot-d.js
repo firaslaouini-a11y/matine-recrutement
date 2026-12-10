@@ -69,7 +69,7 @@ function ffmpeg() { const r = spawnSync(process.execPath, ["-e", "1"]); void r; 
     const C = await newPage(await browser.createBrowserContext());
     await C.goto(BASE + "#c-" + campId); await waitFor(C, () => !document.getElementById("s-welcome").classList.contains("hidden"));
     ok("transparency: Lina is an automated guided interview, nobody listens live, a person of the HR team decides", /entretien guidé et automatisé/.test(await C.$eval("#lina-transparence", e => e.textContent)) && /Personne ne vous écoute en direct/.test(await C.$eval("#lina-transparence", e => e.textContent)) && /membre de l’équipe RH, qui prend seul la décision/.test(await C.$eval("#lina-transparence", e => e.textContent)));
-    await C.click("#k-data"); await C.click("#k-keep"); await C.click("#b-begin");
+    await C.click("#k-data"); await C.click("#b-begin");
     await waitFor(C, () => !document.getElementById("s-apply").classList.contains("hidden"));
     await C.type("#a-prenom", "Yasmine"); await C.type("#a-nom", "Test"); await C.type("#a-mail", "y@example.com"); await C.select("#a-sujet0", "STRAT01");
     await C.click("#b-paste"); await C.type("#a-cvtext", "Étudiante en master stratégie. Stage de 4 mois en conseil. Excel, PowerPoint, études de marché. Français et anglais courants.");

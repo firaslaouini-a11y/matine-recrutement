@@ -48,7 +48,7 @@ async function cleanup() {
     ok("offres PFE affichées", await waitFor(C, () => location.hash === "#postuler"));
     await C.goto(BASE + "/candidat?c=" + CAMP, { waitUntil: "networkidle2" });
     ok("page d’accueil de la campagne", await waitFor(C, () => !document.getElementById("s-welcome").classList.contains("hidden")));
-    await C.click("#k-data"); await C.click("#k-keep"); await C.click("#b-begin");
+    await C.click("#k-data"); await C.click("#b-begin");
     await waitFor(C, () => !document.getElementById("s-apply").classList.contains("hidden"));
     await C.type("#a-prenom", NAME); await C.type("#a-nom", "Verification"); await C.type("#a-mail", "zztestauto@example.com"); await C.select("#a-sujet0", "STRAT01");
     await C.click("#b-paste"); await C.type("#a-cvtext", "Étudiant en master stratégie. Stage de 4 mois en conseil. Excel, PowerPoint, études de marché. Français et anglais courants.");
@@ -133,7 +133,7 @@ async function cleanup() {
     const over = async (label) => { const w = await M.evaluate(() => document.documentElement.scrollWidth); ok("mobile : pas de défilement horizontal (" + label + ", " + w + " px)", w <= 392, w); };
     await M.goto(BASE + "/candidat", { waitUntil: "networkidle2" }); await sleep(800); await over("offres");
     await M.goto(BASE + "/candidat?c=" + CAMP, { waitUntil: "networkidle2" }); await waitFor(M, () => !document.getElementById("s-welcome").classList.contains("hidden")); await over("accueil");
-    await M.click("#k-data"); await M.click("#k-keep"); await M.click("#b-begin"); await waitFor(M, () => !document.getElementById("s-apply").classList.contains("hidden")); await over("formulaire");
+    await M.click("#k-data"); await M.click("#b-begin"); await waitFor(M, () => !document.getElementById("s-apply").classList.contains("hidden")); await over("formulaire");
     note("Sur mobile, le formulaire n’a pas été envoyé : aucune donnée créée.");
   } catch (e) { results.push("CRASH " + (e.stack || e).toString().slice(0, 600)); }
   try { const n = await cleanup(); if (n) note(n + " candidat(s) de test supprimé(s) par le nettoyage final"); } catch {}

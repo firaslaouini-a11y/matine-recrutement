@@ -815,11 +815,8 @@ table.t.compact{min-width:0}
           <li><b>Équité.</b> Seuls sont comptés les sorties d’onglet, les textes collés et une caméra masquée.</li>        </ul>
         <div class="consent-checks">
           <label class="check"><input type="checkbox" id="k-data"> <span><b style="color:var(--ink)">J’accepte</b> ces conditions.</span></label>
-          <label class="check"><input type="checkbox" id="k-keep"> <span><b style="color:var(--ink)">J’ai lu</b> l’information sur mes données.</span></label>
         </div>
-        <details class="small muted" id="k-info" style="margin:6px 0 0 30px"><summary>Lire l’information sur vos données</summary>
-          <p><b>Responsable :</b> Matine Consulting. <b>Finalité :</b> sélectionner les candidats à ses offres. <b>Données :</b> identité, coordonnées, <span id="k-info-cv">CV (texte seulement ; le PDF est lu sur votre ordinateur)</span>, réponses, test, compteurs d’intégrité, photo si vous l’acceptez. <span id="k-info-stt">Transcription sur votre ordinateur.</span> <b>Destinataire :</b> l’équipe recrutement seule. <b>Conservation :</b> <span class="ret-m">12</span> mois après votre dernière activité (<span class="ret-v">24</span> avec le vivier), puis anonymisation. <b>Droits</b> (loi organique n° 2004-63) : <span id="k-info-droits">accès, rectification, opposition, suppression, sur demande écrite à l’équipe recrutement</span> ; recours auprès de l’INPDP.</p>
-        </details>
+        <!-- « Lire l’information sur vos données » removed on 10 December 2026 at the administrator's request (4.18.0) -->
         </div>
         <!-- optional consents removed from the screen on 10 December 2026 (talent pool, identity photo): kept dormant, never
              shown nor checked; remove « hidden » to offer them again -->
@@ -2158,7 +2155,7 @@ const INTRO = "Bonjour, je suis Lina, l’assistante d’entretien de l’équip
 $("b-hear").addEventListener("click", () => sayTts(INTRO, "fr")); // welcome screen: the browser voice (clips play in the interview frame)
 $("b-begin").addEventListener("click", async () => {
   const e = $("w-err"); e.classList.add("hidden");
-  if (!$("k-data").checked || !$("k-keep").checked) { e.textContent = "Cochez les deux premières cases pour continuer."; e.classList.remove("hidden"); return; }
+  if (!$("k-data").checked) { e.textContent = "Cochez « J’accepte ces conditions » pour continuer."; e.classList.remove("hidden"); return; }
   if (!J.C) {
     const C = { uid:UID, campagneId:J.campId, campagne:J.camp.titre, statut:"ouvert", createdAt:nowIso(), ouvertAt:nowIso(), source: J.invite ? "invitation" : "lien de campagne", invitation: J.invite || "", demo:false };
     try {
@@ -2228,15 +2225,15 @@ PUBLIC_CFG.then(c => {
   $("foot-esp").textContent = "(avec votre lien personnel)";
   $("esp-lede").textContent = "Suivez l’avancement de votre candidature avec le lien personnel reçu par e-mail.";
   if ($("k-keep-droits")) $("k-keep-droits").textContent = "vous pouvez les consulter, les rectifier ou en demander la suppression depuis « Mon espace candidat » ; l’équipe recrutement traite la demande."; // the « Vos données » point was removed on 10 December 2026
-  $("k-info-cv").textContent = "CV (PDF déposé sur mymatine.com et son texte)";
-  $("k-info-droits").textContent = "accès, rectification, opposition, suppression, sur demande (« Mon espace candidat » ou par écrit), traitée par l’équipe recrutement";
+  if ($("k-info-cv")) $("k-info-cv").textContent = "CV (PDF déposé sur mymatine.com et son texte)";
+  if ($("k-info-droits")) $("k-info-droits").textContent = "accès, rectification, opposition, suppression, sur demande (« Mon espace candidat » ou par écrit), traitée par l’équipe recrutement";
   if (typeof curView !== "undefined" && curView === "espace") renderEspace();
 });
 // DICTEE_CLOUD_ENABLED: the consent and the information say that, without a local model, the browser's voice service transcribes
 PUBLIC_CFG.then(c => {
   if (!c.dicteeCloud) return;
   $("k-data-stt").textContent = "sur votre ordinateur, ou sinon par le service vocal du navigateur (Microsoft pour Edge, Google pour Chrome), le temps de chaque réponse";
-  $("k-info-stt").textContent = "Transcription sur votre ordinateur, ou sinon par le service vocal du navigateur (Microsoft pour Edge, Google pour Chrome), le temps de chaque réponse ; la plateforme n’en garde rien.";
+  if ($("k-info-stt")) $("k-info-stt").textContent = "Transcription sur votre ordinateur, ou sinon par le service vocal du navigateur (Microsoft pour Edge, Google pour Chrome), le temps de chaque réponse ; la plateforme n’en garde rien.";
 });
 PUBLIC_CFG.then(c => { APPLY.url = c.postulerUrl || ""; if (APPLY.url && typeof curView !== "undefined" && ["postuler","offres"].includes(curView)) route(); });
 PUBLIC_CFG.then(c => { PIPE.on = !!c.pipelineV2; PIPE.odoo = !!c.odoo; PIPE.iv = !!c.intervieweurs; PIPE.kanban = c.kanban !== false; document.body.classList.toggle("kanban-off", !PIPE.kanban); document.body.classList.toggle("pipe-v2", PIPE.on); document.body.classList.toggle("odoo-on", PIPE.odoo); document.body.classList.toggle("int-on", PIPE.iv); if (PIPE.on && typeof curView !== "undefined" && curView === "espace") renderEspace(); });

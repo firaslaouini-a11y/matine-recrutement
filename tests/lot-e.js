@@ -51,9 +51,9 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     /* ---------- candidate: consent, CV type, photo type */
     const C = await newPage(await browser.createBrowserContext());
     await C.goto(BASE + "#c-" + campId); await waitFor(C, () => !document.getElementById("s-welcome").classList.contains("hidden"));
-    const info = await C.$eval("#k-info", e => e.textContent);
-    ok("consent: law 2004-63, INPDP, purposes, rights, 12/24 months", /2004-63/.test(info) && /INPDP/.test(info) && /Finalité/.test(info) && /rectification/.test(info) && await waitFor(C, () => document.querySelector(".ret-m").textContent === "12" && document.querySelector(".ret-v").textContent === "24"));
-    await C.click("#k-data"); await C.click("#k-keep"); await C.evaluate(() => { document.getElementById("k-vivier").checked = true; }); /* option hidden since 10 December 2026, kept dormant */ await C.click("#b-begin");
+    // 4.18.0: the data information block was removed at the administrator's request; one checkbox remains
+    ok("consent: one checkbox, no data information block", await C.evaluate(() => !document.getElementById("k-info") && !document.getElementById("k-keep") && !!document.getElementById("k-data")));
+    await C.click("#k-data"); await C.evaluate(() => { document.getElementById("k-vivier").checked = true; }); /* option hidden since 10 December 2026, kept dormant */ await C.click("#b-begin");
     await waitFor(C, () => !document.getElementById("s-apply").classList.contains("hidden"));
     const fake = path.join(DATA, "cv.pdf"); fs.writeFileSync(fake, "Ceci n'est pas un PDF mais un texte renommé.");
     const inp = await C.$("#a-file"); await inp.uploadFile(fake);
