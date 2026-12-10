@@ -41,7 +41,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     await C.click("#b-apply"); await waitFor(C, () => document.getElementById("ok-title").textContent === "Candidature reçue");
     await A.bringToFront(); // the recruiter goes back to their tab
     const tBack = Date.now();
-    ok("THE BUG: application appears in the recruiter tab open in the same browser", await waitFor(A, () => document.getElementById("tbody").textContent.includes("MemeNavigateur"), 10000));
+    ok("THE BUG: application appears in the recruiter tab open in the same browser", await waitFor(A, () => document.getElementById("tbody").textContent.includes("MEMENAVIGATEUR"), 10000));
     ok("…within 5 s of coming back to the tab (" + Math.round((Date.now() - tBack) / 100) / 10 + " s)", Date.now() - tBack < 5000);
 
     // session lost elsewhere (logout in another tab) → the dashboard must say so, not freeze silently
@@ -50,7 +50,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     await A.$eval("#adm-user", e => { e.value = ""; }); await A.type("#adm-user", "recruteur"); await A.type("#adm-pw", PW); await A.click("#adm-login button");
     await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden"));
     await A.click('.side a[data-tab="cands"]').catch(() => {});
-    ok("after logging in again, the applications are back", await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden") && document.getElementById("tbody").textContent.includes("MemeNavigateur"), 10000));
+    ok("after logging in again, the applications are back", await waitFor(A, () => !document.getElementById("adm").classList.contains("hidden") && document.getElementById("tbody").textContent.includes("MEMENAVIGATEUR"), 10000));
     ok("no JS errors", errors.length === 0, errors.join(" | "));
   } catch (e) { results.push("CRASH " + (e.stack || e)); }
   console.log(results.join("\n")); console.log("\n" + results.filter(r => r.startsWith("PASS")).length + "/" + results.length + " passed");

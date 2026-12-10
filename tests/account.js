@@ -96,8 +96,8 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
     // recruiter: account shown, temporary password
     await A.click('.side a[data-tab="cands"]');
-    await waitFor(A, () => document.getElementById("tbody").textContent.includes("Compte"), 10000);
-    await A.evaluate(() => [...document.querySelectorAll("#tbody tr")].find(r => r.textContent.includes("Compte")).click());
+    await waitFor(A, () => document.getElementById("tbody").textContent.includes("COMPTE"), 10000);
+    await A.evaluate(() => [...document.querySelectorAll("#tbody tr")].find(r => r.textContent.includes("COMPTE")).click());
     ok("recruiter: candidate account shown on the sheet", await waitFor(A, (m) => (document.getElementById("cand-acct")?.textContent || "").includes(m), 8000, MAIL));
     await A.evaluate(() => [...document.querySelectorAll("#cand-acct button")].find(b => /provisoire/.test(b.textContent)).click());
     ok("recruiter: temporary password displayed", await waitFor(A, () => !!document.getElementById("cand-pw")));
