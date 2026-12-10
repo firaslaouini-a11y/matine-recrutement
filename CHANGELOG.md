@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 4.10.5 (10 décembre 2026) : écran d'autorisations encore resserré
+
+- Quatre points d'une à deux lignes (Texte seulement, Décision humaine, Équité, Vos données). La présentation de Lina tient en une ligne ; la transparence est intégrée au point « Décision humaine ».
+- Deux cases obligatoires très courtes (« J'accepte ces conditions », « J'ai lu l'information sur mes données »), le détail juridique replié, puis deux options d'une ligne.
+- Les mentions juridiques restent complètes : responsable, finalité, données, destinataire, conservation, droits selon la loi 2004-63, recours à l'INPDP.
+
 ## 4.10.4 (10 décembre 2026) : écran d'autorisations refondu, lisible en 15 secondes
 
 - **« Avant de commencer » : quatre points courts dans un encadré** (Transcription, Décision humaine, Équité, Vos données), puis :
