@@ -84,6 +84,12 @@ Tout ce qui est décrit dans `ETAT-ET-PROMPTS.txt` (partie 1) doit fonctionner �
 
 **Règle** : aucune migration ne supprime ni ne renomme une colonne ou un champ existant.
 
+## Mise en production 4.18.0 (11 décembre 2026)
+
+- Commit `5dfe42b` sur `feature/odoo`, déployé avec `deploy/push-alwaysdata.ps1`. Le filtre min/max du score dans « Contacts prioritaires » a été vérifié en production.
+- Tests locaux : 1 230/1 230. Sauvegarde effectuée et essai de migration réussi ; aucune migration à appliquer. `/health` confirme la version 4.18.0 et une base disponible.
+- `tests/live-e2e.js` n'a pas terminé : ses vérifications des offres PFE et du mode écrit ont échoué, puis le script n'a pas pu cliquer sur « Envoyer ». Le nettoyage a supprimé le candidat de test ; aucune erreur JavaScript ni requête HTTP en erreur n'a été relevée. Le parcours en direct reste à revalider.
+
 ## Mise en production 4.17.0 (10 décembre 2026), avec 4.15.0 et 4.16.0
 
 - Tag `v5.17.0-mail-fin-parcours`. Envoi sans la non-régression complète, à la demande de l’administrateur ; suites ciblées passées : `lot-ab`, `lot-c` (4.16.0), `lot-aj`, `lot-v` (4.17.0). Aucune migration ; 604/604 documents.
