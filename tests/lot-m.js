@@ -15,14 +15,14 @@ const PARTS = [{ id: 1, titre: "Présentation et parcours", langue: "fr" }, { id
 const Q = {
   p1: "Pour commencer, présentez-vous en quelques mots.",
   p2: "Au démarrage, une entreprise doit-elle privilégier la croissance ou la rentabilité ? Défendez une position avec deux arguments.",
-  p3: "Describe a project you worked on: what was your role, and what was the result?",
+  p3: "How do you decide what to work on first when several deadlines compete?",
   p4: "Un groupe agroalimentaire tunisien envisage de s’implanter en Côte d’Ivoire. Quelles questions vous poseriez-vous pour décider, et dans quel ordre ?",
   p5: "Pourquoi souhaitez-vous rejoindre Matine Consulting ?",
 };
 const STRONG = [
   ["p1", 1, "Je suis étudiante en dernière année de master en finance à l’IHEC. J’ai fait un stage de six mois en audit, où j’ai construit un modèle de prévision de trésorerie pour un client industriel. Mon objectif est de rejoindre le conseil en stratégie."],
   ["p2", 2, "D’abord, je privilégierais la rentabilité, car une entreprise jeune doit préserver sa trésorerie. Ensuite, une marge saine permet de financer la croissance sans dépendre des investisseurs. Enfin, en conclusion, la croissance vient après la preuve du modèle économique."],
-  ["p3", 3, "I led a market study for a retail client during my internship. My role was to analyse the sales data and build the dashboard. The result was a ten percent increase in conversion for the pilot stores."],
+  ["p3", 3, "I had two deadlines in the same week, so I listed the deliverables, estimated their impact and dependencies, agreed priorities with my supervisor, and scheduled the high-risk work first."],
   ["p4", 4, "D’abord, j’estimerais la taille du marché et la demande des consommateurs ivoiriens. Ensuite, j’analyserais la concurrence et les parts de marché des acteurs locaux. Puis je regarderais les coûts logistiques, la distribution et l’investissement nécessaire. Enfin, j’évaluerais les risques réglementaires et de change, avec des hypothèses chiffrées."],
   ["p5", 5, "Je souhaite rejoindre Matine pour ses missions en Afrique et au Moyen-Orient, et pour apprendre auprès de consultants expérimentés sur des projets à fort impact."],
 ];

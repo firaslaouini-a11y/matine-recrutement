@@ -110,6 +110,14 @@ const CVS = {
     await pg.select("#ct-origine", "plateforme");
     ok("filtre origine « Plateforme » : aucun dossier (tous reçus d'Odoo)", await waitFor(pg, () => /Aucun dossier dans cette liste/.test(document.getElementById("contacts-box").textContent)));
     await pg.select("#ct-origine", "odoo"); await waitFor(pg, () => document.querySelectorAll("#ct-table tr[data-key]").length === 3);
+    await pg.$eval("#ct-score-min", el => { el.value = "50"; el.dispatchEvent(new Event("change", { bubbles: true })); });
+    await pg.waitForSelector("#ct-score-max");
+    await pg.$eval("#ct-score-max", el => { el.value = "60"; el.dispatchEvent(new Event("change", { bubbles: true })); });
+    ok("filtre score inclusif de 50 à 60 : conserve le score corrigé à 55", await waitFor(pg, k => [...document.querySelectorAll("#ct-table tr[data-key]")].map(r => r.dataset.key).join() === k, 10000, keyOf[902]), JSON.stringify(await pg.evaluate(() => ({ min: document.getElementById("ct-score-min")?.value, max: document.getElementById("ct-score-max")?.value, rows: [...document.querySelectorAll("#ct-table tr[data-key]")].map(r => r.dataset.key), text: document.getElementById("contacts-box")?.innerText.slice(0, 180) }))));
+    await pg.$eval("#ct-score-min", el => { el.value = ""; el.dispatchEvent(new Event("change", { bubbles: true })); });
+    await pg.waitForSelector("#ct-score-max");
+    await pg.$eval("#ct-score-max", el => { el.value = ""; el.dispatchEvent(new Event("change", { bubbles: true })); });
+    await waitFor(pg, () => document.querySelectorAll("#ct-table tr[data-key]").length === 3);
     await shot(pg, "5-contacts-prioritaires-ordinateur");
     // batch archiving
     await pg.evaluate((k) => { const cb = document.querySelector(`#ct-table tr[data-key="${k}"] input[type=checkbox]`); cb.click(); }, keyOf[902]);

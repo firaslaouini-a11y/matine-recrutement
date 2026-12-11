@@ -3896,7 +3896,7 @@ async function renderSuivi(force){
 function reloadSheet(c){ if (ADM.tab === "sheet" && ADM.sheet === c.id) renderAdmin(); }
 /* « Contacts prioritaires »: every application ranked by preliminary score, with filters (offer, status, Odoo origin,
    archived) and batch archiving */
-const CTF = { camp:"", statut:"", origine:"", arch:"", page:1 };
+const CTF = { camp:"", statut:"", origine:"", arch:"", scoreMin:"", scoreMax:"", page:1 };
 let CT_ATTENTE = 0;
 async function renderContacts(){
   const box = $("contacts-box"); box.innerHTML = ""; box.append(el("p","muted","Chargement…"));
@@ -3917,10 +3917,19 @@ async function renderContacts(){
   const sOr = el("select"); sOr.id = "ct-origine"; sOr.setAttribute("aria-label","Origine"); [["","Toutes origines"],["odoo","Reçus d’Odoo"],["plateforme","Plateforme"]].forEach(([v, l]) => sOr.append(new Option(l, v)));
   const sAr = el("select"); sAr.id = "ct-arch"; sAr.setAttribute("aria-label","Dossiers actifs ou archivés"); [["","Dossiers actifs"],["1","Archivés"]].forEach(([v, l]) => sAr.append(new Option(l, v)));
   const sSg = el("select"); sSg.id = "ct-stage"; sSg.setAttribute("aria-label","Candidatures qui visent un stage"); [["","Tous les dossiers"],["1","Vise un stage"]].forEach(([v, l]) => sSg.append(new Option(l, v)));
+  const scoreRange = el("label","small muted"); scoreRange.style.cssText = "display:flex;gap:6px;align-items:center";
+  scoreRange.append("Score /100");
+  const sMin = el("input"); sMin.type = "number"; sMin.id = "ct-score-min"; sMin.min = 0; sMin.max = 100; sMin.step = 1; sMin.placeholder = "Min."; sMin.style.cssText = "width:78px;min-width:78px;padding:9px 8px"; sMin.setAttribute("aria-label","Score minimum sur 100"); sMin.value = CTF.scoreMin;
+  const sMax = el("input"); sMax.type = "number"; sMax.id = "ct-score-max"; sMax.min = 0; sMax.max = 100; sMax.step = 1; sMax.placeholder = "Max."; sMax.style.cssText = "width:78px;min-width:78px;padding:9px 8px"; sMax.setAttribute("aria-label","Score maximum sur 100"); sMax.value = CTF.scoreMax;
+  scoreRange.append(sMin, sMax);
   [[sCamp,"camp"],[sSt,"statut"],[sOr,"origine"],[sAr,"arch"],[sSg,"stage"]].forEach(([s, k]) => { s.value = CTF[k]; s.onchange = () => { CTF[k] = s.value; CTF.page = 1; renderContacts(); }; f.append(s); });
+  [[sMin,"scoreMin"],[sMax,"scoreMax"]].forEach(([s, k]) => { s.onchange = () => { CTF[k] = s.value; CTF.page = 1; renderContacts(); }; });
+  f.append(scoreRange);
   top.append(f);
+  const minScore = CTF.scoreMin === "" ? null : Number(CTF.scoreMin), maxScore = CTF.scoreMax === "" ? null : Number(CTF.scoreMax);
   const L = all.filter(x => (!CTF.camp || x.c.campagneId === CTF.camp) && (!CTF.statut || (x.c.statut || "invite") === CTF.statut)
-    && (!CTF.origine || (CTF.origine === "odoo" ? x.c.source === "odoo" : x.c.source !== "odoo")) && (CTF.arch ? !!x.archive : !x.archive) && (!CTF.stage || ADM.stages?.has(x.key)))
+    && (!CTF.origine || (CTF.origine === "odoo" ? x.c.source === "odoo" : x.c.source !== "odoo")) && (CTF.arch ? !!x.archive : !x.archive) && (!CTF.stage || ADM.stages?.has(x.key))
+    && (minScore === null || x.score >= minScore) && (maxScore === null || x.score <= maxScore))
     .sort((a, b) => b.score - a.score || String(b.c.createdAt || "").localeCompare(String(a.c.createdAt || "")));
   // batch archiving
   const sel = new Set();

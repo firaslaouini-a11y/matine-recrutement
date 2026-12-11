@@ -53,6 +53,37 @@
    ],
    "relance": ["Quels sont vos deux arguments principaux, et dans quel cas changeriez-vous d’avis ?", "Pouvez-vous appuyer votre position sur un exemple d’entreprise ?"]
   },
+  "How do you decide what to work on first when several deadlines compete?": {
+   "mots": [
+    ["prioritize", "prioritise", "priority", "priorities", "urgent", "urgency", "deadline", "deadlines"],
+    ["impact", "importance", "schedule", "plan", "organize", "organise", "tasks", "first"]
+   ],
+   "relance": ["What factors help you decide which task comes first?", "How do you adjust your priorities if a new urgent task appears?"]
+  },
+  "Tell me about a time feedback changed the way you approached a task.": {
+   "mots": [
+    ["feedback", "advice", "suggestion", "criticism"],
+    ["changed", "adjusted", "adapted", "improved", "approach", "method"],
+    ["result", "learned", "different", "better"]
+   ],
+   "relance": ["What exactly did you change after receiving that feedback?", "What was the effect of changing your approach?"]
+  },
+  "What checks do you use to make sure your work is accurate before sharing it?": {
+   "mots": [
+    ["check", "checks", "review", "verify", "validate", "accuracy", "accurate", "proofread"],
+    ["calculation", "calculations", "data", "report", "figures", "source", "sources"],
+    ["error", "mistake", "correct", "reliable"]
+   ],
+   "relance": ["Can you give an example of a check that has helped you catch an error?", "How do you verify that your sources or calculations are reliable?"]
+  },
+  "How do you respond when the instructions for a task are unclear?": {
+   "mots": [
+    ["unclear", "clarify", "clarification", "question", "ask", "confirm"],
+    ["assumption", "assumptions", "scope", "objective", "expectation"],
+    ["proceed", "plan", "break down", "next step"]
+   ],
+   "relance": ["What would you clarify first before starting the task?", "How would you check that you understood the expected result?"]
+  },
   "Please introduce yourself in English.": {
    "mots": [
     ["study", "studies", "student", "degree", "master", "school", "university", "engineering"],
@@ -134,6 +165,30 @@
     ["accord", "convaincu", "accepté", "validé", "résultat"]
    ],
    "relance": ["Quels arguments avez-vous utilisés, et comment avez-vous traité ses objections ?", "Comment la situation s’est-elle conclue ?"]
+  },
+  "How do you check the accuracy of your work before sharing it with a client?": {
+   "mots": [
+    ["check", "review", "verify", "validate", "accuracy", "accurate", "proofread"],
+    ["calculation", "data", "report", "figures", "source", "sources", "client"],
+    ["error", "mistake", "correct", "reliable"]
+   ],
+   "relance": ["What checks do you use before sending a result to a client?", "Can you describe a time a review helped you find an issue?"]
+  },
+  "Tell me about a time you had to learn a new tool or method quickly.": {
+   "mots": [
+    ["learn", "learned", "learnt", "learning", "new", "quickly", "fast"],
+    ["tool", "software", "method", "approach", "training", "practice"],
+    ["applied", "used", "result", "independent"]
+   ],
+   "relance": ["How did you decide what to learn first?", "How did you check that you could use the new tool or method correctly?"]
+  },
+  "What work habit have you deliberately improved, and what helped you change it?": {
+   "mots": [
+    ["habit", "routine", "work style", "practice"],
+    ["improved", "changed", "developed", "discipline", "feedback"],
+    ["result", "helped", "consistent", "progress"]
+   ],
+   "relance": ["What made you decide to improve that habit?", "How do you know the change has made a difference?"]
   },
   "Please introduce yourself and your professional background in English.": {
    "mots": [

@@ -36,6 +36,7 @@
   const sample = async () => {};
   sample.json = async (prompt) => {
     window.__sampleCalls++;
+    window.__lastSamplePrompt = prompt;
     await new Promise(r => setTimeout(r, 30));
     if (window.__sampleFailNext > 0) { window.__sampleFailNext--; throw { code: window.__sampleFailCode || "unavailable", message:"x" }; }
     if (prompt.includes("L’entretien est terminé")) return { action:"fin", message:"Merci beaucoup, l’entretien est terminé." };

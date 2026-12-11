@@ -1,13 +1,12 @@
 // Real server WITHOUT an API key (the user's situation): the interview must run to the end in scripted mode.
 const puppeteer = require("puppeteer-core");
 const { spawn } = require("child_process");
-const fs = require("fs"), path = require("path");
-const APP_DIR = process.argv[2] || require("path").join(__dirname, ".."), HERE = __dirname, DATA = path.join(HERE, "nokey-data");
+const fs = require("fs"), path = require("path"), os = require("os");
+const APP_DIR = process.argv[2] || require("path").join(__dirname, ".."), HERE = __dirname, DATA = fs.mkdtempSync(path.join(os.tmpdir(), "recrutement-nokey-"));
 const BASE = "http://localhost:3113/", PW = "MotDePasseTest-2026";
 const results = []; const ok = (n, c, x) => results.push((c ? "PASS " : "FAIL ") + n + (!c && x !== undefined ? "  → " + String(x).slice(0, 250) : ""));
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 (async () => {
-  fs.rmSync(DATA, { recursive: true, force: true });
   const srv = spawn(process.execPath, [path.join(APP_DIR, "server.js")], { cwd: APP_DIR, env: { ...process.env, PORT: "3113", ADMIN_USER: "recruteur", ADMIN_PASSWORD: PW, ANTHROPIC_API_KEY: "", DATA_DIR: DATA, COOKIE_SECURE: "false" }, stdio: ["ignore", "pipe", "pipe"] });
   let log = ""; srv.stdout.on("data", d => log += d); srv.stderr.on("data", d => log += d);
   await sleep(1500);
@@ -29,7 +28,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
     const C = await newPage(await browser.createBrowserContext());
     await C.goto(BASE + "#c-" + campId); await waitFor(C, () => !document.getElementById("s-welcome").classList.contains("hidden"));
-    await C.click("#k-data"); await C.click("#k-keep"); await C.click("#b-begin");
+    await C.click("#k-data"); await C.click("#b-begin");
     await waitFor(C, () => !document.getElementById("s-apply").classList.contains("hidden"));
     await C.type("#a-prenom", "Amine"); await C.type("#a-nom", "Test"); await C.type("#a-mail", "amine@example.com"); await C.select("#a-sujet0", "STRAT01");
     await C.click("#b-paste"); await C.type("#a-cvtext", "Étudiant en master stratégie. Stage de 4 mois en conseil. Excel, PowerPoint, études de marché. Français et anglais courants.");
@@ -72,7 +71,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     // the same message read twice by the loop (slow machine) is one question, not two
     questions = questions.filter((q, i) => q !== questions[i - 1]);
     ok("no two follow-ups in a row", !questions.some((q, i) => i && /^(Pouvez-vous|Could you|This part)/.test(q) && /^(Pouvez-vous|Could you|This part)/.test(questions[i - 1])), questions.map((q, i) => i && /^(Pouvez-vous|Could you|This part)/.test(q) && /^(Pouvez-vous|Could you|This part)/.test(questions[i - 1]) ? (i - 1) + ":" + questions[i - 1].slice(0, 60) + " ⇒ " + i + ":" + q.slice(0, 60) : "").filter(Boolean).join(" || "));
-    ok("English part asked in English", questions.some(q => /^Let’s now continue in English\. Please introduce yourself in English\./.test(q)));
+    ok("English part asks a distinct question in English", questions.some(q => /^Let’s now continue in English\. How do you decide what to work on first/.test(q)));
     ok("case study of the specialty asked", questions.some(q => /Passons maintenant à un cas pratique\./.test(q)));
     ok("no error box during the whole interview", await C.$eval("#iv-err", e => e.classList.contains("hidden")));
     await C.click("#b-next"); await waitFor(C, () => !document.getElementById("s-lt-intro").classList.contains("hidden")); await C.click("#b-lt"); await C.waitForFunction(() => !document.getElementById("s-lt").classList.contains("hidden") || /Parcours terminé|indisponible/.test(document.getElementById("ok-title")?.textContent || ""), { timeout: 10000 }).catch(() => {});
@@ -120,5 +119,11 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     ok("no JS errors", errors.length === 0, errors.join(" | "));
   } catch (e) { results.push("CRASH " + (e.stack || e)); }
   console.log(results.join("\n")); console.log("\n" + results.filter(r => r.startsWith("PASS")).length + "/" + results.length + " passed");
-  await browser.close(); srv.kill();
+  await browser.close();
+  if (srv.exitCode === null && srv.signalCode === null) {
+    const stopped = new Promise(resolve => srv.once("exit", resolve));
+    srv.kill();
+    await stopped;
+  }
+  fs.rmSync(DATA, { recursive: true, force: true });
 })();

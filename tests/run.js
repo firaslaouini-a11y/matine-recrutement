@@ -11,12 +11,31 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const page = await browser.newPage();
   const errors = []; page.on("pageerror", e => errors.push(e.message));
   page.on("dialog", d => d.accept()); // "leave the page?" confirmation during an interview
+  await page.evaluateOnNewDocument(() => { window.__MC_TEST = true; });
   await page.evaluateOnNewDocument(mock);
   await page.goto(url.split("#")[0] + "#c-camp1", { waitUntil:"domcontentloaded" });
   const txt = (sel) => page.$eval(sel, e => e.textContent.trim());
   const hidden = (sel) => page.$eval(sel, e => e.classList.contains("hidden") || e.offsetParent === null);
   const waitFor = async (fn, ms = 3000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn, arg)) return true; await sleep(30); } return false; };
   const log = () => page.evaluate(() => JSON.parse(sessionStorage.getItem("__mockdb"))["dossiers/u1/c/camp1"].iv?.log || []);
+  const templates = await page.evaluate(() => {
+    const pfe = __mc.modeleOf({ typeContrat:"stage_pfe" }).parts;
+    const cdi = __mc.modeleOf({ typeContrat:"cdi" }).parts;
+    const legacy = __mc.modeleOf({ typeContrat:"stage_pfe", modele:{ parts:[{ id:3, titre:"English", langue:"en", sec:240, core:[
+      "Please introduce yourself in English.",
+      "Describe a project you worked on: what was your role, and what was the result?"
+    ] }] } }).parts[0].core;
+    return {
+      pfe: pfe.find(p => p.langue === "en").core,
+      cdi: cdi.find(p => p.langue === "en").core,
+      legacy
+    };
+  });
+  ok("PFE English questions avoid repeating the introduction, project, or consulting-motivation questions",
+    !templates.pfe.some(q => /introduce yourself|project you worked on|join a consulting firm/i.test(q)));
+  ok("CDI English questions avoid repeating the career introduction, achievement, or client-conflict questions",
+    !templates.cdi.some(q => /introduce yourself|professional background|project you led|difficult situation with a client|difficult situation with a manager/i.test(q)));
+  ok("saved standard English questions are refreshed too", templates.legacy[0] === templates.pfe[0] && templates.legacy[1] === templates.pfe[1]);
 
   // --- intro
   ok("intro: interview intro shown (resume at presel)", await waitFor(() => !document.getElementById("s-iv-intro").classList.contains("hidden")));
@@ -87,6 +106,8 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   await page.evaluate(() => { window.__ttsFail = "no_gesture"; });
   await page.click("#b-answer"); await sleep(40); await page.evaluate(() => __final("Croissance d’abord.")); await page.click("#b-answer");
   ok("tts fail: next question still displayed", await waitFor(() => document.getElementById("q-part").textContent === "English"));
+  ok("English section asks a new topic, not another introduction", /How do you decide what to work on first/.test(await txt("#subtitle")), await txt("#subtitle"));
+  ok("AI receives French interview history for cross-language duplicate prevention", await page.evaluate(() => /Règle anti-répétition/.test(window.__lastSamplePrompt) && /Croissance d’abord/.test(window.__lastSamplePrompt)));
   await sleep(100);
   ok("tts fail: voice note tells to press Répéter", (await txt("#voice-note")).includes("Répéter"), await txt("#voice-note"));
   await page.click("#b-repeat"); await sleep(120);
@@ -100,12 +121,12 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   await page.click("#b-answer"); await sleep(40);
   ok("dict en unavailable: retried without language", await page.evaluate(() => __dictStarts.at(-1) === null && __dictStarts.at(-2) === "en"), await page.evaluate(() => JSON.stringify(__dictStarts.slice(-3))));
   await page.evaluate(() => __final("My name is Lina.")); await page.click("#b-answer");
-  ok("english answer sent", await waitFor(() => /Describe a project/.test(document.getElementById("subtitle").textContent)));
+  ok("english answer sent", await waitFor(() => /Tell me about a time feedback changed/.test(document.getElementById("subtitle").textContent)));
 
   // --- AI transient failure: silent automatic retry
   await page.evaluate(() => { window.__sampleFailNext = 1; });
   await page.click("#b-answer"); await sleep(40); await page.evaluate(() => __final("A market study.")); await page.click("#b-answer");
-  ok("AI transient failure retried automatically", await waitFor(() => /strengths/.test(document.getElementById("subtitle").textContent), 8000));
+  ok("AI transient failure retried automatically", await waitFor(() => /checks do you use to make sure your work is accurate/.test(document.getElementById("subtitle").textContent), 8000));
   ok("no error box shown", await hidden("#iv-err"));
   let L0 = await log();
   ok("AI answers again: no fallback used", !L0.some(m => m.secours));
@@ -119,7 +140,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   ok("AI down: first failure is bounded to two attempts", fallbackCallsAfterShortAnswer - fallbackCallsBefore === 2, fallbackCallsAfterShortAnswer - fallbackCallsBefore);
   await page.evaluate(() => { window.__sampleFailNext = 1; });
   await page.click("#b-answer"); await sleep(40); await page.evaluate(() => __final("During my internship I led a market study, gathered the data myself, built the model in Excel and presented three recommendations that the client adopted for its launch.")); await page.click("#b-answer");
-  ok("AI down: scripted fallback question asked", await waitFor(() => /^Thank you\. Why would you like to join a consulting firm\?/.test(document.getElementById("subtitle").textContent), 15000), await txt("#subtitle"));
+  ok("AI down: scripted fallback question asked", await waitFor(() => /^Thank you\. How do you respond when the instructions for a task are unclear\?/.test(document.getElementById("subtitle").textContent), 15000), await txt("#subtitle"));
   ok("degraded interview retries once", await page.evaluate((n) => __sampleCalls - n === 1, fallbackCallsAfterShortAnswer), await page.evaluate((n) => __sampleCalls - n, fallbackCallsAfterShortAnswer));
   ok("AI down: no error box, candidate not blocked", (await hidden("#iv-err")) && !(await page.$eval("#b-answer", b => b.disabled)));
   L0 = await log();

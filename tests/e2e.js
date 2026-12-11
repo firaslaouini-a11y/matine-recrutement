@@ -53,7 +53,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     ok("cand: welcome screen", await waitFor(C, () => !document.getElementById("s-welcome").classList.contains("hidden")));
     ok("cand: greeted by Lina with the new avatar", await C.evaluate(() => document.getElementById("s-welcome").textContent.includes("Bonjour, je suis Lina") && document.querySelector("#av-w img").src.startsWith("data:image/svg+xml") && document.querySelector("#av-w img").naturalWidth > 0));
     await C.screenshot({ path: require("path").join(__dirname, "welcome.png") });
-    await C.click("#k-data"); await C.click("#k-keep"); await C.click("#b-begin");
+    await C.click("#k-data"); await C.click("#b-begin");
     ok("cand: application form", await waitFor(C, () => !document.getElementById("s-apply").classList.contains("hidden")));
     ok("pfe: chosen subject pre-filled as 1st choice + specialty suggested", await C.evaluate(() => document.getElementById("a-sujet0").value === "FIN02" && document.getElementById("a-spec").value === "finance"));
     await C.select("#a-sujet1", "STRAT01");
@@ -97,7 +97,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     }
     ok("cand: interview completed (" + n + " answers)", await visible(C, "#s-ok") && n >= 14, n);
     ok("cand: English part dictated in en-US", await C.evaluate(() => (window.__srLangs || []).includes("en-US")));
-    ok("cand: English questions spoken in en-US", await C.evaluate(() => __spoken.some(s => s.lang === "en-US" && /introduce yourself/.test(s.text))));
+    ok("cand: distinct English question spoken in en-US", await C.evaluate(() => __spoken.some(s => s.lang === "en-US" && /decide what to work on first/.test(s.text))));
     await C.click("#b-next"); await waitFor(C, () => !document.getElementById("s-lt-intro").classList.contains("hidden"));
     await C.click("#b-lt"); await C.waitForFunction(() => !document.getElementById("s-lt").classList.contains("hidden") || /Parcours terminé|indisponible/.test(document.getElementById("ok-title")?.textContent || ""), { timeout: 10000 }).catch(() => {});
     for (let i = 0; i < 12 && await C.evaluate(() => !document.getElementById("s-lt").classList.contains("hidden")); i++) { await waitFor(C, () => !document.getElementById("s-lt").classList.contains("hidden") && document.querySelector("#lt-opts button:not([disabled])")); await C.click("#lt-opts button"); await sleep(420); }
