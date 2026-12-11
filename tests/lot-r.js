@@ -141,7 +141,7 @@ function pdfWith(lines) {
       w.prepare("UPDATE docs SET data = ? WHERE path = ?").run(JSON.stringify({ ...row, cvTexte: "application", cvTexteSource: undefined }), dB.path); w.close(); }
     await pg.reload(); await waitFor(pg, () => window.__mc && __mc.ADM && __mc.ADM.cands && __mc.ADM.cands.length > 0);
     await pg.evaluate((k) => { const c = __mc.ADM.cands.find(x => x.key === k); __mc.openSheet(c.id); }, keyB);
-    ok("fiche : carte Odoo avec « Ouvrir le CV (PDF) » et « Ouvrir dans Odoo » absent (adresse http de test)", await waitFor(pg, () => { const k = document.getElementById("odoo-card"); return k && /Ouvrir le CV \(PDF\)/.test(k.textContent) && /Consultant junior/.test(k.textContent); }));
+    ok("fiche : ouvre le CV et masque le lien Odoo en HTTP", await waitFor(pg, () => { const k = document.getElementById("odoo-card"); if (!k) return false; const links = [...k.querySelectorAll("a")]; return links.some(a => a.textContent.trim() === "Ouvrir le CV (PDF)") && !links.some(a => a.textContent.trim() === "Ouvrir le CV dans Odoo"); }));
     ok("texte du CV de B lu dans la page et enregistré", await waitFor(pg, () => /Texte du CV lu et enregistré/.test(document.getElementById("odoo-card")?.textContent || ""), 25000), await pg.evaluate(() => document.getElementById("odoo-card")?.textContent));
     db = new DatabaseSync(path.join(DATA, "recrutement.sqlite"), { readOnly: true });
     const dB2 = JSON.parse(db.prepare("SELECT data FROM docs WHERE path = ?").get(dB.path).data); db.close();
